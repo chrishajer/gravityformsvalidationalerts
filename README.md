@@ -14,24 +14,24 @@ Sends an alert by email and/or webhook whenever a form submission — including 
 
 1. Upload the `gravityformsvalidationalerts` folder to `wp-content/plugins/`.
 2. Activate **Gravity Forms Validation Alerts Add-On** on the Plugins page.
-3. Configure defaults under **Forms → Settings → Validation Alerts**.
-4. Enable alerts per form under **Form Settings → Validation Alerts**.
+3. Configure destinations under **Forms → Settings → Validation Alerts**. Alerts are enabled by default for every form once at least one destination (email and/or webhook) is turned on here.
+4. Opt individual forms out under **Form Settings → Validation Alerts**, if needed.
 
 ## Configuration
 
 ### Plugin settings (global defaults)
 
-- **Email Alerts / Default Email Recipient(s)** — comma-separated list; defaults to the site admin email.
-- **Webhook Alerts / Default Webhook URL** — alerts are sent as a JSON POST request.
-- **Alert Frequency** — one of:
+- **Email Alerts / Default Email Recipient(s)** — required and validated once Email Alerts is on; defaults to the site admin email. Accepts a single email address or multiple addresses separated by commas. Saving with this field blank or containing an invalid address blocks the whole settings save with an error — no settings on the page are saved until it's fixed.
+- **Webhook Alerts / Default Webhook URL** — required and validated once Webhook Alerts is on; alerts are sent to this URL as a JSON POST request. Saving blank or with an invalid URL blocks the whole settings save the same way.
+- **Email Alert Frequency** and **Webhook Alert Frequency** — each channel is throttled independently, so e.g. webhooks can fire on every failure while email is digested, or vice versa. Each has its own Frequency setting:
   - **Alert on every failure** — one alert per failed submission event.
   - **Rate limit** — alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.
   - **Digest** — failures are queued and a per-form summary is sent on a WP-Cron schedule (every 15 minutes to daily).
 
 ### Form settings (per form)
 
-- **Enable validation alerts for this form** — off by default.
-- **Override default destinations** — optional per-form email recipients and webhook URL; blank values fall back to the global defaults.
+- **Disable validation alerts for this form** — off by default, meaning alerts are enabled for this form as long as the add-on is configured globally.
+- **Override default email recipient(s)** / **Override default webhook URL** — two independent toggles; turning one on requires and validates that channel's field the same way as the global settings (a single address or comma-separated addresses for email, a valid URL for webhook; same block-the-save-on-error behavior). Leaving a toggle off uses that channel's global default.
 - **Include submitted values for selected fields** — off by default. When enabled, a per-field checklist controls exactly which fields' submitted values are included in alerts. **Submitted values may contain PII** and are transmitted in plain text to the email recipients and webhook destination; only select fields you are certain are safe.
 
 ## Webhook payload
@@ -96,6 +96,12 @@ Filters (each receives an `$alert` context array where noted — `type` is `sing
 | `gform_validationalerts_email_body` | `( $body, $alert )` | Customize the alert email HTML body. |
 | `gform_validationalerts_webhook_payload` | `( $payload, $url, $alert )` | Customize the JSON payload. |
 | `gform_validationalerts_webhook_args` | `( $args, $url, $payload )` | Customize `wp_remote_post()` args (auth headers, timeout). |
+| `gform_validationalerts_email_rate_limit_cooldown_choices` | `( $choices )` | Add/override the Cooldown dropdown options on the Email Alert Frequency settings. Values are cooldown lengths in seconds. |
+| `gform_validationalerts_webhook_rate_limit_cooldown_choices` | `( $choices )` | Add/override the Cooldown dropdown options on the Webhook Alert Frequency settings. Values are cooldown lengths in seconds. |
+| `gform_validationalerts_email_digest_interval_choices` | `( $choices )` | Add/override the Digest Interval dropdown options on the Email Alert Frequency settings. Values must be a valid WP-Cron schedule name (a WP core schedule, the plugin's own `gfva_fifteen_minutes`, or one registered via your own `cron_schedules` filter). |
+| `gform_validationalerts_webhook_digest_interval_choices` | `( $choices )` | Add/override the Digest Interval dropdown options on the Webhook Alert Frequency settings. Values must be a valid WP-Cron schedule name (a WP core schedule, the plugin's own `gfva_fifteen_minutes`, or one registered via your own `cron_schedules` filter). |
+| `gform_validationalerts_is_valid_email_recipient` | `( $is_valid, $entry )` | Runs on each comma-separated entry of an email recipient setting (settings-page validation and destination resolution both use this). Return `true` to accept a custom format beyond a plain email address. |
+| `gform_validationalerts_is_valid_webhook_url` | `( $is_valid, $value )` | Filters whether a webhook URL setting is considered valid, on top of the built-in `GFCommon::is_valid_url()` check. |
 
 Action:
 
@@ -105,6 +111,7 @@ Action:
 
 ## Known limitations
 
+- Since email and webhook channels are throttled independently, `gform_validationalerts_after_alert` fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent (`email_to` or `webhook_url`, not both).
 - If another plugin fails a submission via the `gform_validation` filter without flagging a specific field, the alert is sent with an empty field list.
 - The listener runs on `gform_validation` at priority 999 and returns the result unchanged (read-only), so it cannot interfere with other plugins' validation. However, a filter hooked even later (e.g. `PHP_INT_MAX`) could change `is_valid` after the alert decision is made.
 - Digest delivery depends on WP-Cron; on very low-traffic sites, digests can arrive late unless a real cron job triggers `wp-cron.php`.

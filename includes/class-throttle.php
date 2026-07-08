@@ -1,6 +1,6 @@
 <?php
 /**
- * Controls how often validation failure alerts are sent.
+ * Controls how often validation failure alerts are sent, independently per channel.
  *
  * @since   0.1.0-alpha.1
  * @package Gravity_Forms\Gravity_Forms_Validation_Alerts
@@ -14,42 +14,37 @@ defined( 'ABSPATH' ) || die();
  * Class Throttle
  *
  * Gates events by the configured throttle mode: immediate dispatch, per-form rate
- * limiting with a suppressed count, or a WP-Cron digest queue.
+ * limiting with a suppressed count, or a WP-Cron digest queue. Email and webhook
+ * channels are throttled independently, each with its own mode, state, and cron
+ * schedule, since a site may want e.g. immediate webhooks but a digest by email.
  *
  * @since 0.1.0-alpha.1
  */
 class Throttle {
 
 	/**
-	 * Cron hook name for the digest event.
+	 * Cron hook name for the email digest event.
 	 *
 	 * @since 0.1.0-alpha.1
 	 */
-	const CRON_HOOK = 'gfva_send_digest';
+	const EMAIL_CRON_HOOK = 'gfva_send_email_digest';
 
 	/**
-	 * Custom cron interval key.
+	 * Cron hook name for the webhook digest event.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	const WEBHOOK_CRON_HOOK = 'gfva_send_webhook_digest';
+
+	/**
+	 * Custom cron interval key, shared by both channels' "every 15 minutes" digest option.
 	 *
 	 * @since 0.1.0-alpha.1
 	 */
 	const CRON_INTERVAL = 'gfva_fifteen_minutes';
 
 	/**
-	 * Option storing per-form rate limit state.
-	 *
-	 * @since 0.1.0-alpha.1
-	 */
-	const RATE_LIMIT_OPTION = 'gfva_rate_limit_state';
-
-	/**
-	 * Option storing the digest event queue.
-	 *
-	 * @since 0.1.0-alpha.1
-	 */
-	const DIGEST_QUEUE_OPTION = 'gfva_digest_queue';
-
-	/**
-	 * Maximum number of events held in the digest queue.
+	 * Maximum number of events held in a digest queue.
 	 *
 	 * @since 0.1.0-alpha.1
 	 */
@@ -75,7 +70,7 @@ class Throttle {
 	}
 
 	/**
-	 * Routes an event according to the configured throttle mode.
+	 * Routes an event to each configured destination channel, independently throttled.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -85,15 +80,34 @@ class Throttle {
 	 * @return void
 	 */
 	public function handle( $event, $destinations ) {
-		$mode = $this->get_mode();
+		if ( ! empty( $destinations['email_to'] ) ) {
+			$this->route( 'email', $event, array( 'email_to' => $destinations['email_to'] ) );
+		}
 
-		switch ( $mode ) {
+		if ( ! empty( $destinations['webhook_url'] ) ) {
+			$this->route( 'webhook', $event, array( 'webhook_url' => $destinations['webhook_url'] ) );
+		}
+	}
+
+	/**
+	 * Routes an event for a single channel according to that channel's configured throttle mode.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel      The channel: email or webhook.
+	 * @param array  $event        The alert event record.
+	 * @param array  $destinations The resolved destination for this channel only.
+	 *
+	 * @return void
+	 */
+	private function route( $channel, $event, $destinations ) {
+		switch ( $this->get_mode( $channel ) ) {
 			case 'rate_limit':
-				$this->handle_rate_limited( $event, $destinations );
+				$this->handle_rate_limited( $channel, $event, $destinations );
 				break;
 
 			case 'digest':
-				$this->enqueue( $event );
+				$this->enqueue( $channel, $event );
 				break;
 
 			default:
@@ -102,40 +116,44 @@ class Throttle {
 	}
 
 	/**
-	 * Returns the configured throttle mode.
+	 * Returns the configured throttle mode for a channel.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
+	 * @param string $channel The channel: email or webhook.
+	 *
 	 * @return string
 	 */
-	private function get_mode() {
-		$mode = $this->addon->get_plugin_setting( 'throttle_mode' );
+	private function get_mode( $channel ) {
+		$mode = $this->addon->get_plugin_setting( $channel . '_throttle_mode' );
 
 		return in_array( $mode, array( 'rate_limit', 'digest' ), true ) ? $mode : 'immediate';
 	}
 
 	/**
-	 * Dispatches or suppresses an event based on the per-form cooldown window.
+	 * Dispatches or suppresses an event based on the per-form, per-channel cooldown window.
 	 *
 	 * State is kept in a non-autoloaded option rather than a transient: a transient's
 	 * expiry would discard the suppressed count exactly when the next alert needs it.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @param array $event        The alert event record.
-	 * @param array $destinations The resolved alert destinations.
+	 * @param string $channel      The channel: email or webhook.
+	 * @param array  $event        The alert event record.
+	 * @param array  $destinations The resolved destination for this channel only.
 	 *
 	 * @return void
 	 */
-	private function handle_rate_limited( $event, $destinations ) {
-		$cooldown = (int) $this->addon->get_plugin_setting( 'rate_limit_cooldown' );
+	private function handle_rate_limited( $channel, $event, $destinations ) {
+		$cooldown = (int) $this->addon->get_plugin_setting( $channel . '_rate_limit_cooldown' );
 
 		if ( $cooldown < 1 ) {
 			$cooldown = 300;
 		}
 
 		$form_id = $event['form_id'];
-		$state   = get_option( self::RATE_LIMIT_OPTION, array() );
+		$option  = self::rate_limit_option( $channel );
+		$state   = get_option( $option, array() );
 
 		if ( ! is_array( $state ) ) {
 			$state = array();
@@ -157,44 +175,47 @@ class Throttle {
 			$form_state['suppressed'] = (int) $form_state['suppressed'] + 1;
 			$state[ $form_id ]        = $form_state;
 
-			$this->addon->log_debug( __METHOD__ . sprintf( '(): within cooldown for form #%d; suppressed count now %d.', $form_id, $form_state['suppressed'] ) );
+			$this->addon->log_debug( __METHOD__ . sprintf( '(): within %s cooldown for form #%d; suppressed count now %d.', $channel, $form_id, $form_state['suppressed'] ) );
 		}
 
-		$this->save_option( self::RATE_LIMIT_OPTION, $state );
+		$this->save_option( $option, $state );
 	}
 
 	/**
-	 * Adds an event to the digest queue, tracking overflow past the cap.
+	 * Adds an event to a channel's digest queue, tracking overflow past the cap.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @param array $event The alert event record.
+	 * @param string $channel The channel: email or webhook.
+	 * @param array  $event   The alert event record.
 	 *
 	 * @return void
 	 */
-	private function enqueue( $event ) {
-		$queue = $this->get_queue();
+	private function enqueue( $channel, $event ) {
+		$queue = $this->get_queue( $channel );
 
 		if ( count( $queue['events'] ) >= self::DIGEST_QUEUE_CAP ) {
 			$queue['overflow'] = (int) $queue['overflow'] + 1;
 
-			$this->addon->log_debug( __METHOD__ . sprintf( '(): digest queue at capacity; overflow count now %d.', $queue['overflow'] ) );
+			$this->addon->log_debug( __METHOD__ . sprintf( '(): %s digest queue at capacity; overflow count now %d.', $channel, $queue['overflow'] ) );
 		} else {
 			$queue['events'][] = $event;
 		}
 
-		$this->save_option( self::DIGEST_QUEUE_OPTION, $queue );
+		$this->save_option( self::digest_queue_option( $channel ), $queue );
 	}
 
 	/**
-	 * Returns the digest queue in its normalized shape.
+	 * Returns a channel's digest queue in its normalized shape.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
+	 * @param string $channel The channel: email or webhook.
+	 *
 	 * @return array
 	 */
-	private function get_queue() {
-		$queue = get_option( self::DIGEST_QUEUE_OPTION, array() );
+	private function get_queue( $channel ) {
+		$queue = get_option( self::digest_queue_option( $channel ), array() );
 
 		return array(
 			'events'   => isset( $queue['events'] ) && is_array( $queue['events'] ) ? $queue['events'] : array(),
@@ -203,23 +224,25 @@ class Throttle {
 	}
 
 	/**
-	 * Sends the queued digest, one alert per form, and empties the queue.
+	 * Sends a channel's queued digest, one alert per form, and empties that channel's queue.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
+	 * @param string $channel The channel: email or webhook.
+	 *
 	 * @return void
 	 */
-	public function send_digest() {
-		$queue = $this->get_queue();
+	public function send_digest( $channel ) {
+		$queue = $this->get_queue( $channel );
 
 		if ( empty( $queue['events'] ) && empty( $queue['overflow'] ) ) {
 			return;
 		}
 
 		// Empty the queue first to minimize the double-send window if the send is slow.
-		$this->save_option( self::DIGEST_QUEUE_OPTION, array() );
+		$this->save_option( self::digest_queue_option( $channel ), array() );
 
-		$this->addon->log_debug( __METHOD__ . sprintf( '(): sending digest for %d queued events (overflow: %d).', count( $queue['events'] ), $queue['overflow'] ) );
+		$this->addon->log_debug( __METHOD__ . sprintf( '(): sending %s digest for %d queued events (overflow: %d).', $channel, count( $queue['events'] ), $queue['overflow'] ) );
 
 		$by_form = array();
 
@@ -227,27 +250,30 @@ class Throttle {
 			$by_form[ $event['form_id'] ][] = $event;
 		}
 
+		$destination_key = 'email' === $channel ? 'email_to' : 'webhook_url';
+
 		foreach ( $by_form as $form_id => $events ) {
 			$form = \GFAPI::get_form( $form_id );
 
 			if ( ! $form ) {
-				$this->addon->log_debug( __METHOD__ . sprintf( '(): form #%d no longer exists; skipping its digest.', $form_id ) );
+				$this->addon->log_debug( __METHOD__ . sprintf( '(): form #%d no longer exists; skipping its %s digest.', $form_id, $channel ) );
 				continue;
 			}
 
 			$destinations = $this->addon->resolve_destinations( $this->addon->get_form_settings( $form ), $form );
+			$destination  = rgar( $destinations, $destination_key );
 
-			if ( empty( $destinations['email_to'] ) && empty( $destinations['webhook_url'] ) ) {
-				$this->addon->log_debug( __METHOD__ . sprintf( '(): no destinations for form #%d; skipping its digest.', $form_id ) );
+			if ( empty( $destination ) ) {
+				$this->addon->log_debug( __METHOD__ . sprintf( '(): no %s destination for form #%d; skipping its digest.', $channel, $form_id ) );
 				continue;
 			}
 
-			$this->addon->dispatcher()->send_digest( $events, $destinations, (int) $queue['overflow'] );
+			$this->addon->dispatcher()->send_digest( $events, array( $destination_key => $destination ), (int) $queue['overflow'] );
 		}
 	}
 
 	/**
-	 * Clears the digest cron event and schedules it again when digest mode is active.
+	 * Clears each channel's digest cron event and schedules it again when that channel is in digest mode.
 	 *
 	 * Called when plugin settings are saved, and on init as a self-heal check.
 	 *
@@ -258,36 +284,78 @@ class Throttle {
 	 * @return void
 	 */
 	public function reschedule( $settings ) {
-		$mode      = rgar( is_array( $settings ) ? $settings : array(), 'throttle_mode' );
-		$scheduled = wp_next_scheduled( self::CRON_HOOK );
+		$settings = is_array( $settings ) ? $settings : array();
+
+		$this->reschedule_channel( 'email', self::EMAIL_CRON_HOOK, rgar( $settings, 'email_throttle_mode' ), rgar( $settings, 'email_digest_interval' ) );
+		$this->reschedule_channel( 'webhook', self::WEBHOOK_CRON_HOOK, rgar( $settings, 'webhook_throttle_mode' ), rgar( $settings, 'webhook_digest_interval' ) );
+	}
+
+	/**
+	 * Clears and reschedules the digest cron event for a single channel.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel   The channel: email or webhook.
+	 * @param string $cron_hook The channel's cron hook name.
+	 * @param string $mode      The channel's configured throttle mode.
+	 * @param string $interval  The channel's configured digest interval.
+	 *
+	 * @return void
+	 */
+	private function reschedule_channel( $channel, $cron_hook, $mode, $interval ) {
+		$scheduled = wp_next_scheduled( $cron_hook );
 
 		if ( 'digest' !== $mode ) {
 			if ( $scheduled ) {
-				wp_clear_scheduled_hook( self::CRON_HOOK );
+				wp_clear_scheduled_hook( $cron_hook );
 
-				$this->addon->log_debug( __METHOD__ . '(): digest mode inactive; cleared scheduled digest event.' );
+				$this->addon->log_debug( __METHOD__ . sprintf( '(): %s digest mode inactive; cleared scheduled digest event.', $channel ) );
 			}
 
 			return;
 		}
-
-		$interval = rgar( is_array( $settings ) ? $settings : array(), 'digest_interval' );
 
 		if ( ! in_array( $interval, array( self::CRON_INTERVAL, 'hourly', 'twicedaily', 'daily' ), true ) ) {
 			$interval = 'hourly';
 		}
 
 		$schedules = wp_get_schedules();
-		$current   = $scheduled ? wp_get_schedule( self::CRON_HOOK ) : false;
+		$current   = $scheduled ? wp_get_schedule( $cron_hook ) : false;
 
 		if ( $current === $interval ) {
 			return;
 		}
 
-		wp_clear_scheduled_hook( self::CRON_HOOK );
-		wp_schedule_event( time() + $schedules[ $interval ]['interval'], $interval, self::CRON_HOOK );
+		wp_clear_scheduled_hook( $cron_hook );
+		wp_schedule_event( time() + $schedules[ $interval ]['interval'], $interval, $cron_hook );
 
-		$this->addon->log_debug( __METHOD__ . sprintf( '(): scheduled digest event with the %s interval.', $interval ) );
+		$this->addon->log_debug( __METHOD__ . sprintf( '(): scheduled %s digest event with the %s interval.', $channel, $interval ) );
+	}
+
+	/**
+	 * Returns the rate limit state option name for a channel.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel The channel: email or webhook.
+	 *
+	 * @return string
+	 */
+	public static function rate_limit_option( $channel ) {
+		return 'gfva_rate_limit_state_' . $channel;
+	}
+
+	/**
+	 * Returns the digest queue option name for a channel.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel The channel: email or webhook.
+	 *
+	 * @return string
+	 */
+	public static function digest_queue_option( $channel ) {
+		return 'gfva_digest_queue_' . $channel;
 	}
 
 	/**

@@ -177,9 +177,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		add_filter( 'gform_validation', array( $this, 'maybe_alert' ), 999, 2 );
 		add_filter( 'cron_schedules', array( $this, 'add_cron_schedule' ) );
-		add_action( Throttle::CRON_HOOK, array( $this, 'send_digest' ) );
+		add_action( Throttle::EMAIL_CRON_HOOK, array( $this, 'send_email_digest' ) );
+		add_action( Throttle::WEBHOOK_CRON_HOOK, array( $this, 'send_webhook_digest' ) );
 
-		// Self-heal the digest schedule in case a cron event was lost.
+		// Self-heal the digest schedules in case a cron event was lost.
 		$this->throttle()->reschedule( $this->get_plugin_settings() );
 	}
 
@@ -243,17 +244,17 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'name'          => 'email_enabled',
 						'label'         => esc_html__( 'Email Alerts', 'gravityformsvalidationalerts' ),
 						'type'          => 'toggle',
-						'default_value' => '1',
+						'default_value' => '0',
 					),
 					array(
-						'name'              => 'email_to',
-						'label'             => esc_html__( 'Default Email Recipient(s)', 'gravityformsvalidationalerts' ),
-						'type'              => 'text',
-						'class'             => 'medium',
-						'default_value'     => get_option( 'admin_email' ),
-						'description'       => esc_html__( 'Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ),
-						'feedback_callback' => array( $this, 'is_valid_email_list' ),
-						'dependency'        => array(
+						'name'                => 'email_to',
+						'label'               => esc_html__( 'Default Email Recipient(s)', 'gravityformsvalidationalerts' ),
+						'type'                => 'text',
+						'class'               => 'medium',
+						'default_value'       => get_option( 'admin_email' ),
+						'description'         => esc_html__( 'Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ),
+						'validation_callback' => array( $this, 'validate_email_recipients' ),
+						'dependency'          => array(
 							'live'   => true,
 							'fields' => array(
 								array( 'field' => 'email_enabled' ),
@@ -267,13 +268,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'default_value' => '0',
 					),
 					array(
-						'name'              => 'webhook_url',
-						'label'             => esc_html__( 'Default Webhook URL', 'gravityformsvalidationalerts' ),
-						'type'              => 'text',
-						'class'             => 'medium',
-						'description'       => esc_html__( 'Alerts are sent to this URL as a JSON POST request.', 'gravityformsvalidationalerts' ),
-						'feedback_callback' => array( $this, 'is_valid_webhook_url' ),
-						'dependency'        => array(
+						'name'                => 'webhook_url',
+						'label'               => esc_html__( 'Default Webhook URL', 'gravityformsvalidationalerts' ),
+						'type'                => 'text',
+						'class'               => 'medium',
+						'description'         => esc_html__( 'Alerts are sent to this URL as a JSON POST request.', 'gravityformsvalidationalerts' ),
+						'validation_callback' => array( $this, 'validate_webhook_url_required' ),
+						'dependency'          => array(
 							'live'   => true,
 							'fields' => array(
 								array( 'field' => 'webhook_enabled' ),
@@ -283,11 +284,17 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			),
 			array(
-				'title'  => esc_html__( 'Throttling', 'gravityformsvalidationalerts' ),
-				'fields' => array(
+				'title'      => esc_html__( 'Email Alert Frequency', 'gravityformsvalidationalerts' ),
+				'dependency' => array(
+					'live'   => true,
+					'fields' => array(
+						array( 'field' => 'email_enabled' ),
+					),
+				),
+				'fields'     => array(
 					array(
-						'name'          => 'throttle_mode',
-						'label'         => esc_html__( 'Alert Frequency', 'gravityformsvalidationalerts' ),
+						'name'          => 'email_throttle_mode',
+						'label'         => esc_html__( 'Frequency', 'gravityformsvalidationalerts' ),
 						'type'          => 'radio',
 						'default_value' => 'immediate',
 						'choices'       => array(
@@ -306,70 +313,183 @@ class GF_Validation_Alerts extends \GFAddOn {
 						),
 					),
 					array(
-						'name'          => 'rate_limit_cooldown',
+						'name'          => 'email_rate_limit_cooldown',
 						'label'         => esc_html__( 'Cooldown', 'gravityformsvalidationalerts' ),
 						'type'          => 'select',
 						'default_value' => '300',
-						'choices'       => array(
+						'choices'       => apply_filters(
+							'gform_validationalerts_email_rate_limit_cooldown_choices',
 							array(
-								'label' => esc_html__( '1 minute', 'gravityformsvalidationalerts' ),
-								'value' => '60',
-							),
-							array(
-								'label' => esc_html__( '5 minutes', 'gravityformsvalidationalerts' ),
-								'value' => '300',
-							),
-							array(
-								'label' => esc_html__( '15 minutes', 'gravityformsvalidationalerts' ),
-								'value' => '900',
-							),
-							array(
-								'label' => esc_html__( '30 minutes', 'gravityformsvalidationalerts' ),
-								'value' => '1800',
-							),
-							array(
-								'label' => esc_html__( '1 hour', 'gravityformsvalidationalerts' ),
-								'value' => '3600',
-							),
+								array(
+									'label' => esc_html__( '1 minute', 'gravityformsvalidationalerts' ),
+									'value' => '60',
+								),
+								array(
+									'label' => esc_html__( '5 minutes', 'gravityformsvalidationalerts' ),
+									'value' => '300',
+								),
+								array(
+									'label' => esc_html__( '15 minutes', 'gravityformsvalidationalerts' ),
+									'value' => '900',
+								),
+								array(
+									'label' => esc_html__( '30 minutes', 'gravityformsvalidationalerts' ),
+									'value' => '1800',
+								),
+								array(
+									'label' => esc_html__( '1 hour', 'gravityformsvalidationalerts' ),
+									'value' => '3600',
+								),
+							)
 						),
 						'dependency'    => array(
 							'live'   => true,
 							'fields' => array(
 								array(
-									'field'  => 'throttle_mode',
+									'field'  => 'email_throttle_mode',
 									'values' => array( 'rate_limit' ),
 								),
 							),
 						),
 					),
 					array(
-						'name'          => 'digest_interval',
+						'name'          => 'email_digest_interval',
 						'label'         => esc_html__( 'Digest Interval', 'gravityformsvalidationalerts' ),
 						'type'          => 'select',
 						'default_value' => 'hourly',
-						'choices'       => array(
+						'choices'       => apply_filters(
+							'gform_validationalerts_email_digest_interval_choices',
 							array(
-								'label' => esc_html__( 'Every 15 minutes', 'gravityformsvalidationalerts' ),
-								'value' => Throttle::CRON_INTERVAL,
-							),
-							array(
-								'label' => esc_html__( 'Hourly', 'gravityformsvalidationalerts' ),
-								'value' => 'hourly',
-							),
-							array(
-								'label' => esc_html__( 'Twice daily', 'gravityformsvalidationalerts' ),
-								'value' => 'twicedaily',
-							),
-							array(
-								'label' => esc_html__( 'Daily', 'gravityformsvalidationalerts' ),
-								'value' => 'daily',
-							),
+								array(
+									'label' => esc_html__( 'Every 15 minutes', 'gravityformsvalidationalerts' ),
+									'value' => Throttle::CRON_INTERVAL,
+								),
+								array(
+									'label' => esc_html__( 'Hourly', 'gravityformsvalidationalerts' ),
+									'value' => 'hourly',
+								),
+								array(
+									'label' => esc_html__( 'Twice daily', 'gravityformsvalidationalerts' ),
+									'value' => 'twicedaily',
+								),
+								array(
+									'label' => esc_html__( 'Daily', 'gravityformsvalidationalerts' ),
+									'value' => 'daily',
+								),
+							)
 						),
 						'dependency'    => array(
 							'live'   => true,
 							'fields' => array(
 								array(
-									'field'  => 'throttle_mode',
+									'field'  => 'email_throttle_mode',
+									'values' => array( 'digest' ),
+								),
+							),
+						),
+					),
+				),
+			),
+			array(
+				'title'      => esc_html__( 'Webhook Alert Frequency', 'gravityformsvalidationalerts' ),
+				'dependency' => array(
+					'live'   => true,
+					'fields' => array(
+						array( 'field' => 'webhook_enabled' ),
+					),
+				),
+				'fields'     => array(
+					array(
+						'name'          => 'webhook_throttle_mode',
+						'label'         => esc_html__( 'Frequency', 'gravityformsvalidationalerts' ),
+						'type'          => 'radio',
+						'default_value' => 'immediate',
+						'choices'       => array(
+							array(
+								'label' => esc_html__( 'Alert on every failure', 'gravityformsvalidationalerts' ),
+								'value' => 'immediate',
+							),
+							array(
+								'label' => esc_html__( 'Alert, then suppress repeats per form during a cooldown', 'gravityformsvalidationalerts' ),
+								'value' => 'rate_limit',
+							),
+							array(
+								'label' => esc_html__( 'Collect failures and send a periodic summary', 'gravityformsvalidationalerts' ),
+								'value' => 'digest',
+							),
+						),
+					),
+					array(
+						'name'          => 'webhook_rate_limit_cooldown',
+						'label'         => esc_html__( 'Cooldown', 'gravityformsvalidationalerts' ),
+						'type'          => 'select',
+						'default_value' => '300',
+						'choices'       => apply_filters(
+							'gform_validationalerts_webhook_rate_limit_cooldown_choices',
+							array(
+								array(
+									'label' => esc_html__( '1 minute', 'gravityformsvalidationalerts' ),
+									'value' => '60',
+								),
+								array(
+									'label' => esc_html__( '5 minutes', 'gravityformsvalidationalerts' ),
+									'value' => '300',
+								),
+								array(
+									'label' => esc_html__( '15 minutes', 'gravityformsvalidationalerts' ),
+									'value' => '900',
+								),
+								array(
+									'label' => esc_html__( '30 minutes', 'gravityformsvalidationalerts' ),
+									'value' => '1800',
+								),
+								array(
+									'label' => esc_html__( '1 hour', 'gravityformsvalidationalerts' ),
+									'value' => '3600',
+								),
+							)
+						),
+						'dependency'    => array(
+							'live'   => true,
+							'fields' => array(
+								array(
+									'field'  => 'webhook_throttle_mode',
+									'values' => array( 'rate_limit' ),
+								),
+							),
+						),
+					),
+					array(
+						'name'          => 'webhook_digest_interval',
+						'label'         => esc_html__( 'Digest Interval', 'gravityformsvalidationalerts' ),
+						'type'          => 'select',
+						'default_value' => 'hourly',
+						'choices'       => apply_filters(
+							'gform_validationalerts_webhook_digest_interval_choices',
+							array(
+								array(
+									'label' => esc_html__( 'Every 15 minutes', 'gravityformsvalidationalerts' ),
+									'value' => Throttle::CRON_INTERVAL,
+								),
+								array(
+									'label' => esc_html__( 'Hourly', 'gravityformsvalidationalerts' ),
+									'value' => 'hourly',
+								),
+								array(
+									'label' => esc_html__( 'Twice daily', 'gravityformsvalidationalerts' ),
+									'value' => 'twicedaily',
+								),
+								array(
+									'label' => esc_html__( 'Daily', 'gravityformsvalidationalerts' ),
+									'value' => 'daily',
+								),
+							)
+						),
+						'dependency'    => array(
+							'live'   => true,
+							'fields' => array(
+								array(
+									'field'  => 'webhook_throttle_mode',
 									'values' => array( 'digest' ),
 								),
 							),
@@ -410,52 +530,80 @@ class GF_Validation_Alerts extends \GFAddOn {
 	public function form_settings_fields( $form ) {
 		return array(
 			array(
-				'title'       => esc_html__( 'Validation Alerts', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Send an alert when a submission of this form fails validation. Validation Alerts is a Gravity Forms Labs project and is not covered by official Gravity Forms support.', 'gravityformsvalidationalerts' ),
-				'fields'      => array(
+				'title'  => esc_html__( 'Validation Alerts', 'gravityformsvalidationalerts' ),
+				'fields' => array(
 					array(
-						'name'          => 'enabled',
-						'label'         => esc_html__( 'Enable validation alerts for this form', 'gravityformsvalidationalerts' ),
+						'name'          => 'disabled',
+						'label'         => esc_html__( 'Disable validation alerts for this form', 'gravityformsvalidationalerts' ),
 						'type'          => 'toggle',
 						'default_value' => '0',
+						'description'   => esc_html__( 'Validation alerts are enabled by default for every form once the add-on is configured globally. Use this to opt this form out.', 'gravityformsvalidationalerts' ),
 					),
 					array(
-						'name'          => 'override_destinations',
-						'label'         => esc_html__( 'Override default destinations', 'gravityformsvalidationalerts' ),
+						'name'          => 'override_email',
+						'label'         => esc_html__( 'Override default email recipient(s)', 'gravityformsvalidationalerts' ),
 						'type'          => 'toggle',
 						'default_value' => '0',
 						'dependency'    => array(
 							'live'   => true,
 							'fields' => array(
-								array( 'field' => 'enabled' ),
+								array(
+									'field'  => 'disabled',
+									'values' => array( '0' ),
+								),
 							),
 						),
 					),
 					array(
-						'name'              => 'email_to',
-						'label'             => esc_html__( 'Email Recipient(s)', 'gravityformsvalidationalerts' ),
-						'type'              => 'text',
-						'class'             => 'medium',
-						'description'       => esc_html__( 'Separate multiple addresses with commas. Leave blank to use the default recipient(s) from the plugin settings.', 'gravityformsvalidationalerts' ),
-						'feedback_callback' => array( $this, 'is_valid_email_list' ),
-						'dependency'        => array(
+						'name'                => 'email_to',
+						'label'               => esc_html__( 'Email Recipient(s)', 'gravityformsvalidationalerts' ),
+						'type'                => 'text',
+						'class'               => 'medium',
+						'description'         => esc_html__( 'Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ),
+						'feedback_callback'   => array( $this, 'is_valid_email_list' ),
+						'validation_callback' => array( $this, 'validate_email_recipients' ),
+						'dependency'          => array(
 							'live'   => true,
 							'fields' => array(
-								array( 'field' => 'override_destinations' ),
+								array(
+									'field'  => 'disabled',
+									'values' => array( '0' ),
+								),
+								array( 'field' => 'override_email' ),
 							),
 						),
 					),
 					array(
-						'name'              => 'webhook_url',
-						'label'             => esc_html__( 'Webhook URL', 'gravityformsvalidationalerts' ),
-						'type'              => 'text',
-						'class'             => 'medium',
-						'description'       => esc_html__( 'Leave blank to use the default webhook URL from the plugin settings.', 'gravityformsvalidationalerts' ),
-						'feedback_callback' => array( $this, 'is_valid_webhook_url' ),
-						'dependency'        => array(
+						'name'          => 'override_webhook',
+						'label'         => esc_html__( 'Override default webhook URL', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => '0',
+						'dependency'    => array(
 							'live'   => true,
 							'fields' => array(
-								array( 'field' => 'override_destinations' ),
+								array(
+									'field'  => 'disabled',
+									'values' => array( '0' ),
+								),
+							),
+						),
+					),
+					array(
+						'name'                => 'webhook_url',
+						'label'               => esc_html__( 'Webhook URL', 'gravityformsvalidationalerts' ),
+						'type'                => 'text',
+						'class'               => 'medium',
+						'description'         => esc_html__( 'Alerts are sent to this URL as a JSON POST request.', 'gravityformsvalidationalerts' ),
+						'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
+						'validation_callback' => array( $this, 'validate_webhook_url_required' ),
+						'dependency'          => array(
+							'live'   => true,
+							'fields' => array(
+								array(
+									'field'  => 'disabled',
+									'values' => array( '0' ),
+								),
+								array( 'field' => 'override_webhook' ),
 							),
 						),
 					),
@@ -467,7 +615,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency'    => array(
 							'live'   => true,
 							'fields' => array(
-								array( 'field' => 'enabled' ),
+								array(
+									'field'  => 'disabled',
+									'values' => array( '0' ),
+								),
 							),
 						),
 					),
@@ -478,6 +629,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency' => array(
 							'live'   => true,
 							'fields' => array(
+								array(
+									'field'  => 'disabled',
+									'values' => array( '0' ),
+								),
 								array( 'field' => 'include_values' ),
 							),
 						),
@@ -490,6 +645,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency' => array(
 							'live'   => true,
 							'fields' => array(
+								array(
+									'field'  => 'disabled',
+									'values' => array( '0' ),
+								),
 								array( 'field' => 'include_values' ),
 							),
 						),
@@ -565,6 +724,109 @@ class GF_Validation_Alerts extends \GFAddOn {
 		return (bool) \GFCommon::is_valid_url( $value );
 	}
 
+	/**
+	 * Validation callback blocking settings save unless the email recipient list is non-blank and valid.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param \Gravity_Forms\Gravity_Forms\Settings\Fields\Base $field The field being validated.
+	 * @param string                                             $value The posted value.
+	 *
+	 * @return void
+	 */
+	public function validate_email_recipients( $field, $value ) {
+		if ( ! $this->is_valid_email_recipients( $value ) ) {
+			$field->set_error( esc_html__( 'Enter at least one valid email address. Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ) );
+		}
+	}
+
+	/**
+	 * Validation callback blocking settings save unless the webhook URL is non-blank and valid.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param \Gravity_Forms\Gravity_Forms\Settings\Fields\Base $field The field being validated.
+	 * @param string                                             $value The posted value.
+	 *
+	 * @return void
+	 */
+	public function validate_webhook_url_required( $field, $value ) {
+		if ( ! $this->is_valid_webhook_url_required( $value ) ) {
+			$field->set_error( esc_html__( 'Enter a valid webhook URL.', 'gravityformsvalidationalerts' ) );
+		}
+	}
+
+	/**
+	 * Returns whether a comma-separated list of email addresses is non-blank and valid.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $value The setting value.
+	 *
+	 * @return bool
+	 */
+	public function is_valid_email_recipients( $value ) {
+		if ( rgblank( $value ) ) {
+			return false;
+		}
+
+		foreach ( array_map( 'trim', explode( ',', $value ) ) as $entry ) {
+			if ( '' === $entry || ! $this->is_valid_email_recipient_entry( $entry ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Returns whether a single, already-trimmed recipient entry is a valid email address.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $entry The trimmed entry.
+	 *
+	 * @return bool
+	 */
+	public function is_valid_email_recipient_entry( $entry ) {
+		/**
+		 * Filters whether a single email-recipient entry is valid.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param bool   $is_valid Whether the entry is valid.
+		 * @param string $entry    The trimmed entry.
+		 */
+		return (bool) apply_filters( 'gform_validationalerts_is_valid_email_recipient', is_email( $entry ), $entry );
+	}
+
+	/**
+	 * Returns whether a webhook URL setting is non-blank and valid.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $value The setting value.
+	 *
+	 * @return bool
+	 */
+	public function is_valid_webhook_url_required( $value ) {
+		if ( rgblank( $value ) ) {
+			return false;
+		}
+
+		$is_valid = (bool) \GFCommon::is_valid_url( $value );
+
+		/**
+		 * Filters whether a webhook URL is considered valid.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param bool   $is_valid Whether the URL is valid.
+		 * @param string $value    The webhook URL.
+		 */
+		return (bool) apply_filters( 'gform_validationalerts_is_valid_webhook_url', $is_valid, $value );
+	}
+
 	// # VALIDATION LISTENER -------------------------------------------------------------------------------------------
 
 	/**
@@ -596,7 +858,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$form     = rgar( $validation_result, 'form' );
 		$settings = $this->get_form_settings( $form );
 
-		if ( ! rgar( $settings, 'enabled' ) ) {
+		if ( rgar( $settings, 'disabled' ) ) {
 			return $validation_result;
 		}
 
@@ -726,22 +988,25 @@ class GF_Validation_Alerts extends \GFAddOn {
 			'webhook_url' => '',
 		);
 
-		$override = (bool) rgar( $form_settings, 'override_destinations' );
-
 		if ( $this->get_plugin_setting( 'email_enabled' ) ) {
-			$email_to = $override ? rgar( $form_settings, 'email_to' ) : '';
+			$email_to = (bool) rgar( $form_settings, 'override_email' ) ? rgar( $form_settings, 'email_to' ) : '';
 
 			if ( rgblank( $email_to ) ) {
 				$email_to = $this->get_plugin_setting( 'email_to' );
 			}
 
 			if ( ! rgblank( $email_to ) ) {
-				$destinations['email_to'] = array_filter( array_map( 'trim', explode( ',', $email_to ) ), 'is_email' );
+				$destinations['email_to'] = array_values(
+					array_filter(
+						array_map( 'trim', explode( ',', $email_to ) ),
+						array( $this, 'is_valid_email_recipient_entry' )
+					)
+				);
 			}
 		}
 
 		if ( $this->get_plugin_setting( 'webhook_enabled' ) ) {
-			$webhook_url = $override ? rgar( $form_settings, 'webhook_url' ) : '';
+			$webhook_url = (bool) rgar( $form_settings, 'override_webhook' ) ? rgar( $form_settings, 'webhook_url' ) : '';
 
 			if ( rgblank( $webhook_url ) ) {
 				$webhook_url = $this->get_plugin_setting( 'webhook_url' );
@@ -784,14 +1049,25 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Target for the digest cron event.
+	 * Target for the email digest cron event.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
 	 * @return void
 	 */
-	public function send_digest() {
-		$this->throttle()->send_digest();
+	public function send_email_digest() {
+		$this->throttle()->send_digest( 'email' );
+	}
+
+	/**
+	 * Target for the webhook digest cron event.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return void
+	 */
+	public function send_webhook_digest() {
+		$this->throttle()->send_digest( 'webhook' );
 	}
 
 	// # UNINSTALL -----------------------------------------------------------------------------------------------------
@@ -804,9 +1080,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return bool
 	 */
 	public function uninstall() {
-		delete_option( Throttle::RATE_LIMIT_OPTION );
-		delete_option( Throttle::DIGEST_QUEUE_OPTION );
-		wp_clear_scheduled_hook( Throttle::CRON_HOOK );
+		delete_option( Throttle::rate_limit_option( 'email' ) );
+		delete_option( Throttle::rate_limit_option( 'webhook' ) );
+		delete_option( Throttle::digest_queue_option( 'email' ) );
+		delete_option( Throttle::digest_queue_option( 'webhook' ) );
+		wp_clear_scheduled_hook( Throttle::EMAIL_CRON_HOOK );
+		wp_clear_scheduled_hook( Throttle::WEBHOOK_CRON_HOOK );
 
 		return true;
 	}
