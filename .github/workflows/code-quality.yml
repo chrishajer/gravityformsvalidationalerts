@@ -61,5 +61,8 @@ jobs:
       - name: Run PHPStan
         run: composer phpstan
 
+      - name: Install Semgrep
+        run: python3 -m pip install semgrep
+
       - name: Run Semgrep
         run: composer semgrep
