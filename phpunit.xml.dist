@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<phpunit
+	bootstrap="tests/bootstrap.php"
+	backupGlobals="false"
+	colors="true"
+	convertErrorsToExceptions="true"
+	convertNoticesToExceptions="true"
+	convertWarningsToExceptions="true"
+	>
+	<php>
+		<const name="SCRIPT_DEBUG" value="true"/>
+	</php>
+	<testsuites>
+		<testsuite name="gravityformsvalidationalerts">
+			<directory prefix="test-" suffix=".php">./tests/unit-tests/</directory>
+		</testsuite>
+	</testsuites>
+</phpunit>

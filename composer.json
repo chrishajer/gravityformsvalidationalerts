@@ -1,0 +1,75 @@
+{
+	"name": "gravityforms/gravityformsvalidationalerts",
+	"description": "Sends email and/or webhook alerts when form submissions fail Gravity Forms validation.",
+	"keywords": ["wordpress", "gravity forms", "validationalerts"],
+	"type": "wordpress-plugin",
+	"homepage": "https://gravityforms.com",
+	"license": "GPL-3.0-or-later",
+	"version": "0.1.0-beta.1",
+	"authors": [
+		{
+			"name": "Chris Hajer",
+			"email": "support@gravityhelp.com",
+			"homepage": "https://chrishajer.com"
+		}
+	],
+	"support": {
+		"issues": "https://gravityforms.com"
+	},
+	"repositories": {
+		"gravity": {
+			"type": "composer",
+			"url": "https://composer.gravity.io"
+		},
+		"rgcodestandards": {
+			"type": "vcs",
+			"url": "git@github.com:gravityforms/rgcodestandards.git"
+		},
+		"wp-packagist": {
+			"type": "composer",
+			"url": "https://wpackagist.org"
+		}
+	},
+	"require-dev": {
+		"php": ">=7.4",
+		"gravityforms/rgcodestandards": "dev-master",
+		"gravity/gravityforms" : "*",
+		"lucatume/function-mocker": "^2.0",
+		"php-stubs/wordpress-stubs": "^6.8",
+		"phpstan/extension-installer": "^1.4",
+		"phpunit/phpunit": "^9.0",
+		"szepeviktor/phpstan-wordpress": "^2.0",
+		"yoast/phpunit-polyfills": "^4.0",
+		"wpackagist-plugin/sqlite-database-integration": "^2.2"
+	},
+	"config": {
+		"allow-plugins": {
+			"dealerdirect/phpcodesniffer-composer-installer": true,
+			"phpstan/extension-installer": true,
+			"composer/installers": true
+		}
+	},
+	"extra": {
+		"installer-paths": {
+			"tmp/wordpress/wp-content/plugins/{$name}": [
+				"type:wordpress-plugin"
+			]
+		}
+	},
+	"scripts": {
+		"phpcs": "phpcs .",
+		"phpcbf": "phpcbf .",
+		"phpstan": "phpstan analyze . --memory-limit=-1",
+		"phpunit": "vendor/bin/phpunit --log-junit tests/logs/junit.xml --no-coverage",
+		"install-tests": "bash tests/bin/install.sh wordpress_unit_tests root : 127.0.0.1 latest true && bash tests/bin/post-install.sh",
+		"semgrep": "semgrep scan --config auto --exclude vendor --exclude node_modules --exclude tmp --exclude tests"
+	},
+	"scripts-descriptions": {
+		"phpcs": "Run PHPCS on the project.",
+		"phpcbf": "Run PHPCBF on the project.",
+		"phpstan": "Run PHPStan static analysis on the project.",
+		"phpunit": "Run PHPUnit tests.",
+		"install-tests": "Install WordPress, Gravity Forms, and SQLite test dependencies.",
+		"semgrep": "Run Semgrep security and code analysis."
+	}
+}

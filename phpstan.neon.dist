@@ -1,0 +1,22 @@
+includes:
+
+parameters:
+	level: 4
+	paths:
+		- **/*.php
+	excludePaths:
+		analyse:
+			- tmp/*
+			- vendor/*
+			- node_modules/*
+			- tests/*
+	scanDirectories:
+		- tmp/wordpress/wp-content/plugins/gravityforms
+
+	ignoreErrors:
+		-
+			identifier: function.alreadyNarrowedType
+			path: validationalerts.php
+
+	# Unfortunately, DocBlocks can't be relied upon in WordPress.
+	treatPhpDocTypesAsCertain: false

@@ -1,0 +1,8 @@
+vendor/
+node_modules/
+.env
+.DS_Store
+/tmp/
+/.phpunit.result.cache
+/tests/logs/*
+!/tests/logs/.gitkeep

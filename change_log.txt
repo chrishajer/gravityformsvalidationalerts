@@ -1,0 +1,2 @@
+### 0.1.0-alpha.1
+- It's all new! Initial release. Sends email and/or webhook alerts when form submissions fail Gravity Forms validation, with per-form settings, per-field submitted-value opt-in, immediate, rate-limited, or digest alert modes, and developer hooks for customizing events, destinations, and alert content.

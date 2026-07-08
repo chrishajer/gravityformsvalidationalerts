@@ -1,0 +1,813 @@
+<?php
+/**
+ * Gravity Forms Validation Alerts Add-On.
+ *
+ * @since   0.1.0-alpha.1
+ * @package Gravity_Forms\Gravity_Forms_Validation_Alerts
+ */
+
+namespace Gravity_Forms\Gravity_Forms_Validation_Alerts;
+
+defined( 'ABSPATH' ) || die();
+
+\GFForms::include_addon_framework();
+
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-alert-dispatcher.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-throttle.php';
+
+/**
+ * Primary class for the Gravity Forms Validation Alerts Add-On.
+ *
+ * @since 0.1.0-alpha.1
+ */
+class GF_Validation_Alerts extends \GFAddOn {
+
+	/**
+	 * Contains an instance of this class, if available.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var GF_Validation_Alerts|null
+	 */
+	private static $_instance = null;
+
+	/**
+	 * Add-on version.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_version = GF_VALIDATION_ALERTS_VERSION;
+
+	/**
+	 * Minimum Gravity Forms version.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_min_gravityforms_version = GF_VALIDATION_ALERTS_MIN_GF_VERSION;
+
+	/**
+	 * Plugin slug.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_slug = 'gravityformsvalidationalerts';
+
+	/**
+	 * Main plugin file path relative to the plugins directory.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_path = 'gravityformsvalidationalerts/validationalerts.php';
+
+	/**
+	 * Full path to this class file.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_full_path = __FILE__;
+
+	/**
+	 * Add-on URL.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_url = 'https://gravityforms.com';
+
+	/**
+	 * Add-on title.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_title = 'Gravity Forms Validation Alerts Add-On';
+
+	/**
+	 * Add-on short title.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_short_title = 'Validation Alerts';
+
+	/**
+	 * Enables Rocketgenius auto-upgrade support.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var bool
+	 */
+	protected $_enable_rg_autoupgrade = true;
+
+	/**
+	 * Capabilities required by this add-on.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var array
+	 */
+	protected $_capabilities = array( 'gravityforms_validationalerts', 'gravityforms_validationalerts_uninstall' );
+
+	/**
+	 * Capability required to access the settings page.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_capabilities_settings_page = 'gravityforms_validationalerts';
+
+	/**
+	 * Capability required to access form settings.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_capabilities_form_settings = 'gravityforms_validationalerts';
+
+	/**
+	 * Capability required to uninstall the add-on.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var string
+	 */
+	protected $_capabilities_uninstall = 'gravityforms_validationalerts_uninstall';
+
+	/**
+	 * Alert dispatcher instance.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var Alert_Dispatcher|null
+	 */
+	private $dispatcher = null;
+
+	/**
+	 * Throttle instance.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var Throttle|null
+	 */
+	private $throttle = null;
+
+	/**
+	 * Returns the singleton instance.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return GF_Validation_Alerts
+	 */
+	public static function get_instance() {
+		if ( null === self::$_instance ) {
+			self::$_instance = new self();
+		}
+
+		return self::$_instance;
+	}
+
+	/**
+	 * Registers add-on hooks.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return void
+	 */
+	public function init() {
+		parent::init();
+
+		add_filter( 'gform_validation', array( $this, 'maybe_alert' ), 999, 2 );
+		add_filter( 'cron_schedules', array( $this, 'add_cron_schedule' ) );
+		add_action( Throttle::CRON_HOOK, array( $this, 'send_digest' ) );
+
+		// Self-heal the digest schedule in case a cron event was lost.
+		$this->throttle()->reschedule( $this->get_plugin_settings() );
+	}
+
+	/**
+	 * Returns the alert dispatcher, instantiating it on first use.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return Alert_Dispatcher
+	 */
+	public function dispatcher() {
+		if ( null === $this->dispatcher ) {
+			$this->dispatcher = new Alert_Dispatcher( $this );
+		}
+
+		return $this->dispatcher;
+	}
+
+	/**
+	 * Returns the throttle, instantiating it on first use.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return Throttle
+	 */
+	public function throttle() {
+		if ( null === $this->throttle ) {
+			$this->throttle = new Throttle( $this );
+		}
+
+		return $this->throttle;
+	}
+
+	/**
+	 * Returns the add-on menu icon.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return string
+	 */
+	public function get_menu_icon() {
+		return 'gform-icon--warning';
+	}
+
+	// # SETTINGS ------------------------------------------------------------------------------------------------------
+
+	/**
+	 * Defines plugin settings fields.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array
+	 */
+	public function plugin_settings_fields() {
+		return array(
+			array(
+				'title'       => esc_html__( 'Alert Destinations', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Validation Alerts is a Gravity Forms Labs project and is not covered by official Gravity Forms support. Alerts include which fields failed validation and why, but never include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
+				'fields'      => array(
+					array(
+						'name'          => 'email_enabled',
+						'label'         => esc_html__( 'Email Alerts', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => '1',
+					),
+					array(
+						'name'              => 'email_to',
+						'label'             => esc_html__( 'Default Email Recipient(s)', 'gravityformsvalidationalerts' ),
+						'type'              => 'text',
+						'class'             => 'medium',
+						'default_value'     => get_option( 'admin_email' ),
+						'description'       => esc_html__( 'Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ),
+						'feedback_callback' => array( $this, 'is_valid_email_list' ),
+						'dependency'        => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'email_enabled' ),
+							),
+						),
+					),
+					array(
+						'name'          => 'webhook_enabled',
+						'label'         => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => '0',
+					),
+					array(
+						'name'              => 'webhook_url',
+						'label'             => esc_html__( 'Default Webhook URL', 'gravityformsvalidationalerts' ),
+						'type'              => 'text',
+						'class'             => 'medium',
+						'description'       => esc_html__( 'Alerts are sent to this URL as a JSON POST request.', 'gravityformsvalidationalerts' ),
+						'feedback_callback' => array( $this, 'is_valid_webhook_url' ),
+						'dependency'        => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'webhook_enabled' ),
+							),
+						),
+					),
+				),
+			),
+			array(
+				'title'  => esc_html__( 'Throttling', 'gravityformsvalidationalerts' ),
+				'fields' => array(
+					array(
+						'name'          => 'throttle_mode',
+						'label'         => esc_html__( 'Alert Frequency', 'gravityformsvalidationalerts' ),
+						'type'          => 'radio',
+						'default_value' => 'immediate',
+						'choices'       => array(
+							array(
+								'label' => esc_html__( 'Alert on every failure', 'gravityformsvalidationalerts' ),
+								'value' => 'immediate',
+							),
+							array(
+								'label' => esc_html__( 'Alert, then suppress repeats per form during a cooldown', 'gravityformsvalidationalerts' ),
+								'value' => 'rate_limit',
+							),
+							array(
+								'label' => esc_html__( 'Collect failures and send a periodic summary', 'gravityformsvalidationalerts' ),
+								'value' => 'digest',
+							),
+						),
+					),
+					array(
+						'name'          => 'rate_limit_cooldown',
+						'label'         => esc_html__( 'Cooldown', 'gravityformsvalidationalerts' ),
+						'type'          => 'select',
+						'default_value' => '300',
+						'choices'       => array(
+							array(
+								'label' => esc_html__( '1 minute', 'gravityformsvalidationalerts' ),
+								'value' => '60',
+							),
+							array(
+								'label' => esc_html__( '5 minutes', 'gravityformsvalidationalerts' ),
+								'value' => '300',
+							),
+							array(
+								'label' => esc_html__( '15 minutes', 'gravityformsvalidationalerts' ),
+								'value' => '900',
+							),
+							array(
+								'label' => esc_html__( '30 minutes', 'gravityformsvalidationalerts' ),
+								'value' => '1800',
+							),
+							array(
+								'label' => esc_html__( '1 hour', 'gravityformsvalidationalerts' ),
+								'value' => '3600',
+							),
+						),
+						'dependency'    => array(
+							'live'   => true,
+							'fields' => array(
+								array(
+									'field'  => 'throttle_mode',
+									'values' => array( 'rate_limit' ),
+								),
+							),
+						),
+					),
+					array(
+						'name'          => 'digest_interval',
+						'label'         => esc_html__( 'Digest Interval', 'gravityformsvalidationalerts' ),
+						'type'          => 'select',
+						'default_value' => 'hourly',
+						'choices'       => array(
+							array(
+								'label' => esc_html__( 'Every 15 minutes', 'gravityformsvalidationalerts' ),
+								'value' => Throttle::CRON_INTERVAL,
+							),
+							array(
+								'label' => esc_html__( 'Hourly', 'gravityformsvalidationalerts' ),
+								'value' => 'hourly',
+							),
+							array(
+								'label' => esc_html__( 'Twice daily', 'gravityformsvalidationalerts' ),
+								'value' => 'twicedaily',
+							),
+							array(
+								'label' => esc_html__( 'Daily', 'gravityformsvalidationalerts' ),
+								'value' => 'daily',
+							),
+						),
+						'dependency'    => array(
+							'live'   => true,
+							'fields' => array(
+								array(
+									'field'  => 'throttle_mode',
+									'values' => array( 'digest' ),
+								),
+							),
+						),
+					),
+					array(
+						'type' => 'save',
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Saves plugin settings and reschedules the digest cron event to match the new throttle mode.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $settings The settings being saved.
+	 *
+	 * @return void
+	 */
+	public function update_plugin_settings( $settings ) {
+		parent::update_plugin_settings( $settings );
+
+		$this->throttle()->reschedule( $settings );
+	}
+
+	/**
+	 * Defines form settings fields.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $form The current form.
+	 *
+	 * @return array
+	 */
+	public function form_settings_fields( $form ) {
+		return array(
+			array(
+				'title'       => esc_html__( 'Validation Alerts', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Send an alert when a submission of this form fails validation. Validation Alerts is a Gravity Forms Labs project and is not covered by official Gravity Forms support.', 'gravityformsvalidationalerts' ),
+				'fields'      => array(
+					array(
+						'name'          => 'enabled',
+						'label'         => esc_html__( 'Enable validation alerts for this form', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => '0',
+					),
+					array(
+						'name'          => 'override_destinations',
+						'label'         => esc_html__( 'Override default destinations', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => '0',
+						'dependency'    => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'enabled' ),
+							),
+						),
+					),
+					array(
+						'name'              => 'email_to',
+						'label'             => esc_html__( 'Email Recipient(s)', 'gravityformsvalidationalerts' ),
+						'type'              => 'text',
+						'class'             => 'medium',
+						'description'       => esc_html__( 'Separate multiple addresses with commas. Leave blank to use the default recipient(s) from the plugin settings.', 'gravityformsvalidationalerts' ),
+						'feedback_callback' => array( $this, 'is_valid_email_list' ),
+						'dependency'        => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'override_destinations' ),
+							),
+						),
+					),
+					array(
+						'name'              => 'webhook_url',
+						'label'             => esc_html__( 'Webhook URL', 'gravityformsvalidationalerts' ),
+						'type'              => 'text',
+						'class'             => 'medium',
+						'description'       => esc_html__( 'Leave blank to use the default webhook URL from the plugin settings.', 'gravityformsvalidationalerts' ),
+						'feedback_callback' => array( $this, 'is_valid_webhook_url' ),
+						'dependency'        => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'override_destinations' ),
+							),
+						),
+					),
+					array(
+						'name'          => 'include_values',
+						'label'         => esc_html__( 'Include submitted values for selected fields', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => '0',
+						'dependency'    => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'enabled' ),
+							),
+						),
+					),
+					array(
+						'name'       => 'pii_warning',
+						'type'       => 'html',
+						'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'Warning: submitted values may contain personal or sensitive information (PII). Values are sent in plain text to the alert email recipients and webhook destination. Only select fields you are certain are safe to transmit and store.', 'gravityformsvalidationalerts' ) . '</div>',
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'include_values' ),
+							),
+						),
+					),
+					array(
+						'name'       => 'value_fields',
+						'label'      => esc_html__( 'Fields to include values for', 'gravityformsvalidationalerts' ),
+						'type'       => 'checkbox',
+						'choices'    => $this->get_value_field_choices( $form ),
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'include_values' ),
+							),
+						),
+					),
+				),
+			),
+		);
+	}
+
+	/**
+	 * Returns one checkbox choice per alert-eligible form field for the value inclusion setting.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $form The current form.
+	 *
+	 * @return array
+	 */
+	private function get_value_field_choices( $form ) {
+		$choices = array();
+
+		foreach ( rgar( $form, 'fields', array() ) as $field ) {
+			if ( $field->displayOnly || in_array( $field->get_input_type(), array( 'page', 'section', 'html', 'captcha' ), true ) ) {
+				continue;
+			}
+
+			$choices[] = array(
+				'name'  => 'value_field_' . $field->id,
+				'label' => \GFFormsModel::get_label( $field ) . ' (ID ' . $field->id . ')',
+			);
+		}
+
+		return $choices;
+	}
+
+	/**
+	 * Feedback callback validating a comma-separated list of email addresses.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $value The setting value.
+	 *
+	 * @return bool|null
+	 */
+	public function is_valid_email_list( $value ) {
+		if ( rgblank( $value ) ) {
+			return null;
+		}
+
+		foreach ( array_map( 'trim', explode( ',', $value ) ) as $email ) {
+			if ( ! is_email( $email ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Feedback callback validating a webhook URL.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $value The setting value.
+	 *
+	 * @return bool|null
+	 */
+	public function is_valid_webhook_url( $value ) {
+		if ( rgblank( $value ) ) {
+			return null;
+		}
+
+		return (bool) \GFCommon::is_valid_url( $value );
+	}
+
+	// # VALIDATION LISTENER -------------------------------------------------------------------------------------------
+
+	/**
+	 * Target for the gform_validation filter. Queues or dispatches an alert when validation failed.
+	 *
+	 * Runs at priority 999 so the final validation result, after other add-ons' filters, is observed.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array  $validation_result The validation result: is_valid, form, failed_validation_page.
+	 * @param string $context           The submission context: form-submit, api-submit or api-validate.
+	 *
+	 * @return array
+	 */
+	public function maybe_alert( $validation_result, $context = 'form-submit' ) {
+		if ( rgar( $validation_result, 'is_valid' ) ) {
+			return $validation_result;
+		}
+
+		// api-validate is a validation-only probe (e.g. REST /validate); no visitor was blocked.
+		if ( 'api-validate' === $context ) {
+			return $validation_result;
+		}
+
+		if ( \GFCommon::is_entry_detail_edit() ) {
+			return $validation_result;
+		}
+
+		$form     = rgar( $validation_result, 'form' );
+		$settings = $this->get_form_settings( $form );
+
+		if ( ! rgar( $settings, 'enabled' ) ) {
+			return $validation_result;
+		}
+
+		$this->log_debug( __METHOD__ . sprintf( '(): validation failed for form #%d (context: %s, page: %d).', rgar( $form, 'id' ), $context, rgar( $validation_result, 'failed_validation_page' ) ) );
+
+		$event = $this->build_event( $validation_result, $context, $settings );
+
+		/**
+		 * Filters the alert event record before throttling and dispatch.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param array  $event   The event record: form_id, form_title, page, context, time, failed_fields.
+		 * @param array  $form    The current form.
+		 * @param string $context The submission context: form-submit or api-submit.
+		 */
+		$event = apply_filters( 'gform_validationalerts_event', $event, $form, $context );
+
+		/**
+		 * Allows an alert to be suppressed entirely.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param bool  $skip  Whether to skip this alert. Default false.
+		 * @param array $event The event record.
+		 * @param array $form  The current form.
+		 */
+		if ( apply_filters( 'gform_validationalerts_skip_alert', false, $event, $form ) ) {
+			$this->log_debug( __METHOD__ . '(): alert skipped by the gform_validationalerts_skip_alert filter.' );
+
+			return $validation_result;
+		}
+
+		$destinations = $this->resolve_destinations( $settings, $form );
+
+		if ( empty( $destinations['email_to'] ) && empty( $destinations['webhook_url'] ) ) {
+			$this->log_debug( __METHOD__ . '(): no alert destinations configured; skipping alert.' );
+
+			return $validation_result;
+		}
+
+		$this->throttle()->handle( $event, $destinations );
+
+		return $validation_result;
+	}
+
+	/**
+	 * Builds the alert event record from a failed validation result.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array  $validation_result The validation result.
+	 * @param string $context           The submission context.
+	 * @param array  $settings          The form settings for this add-on.
+	 *
+	 * @return array
+	 */
+	private function build_event( $validation_result, $context, $settings ) {
+		$form           = rgar( $validation_result, 'form' );
+		$include_values = (bool) rgar( $settings, 'include_values' );
+		$failed_fields  = array();
+
+		foreach ( rgar( $form, 'fields', array() ) as $field ) {
+			if ( ! $field->failed_validation ) {
+				continue;
+			}
+
+			$failed = array(
+				'id'      => (string) $field->id,
+				'label'   => \GFFormsModel::get_label( $field ),
+				'message' => (string) $field->validation_message,
+			);
+
+			if ( $include_values && rgar( $settings, 'value_field_' . $field->id ) ) {
+				$failed['value'] = $this->flatten_value( \GFFormsModel::get_field_value( $field ) );
+			}
+
+			$failed_fields[] = $failed;
+		}
+
+		return array(
+			'form_id'       => (int) rgar( $form, 'id' ),
+			'form_title'    => (string) rgar( $form, 'title' ),
+			'page'          => (int) rgar( $validation_result, 'failed_validation_page' ),
+			'context'       => $context,
+			'time'          => time(),
+			'failed_fields' => $failed_fields,
+		);
+	}
+
+	/**
+	 * Flattens a submitted field value to a truncated string for alert payloads.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param mixed $value The submitted value.
+	 *
+	 * @return string
+	 */
+	private function flatten_value( $value ) {
+		if ( is_array( $value ) ) {
+			$value = implode( ', ', array_filter( array_map( 'strval', $value ), 'strlen' ) );
+		}
+
+		$value = (string) $value;
+
+		if ( mb_strlen( $value ) > 500 ) {
+			$value = mb_substr( $value, 0, 500 ) . '…';
+		}
+
+		return $value;
+	}
+
+	/**
+	 * Resolves the alert destinations for a form, falling back to the global defaults per channel.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $form_settings The form settings for this add-on.
+	 * @param array $form          The current form.
+	 *
+	 * @return array Array with an email_to list and a webhook_url string; empty when a channel is off.
+	 */
+	public function resolve_destinations( $form_settings, $form = array() ) {
+		$destinations = array(
+			'email_to'    => array(),
+			'webhook_url' => '',
+		);
+
+		$override = (bool) rgar( $form_settings, 'override_destinations' );
+
+		if ( $this->get_plugin_setting( 'email_enabled' ) ) {
+			$email_to = $override ? rgar( $form_settings, 'email_to' ) : '';
+
+			if ( rgblank( $email_to ) ) {
+				$email_to = $this->get_plugin_setting( 'email_to' );
+			}
+
+			if ( ! rgblank( $email_to ) ) {
+				$destinations['email_to'] = array_filter( array_map( 'trim', explode( ',', $email_to ) ), 'is_email' );
+			}
+		}
+
+		if ( $this->get_plugin_setting( 'webhook_enabled' ) ) {
+			$webhook_url = $override ? rgar( $form_settings, 'webhook_url' ) : '';
+
+			if ( rgblank( $webhook_url ) ) {
+				$webhook_url = $this->get_plugin_setting( 'webhook_url' );
+			}
+
+			if ( ! rgblank( $webhook_url ) ) {
+				$destinations['webhook_url'] = (string) $webhook_url;
+			}
+		}
+
+		/**
+		 * Filters the resolved alert destinations for a form.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param array $destinations Array with an email_to list and a webhook_url string.
+		 * @param array $form         The current form.
+		 */
+		return apply_filters( 'gform_validationalerts_destinations', $destinations, $form );
+	}
+
+	// # DIGEST CRON ---------------------------------------------------------------------------------------------------
+
+	/**
+	 * Registers the fifteen-minute cron interval used by the digest mode.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $schedules Registered cron schedules.
+	 *
+	 * @return array
+	 */
+	public function add_cron_schedule( $schedules ) {
+		$schedules[ Throttle::CRON_INTERVAL ] = array(
+			'interval' => 900,
+			'display'  => esc_html__( 'Every 15 minutes', 'gravityformsvalidationalerts' ),
+		);
+
+		return $schedules;
+	}
+
+	/**
+	 * Target for the digest cron event.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return void
+	 */
+	public function send_digest() {
+		$this->throttle()->send_digest();
+	}
+
+	// # UNINSTALL -----------------------------------------------------------------------------------------------------
+
+	/**
+	 * Removes the add-on's options and scheduled events on uninstall.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return bool
+	 */
+	public function uninstall() {
+		delete_option( Throttle::RATE_LIMIT_OPTION );
+		delete_option( Throttle::DIGEST_QUEUE_OPTION );
+		wp_clear_scheduled_hook( Throttle::CRON_HOOK );
+
+		return true;
+	}
+}

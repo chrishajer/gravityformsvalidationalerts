@@ -1,0 +1,430 @@
+<?php
+/**
+ * Sends validation failure alerts by email and webhook.
+ *
+ * @since   0.1.0-alpha.1
+ * @package Gravity_Forms\Gravity_Forms_Validation_Alerts
+ */
+
+namespace Gravity_Forms\Gravity_Forms_Validation_Alerts;
+
+defined( 'ABSPATH' ) || die();
+
+/**
+ * Class Alert_Dispatcher
+ *
+ * @since 0.1.0-alpha.1
+ */
+class Alert_Dispatcher {
+
+	/**
+	 * Add-on instance.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var GF_Validation_Alerts
+	 */
+	private $addon;
+
+	/**
+	 * Alert_Dispatcher constructor.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param GF_Validation_Alerts $addon GF_Validation_Alerts instance.
+	 */
+	public function __construct( $addon ) {
+		$this->addon = $addon;
+	}
+
+	/**
+	 * Sends an alert for a single validation failure.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $event        The alert event record.
+	 * @param array $destinations The resolved alert destinations.
+	 * @param int   $suppressed   Number of alerts suppressed since the last one (rate limit mode).
+	 *
+	 * @return void
+	 */
+	public function send_single( $event, $destinations, $suppressed = 0 ) {
+		$alert = array(
+			'type'       => 'single',
+			'event'      => $event,
+			'suppressed' => $suppressed,
+		);
+
+		if ( ! empty( $destinations['email_to'] ) ) {
+			$subject = sprintf(
+				/* translators: 1: site name, 2: form title, 3: form ID. */
+				esc_html__( '[%1$s] Validation failure: %2$s (form #%3$d)', 'gravityformsvalidationalerts' ),
+				get_bloginfo( 'name' ),
+				$event['form_title'],
+				$event['form_id']
+			);
+
+			$this->send_email( $destinations['email_to'], $subject, $this->get_single_email_body( $event, $suppressed ), $alert );
+		}
+
+		if ( ! empty( $destinations['webhook_url'] ) ) {
+			$payload = array(
+				'event'         => 'validation_failed',
+				'site_url'      => home_url(),
+				'form'          => array(
+					'id'    => $event['form_id'],
+					'title' => $event['form_title'],
+				),
+				'page'          => $event['page'],
+				'context'       => $event['context'],
+				'timestamp'     => gmdate( 'c', $event['time'] ),
+				'failed_fields' => $event['failed_fields'],
+			);
+
+			if ( $suppressed > 0 ) {
+				$payload['suppressed_since_last_alert'] = $suppressed;
+			}
+
+			$this->post_webhook( $destinations['webhook_url'], $payload, $alert );
+		}
+
+		/**
+		 * Fires after an alert has been dispatched to the configured destinations.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param array $alert        The alert context: type (single|digest) plus event data.
+		 * @param array $destinations The resolved alert destinations.
+		 */
+		do_action( 'gform_validationalerts_after_alert', $alert, $destinations );
+	}
+
+	/**
+	 * Sends a digest alert summarizing one form's queued validation failures.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $events       The queued event records for one form, oldest first.
+	 * @param array $destinations The resolved alert destinations.
+	 * @param int   $overflow     Failures dropped queue-wide because the queue was full.
+	 *
+	 * @return void
+	 */
+	public function send_digest( $events, $destinations, $overflow = 0 ) {
+		$first  = reset( $events );
+		$times  = wp_list_pluck( $events, 'time' );
+		$period = array( min( $times ), max( $times ) );
+		$fields = $this->aggregate_fields( $events );
+
+		$alert = array(
+			'type'       => 'digest',
+			'form_id'    => $first['form_id'],
+			'form_title' => $first['form_title'],
+			'events'     => $events,
+			'fields'     => array_values( $fields ),
+			'period'     => $period,
+			'overflow'   => $overflow,
+		);
+
+		if ( ! empty( $destinations['email_to'] ) ) {
+			$subject = sprintf(
+				/* translators: 1: site name, 2: number of failures, 3: form title. */
+				esc_html__( '[%1$s] Validation alert digest: %2$d failures for %3$s', 'gravityformsvalidationalerts' ),
+				get_bloginfo( 'name' ),
+				count( $events ),
+				$first['form_title']
+			);
+
+			$this->send_email( $destinations['email_to'], $subject, $this->get_digest_email_body( $first, $events, $fields, $period, $overflow ), $alert );
+		}
+
+		if ( ! empty( $destinations['webhook_url'] ) ) {
+			$payload = array(
+				'event'          => 'validation_digest',
+				'site_url'       => home_url(),
+				'form'           => array(
+					'id'    => $first['form_id'],
+					'title' => $first['form_title'],
+				),
+				'period_start'   => gmdate( 'c', $period[0] ),
+				'period_end'     => gmdate( 'c', $period[1] ),
+				'total_failures' => count( $events ),
+				'fields'         => array_values( $fields ),
+			);
+
+			if ( $overflow > 0 ) {
+				$payload['overflow'] = $overflow;
+			}
+
+			$this->post_webhook( $destinations['webhook_url'], $payload, $alert );
+		}
+
+		/** This action is documented in includes/class-alert-dispatcher.php */
+		do_action( 'gform_validationalerts_after_alert', $alert, $destinations );
+	}
+
+	/**
+	 * Aggregates queued events into per-field failure tallies.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $events The queued event records for one form.
+	 *
+	 * @return array
+	 */
+	private function aggregate_fields( $events ) {
+		$fields = array();
+
+		foreach ( $events as $event ) {
+			foreach ( $event['failed_fields'] as $failed ) {
+				$id = $failed['id'];
+
+				if ( ! isset( $fields[ $id ] ) ) {
+					$fields[ $id ] = array(
+						'id'           => $id,
+						'label'        => $failed['label'],
+						'count'        => 0,
+						'last_message' => '',
+					);
+				}
+
+				++$fields[ $id ]['count'];
+				$fields[ $id ]['last_message'] = $failed['message'];
+			}
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * Builds the HTML email body for a single failure alert.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $event      The alert event record.
+	 * @param int   $suppressed Number of alerts suppressed since the last one.
+	 *
+	 * @return string
+	 */
+	private function get_single_email_body( $event, $suppressed ) {
+		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $event['form_id'] );
+
+		$body = '<p>' . sprintf(
+			/* translators: 1: linked form title, 2: form ID. */
+			__( 'A submission of %1$s (form #%2$d) failed validation.', 'gravityformsvalidationalerts' ),
+			'<a href="' . esc_url( $edit_url ) . '">' . esc_html( $event['form_title'] ) . '</a>',
+			$event['form_id']
+		) . '</p>';
+		$body .= '<p>';
+		$body .= esc_html__( 'Time:', 'gravityformsvalidationalerts' ) . ' ' . esc_html( wp_date( 'Y-m-d H:i:s T', $event['time'] ) ) . '<br>';
+		$body .= esc_html__( 'Page:', 'gravityformsvalidationalerts' ) . ' ' . (int) $event['page'] . '<br>';
+		$body .= esc_html__( 'Context:', 'gravityformsvalidationalerts' ) . ' ' . esc_html( $event['context'] );
+		$body .= '</p>';
+
+		$include_values = $this->events_include_values( array( $event ) );
+
+		$body .= '<table border="1" cellpadding="6" cellspacing="0"><tr>';
+		$body .= '<th>' . esc_html__( 'Field', 'gravityformsvalidationalerts' ) . '</th>';
+		$body .= '<th>' . esc_html__( 'Message', 'gravityformsvalidationalerts' ) . '</th>';
+
+		if ( $include_values ) {
+			$body .= '<th>' . esc_html__( 'Value', 'gravityformsvalidationalerts' ) . '</th>';
+		}
+
+		$body .= '</tr>';
+
+		foreach ( $event['failed_fields'] as $failed ) {
+			$body .= '<tr>';
+			$body .= '<td>' . esc_html( $failed['label'] ) . ' (ID ' . esc_html( $failed['id'] ) . ')</td>';
+			$body .= '<td>' . esc_html( $failed['message'] ) . '</td>';
+
+			if ( $include_values ) {
+				$body .= '<td>' . ( isset( $failed['value'] ) ? esc_html( $failed['value'] ) : '&mdash;' ) . '</td>';
+			}
+
+			$body .= '</tr>';
+		}
+
+		$body .= '</table>';
+
+		if ( $suppressed > 0 ) {
+			$body .= '<p>' . sprintf(
+				/* translators: %d: number of suppressed alerts. */
+				esc_html( _n( '%d alert for this form was suppressed since the last alert.', '%d alerts for this form were suppressed since the last alert.', $suppressed, 'gravityformsvalidationalerts' ) ),
+				$suppressed
+			) . '</p>';
+		}
+
+		return $body;
+	}
+
+	/**
+	 * Builds the HTML email body for a digest alert.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $first    The oldest event record, used for form identity.
+	 * @param array $events   All queued event records for the form.
+	 * @param array $fields   Per-field failure tallies from aggregate_fields().
+	 * @param array $period   Start and end timestamps of the digest period.
+	 * @param int   $overflow Failures dropped queue-wide because the queue was full.
+	 *
+	 * @return string
+	 */
+	private function get_digest_email_body( $first, $events, $fields, $period, $overflow ) {
+		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $first['form_id'] );
+
+		$body = '<p>' . sprintf(
+			/* translators: 1: number of failures, 2: linked form title, 3: form ID. */
+			__( '%1$d submissions of %2$s (form #%3$d) failed validation.', 'gravityformsvalidationalerts' ),
+			count( $events ),
+			'<a href="' . esc_url( $edit_url ) . '">' . esc_html( $first['form_title'] ) . '</a>',
+			$first['form_id']
+		) . '</p>';
+		$body .= '<p>' . sprintf(
+			/* translators: 1: period start, 2: period end. */
+			esc_html__( 'Period: %1$s to %2$s', 'gravityformsvalidationalerts' ),
+			esc_html( wp_date( 'Y-m-d H:i:s T', $period[0] ) ),
+			esc_html( wp_date( 'Y-m-d H:i:s T', $period[1] ) )
+		) . '</p>';
+
+		$body .= '<table border="1" cellpadding="6" cellspacing="0"><tr>';
+		$body .= '<th>' . esc_html__( 'Field', 'gravityformsvalidationalerts' ) . '</th>';
+		$body .= '<th>' . esc_html__( 'Failures', 'gravityformsvalidationalerts' ) . '</th>';
+		$body .= '<th>' . esc_html__( 'Most Recent Message', 'gravityformsvalidationalerts' ) . '</th>';
+		$body .= '</tr>';
+
+		foreach ( $fields as $field ) {
+			$body .= '<tr>';
+			$body .= '<td>' . esc_html( $field['label'] ) . ' (ID ' . esc_html( $field['id'] ) . ')</td>';
+			$body .= '<td>' . (int) $field['count'] . '</td>';
+			$body .= '<td>' . esc_html( $field['last_message'] ) . '</td>';
+			$body .= '</tr>';
+		}
+
+		$body .= '</table>';
+
+		if ( $overflow > 0 ) {
+			$body .= '<p>' . sprintf(
+				/* translators: %d: number of unrecorded failures. */
+				esc_html( _n( '%d additional failure across all forms was not recorded because the digest queue was full.', '%d additional failures across all forms were not recorded because the digest queue was full.', $overflow, 'gravityformsvalidationalerts' ) ),
+				$overflow
+			) . '</p>';
+		}
+
+		return $body;
+	}
+
+	/**
+	 * Returns whether any of the given events carry submitted values.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $events The event records.
+	 *
+	 * @return bool
+	 */
+	private function events_include_values( $events ) {
+		foreach ( $events as $event ) {
+			foreach ( $event['failed_fields'] as $failed ) {
+				if ( isset( $failed['value'] ) ) {
+					return true;
+				}
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * Sends an alert email.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array  $to      The recipient email addresses.
+	 * @param string $subject The email subject.
+	 * @param string $body    The HTML email body.
+	 * @param array  $alert   The alert context: type (single|digest) plus event data.
+	 *
+	 * @return void
+	 */
+	private function send_email( $to, $subject, $body, $alert ) {
+		/**
+		 * Filters the alert email subject.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param string $subject The email subject.
+		 * @param array  $alert   The alert context: type (single|digest) plus event data.
+		 */
+		$subject = apply_filters( 'gform_validationalerts_email_subject', $subject, $alert );
+
+		/**
+		 * Filters the alert email body.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param string $body  The HTML email body.
+		 * @param array  $alert The alert context: type (single|digest) plus event data.
+		 */
+		$body = apply_filters( 'gform_validationalerts_email_body', $body, $alert );
+
+		$sent = wp_mail( $to, $subject, $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
+
+		$this->addon->log_debug( __METHOD__ . sprintf( '(): wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
+	}
+
+	/**
+	 * Posts an alert payload to the webhook URL as JSON.
+	 *
+	 * Runs synchronously with a short timeout; failures are logged and never shown to the visitor.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $url     The webhook URL.
+	 * @param array  $payload The alert payload.
+	 * @param array  $alert   The alert context: type (single|digest) plus event data.
+	 *
+	 * @return void
+	 */
+	private function post_webhook( $url, $payload, $alert ) {
+		/**
+		 * Filters the JSON payload posted to the webhook URL.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param array  $payload The alert payload.
+		 * @param string $url     The webhook URL.
+		 * @param array  $alert   The alert context: type (single|digest) plus event data.
+		 */
+		$payload = apply_filters( 'gform_validationalerts_webhook_payload', $payload, $url, $alert );
+
+		$args = array(
+			'headers' => array( 'Content-Type' => 'application/json' ),
+			'body'    => wp_json_encode( $payload ),
+			'timeout' => 3,
+		);
+
+		/**
+		 * Filters the wp_remote_post() arguments for the webhook request, e.g. to add auth headers.
+		 *
+		 * Note: changing the body after this filter overrides the encoded payload.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param array  $args    The wp_remote_post() arguments.
+		 * @param string $url     The webhook URL.
+		 * @param array  $payload The alert payload (already JSON-encoded into the body).
+		 */
+		$args = apply_filters( 'gform_validationalerts_webhook_args', $args, $url, $payload );
+
+		$response = wp_remote_post( $url, $args );
+
+		if ( is_wp_error( $response ) ) {
+			$this->addon->log_error( __METHOD__ . sprintf( '(): webhook request failed: %s.', $response->get_error_message() ) );
+
+			return;
+		}
+
+		$this->addon->log_debug( __METHOD__ . sprintf( '(): webhook responded with code %d: %s', wp_remote_retrieve_response_code( $response ), substr( wp_remote_retrieve_body( $response ), 0, 200 ) ) );
+	}
+}

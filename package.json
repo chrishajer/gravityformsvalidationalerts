@@ -1,0 +1,18 @@
+{
+  "name": "gravityformsvalidationalerts",
+  "description": "Sends email and/or webhook alerts when form submissions fail Gravity Forms validation.",
+  "version": "0.1.0-alpha.1",
+  "license": "GPL-3.0-or-later",
+  "repository": "https://github.com/gravityforms/gravityformsvalidationalerts",
+  "engines": { "node": "24.11.1", "npm": "11.6.2" },
+  "scripts": {
+    "release": "cd node_modules/@gravityforms/gulp-tasks && cross-env PROJECT_DIR='$OLDPWD' npm run gulp -- release",
+    "package": "cd node_modules/@gravityforms/gulp-tasks && cross-env PROJECT_DIR='$OLDPWD' npm run gulp -- package",
+    "publish": "cd node_modules/@gravityforms/gulp-tasks && cross-env PROJECT_DIR='$OLDPWD' npm run gulp -- publish"
+  },
+  "dependencies": {
+    "@gravityforms/gulp-tasks": "9.1.2",
+    "@gravityforms/node-utils": "4.0.0",
+    "cross-env": "7.0.3"
+  }
+}

@@ -1,0 +1,65 @@
+name: Code Quality
+
+on:
+  pull_request:
+    branches:
+      - main
+      - master
+      - develop
+  push:
+    branches:
+      - main
+      - master
+      - develop
+  workflow_dispatch:
+
+concurrency:
+  group: 'code-quality @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}'
+  cancel-in-progress: true
+
+jobs:
+  phpcs-phpunit:
+    name: PHPCS and PHPUnit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.0'
+          extensions: mbstring, intl, mysqli, sqlite3, pdo_sqlite
+          coverage: none
+          tools: composer:2
+
+      - name: Install Subversion
+        run: sudo apt-get update && sudo apt-get install -y subversion
+
+      - name: Configure Composer authentication
+        shell: bash
+        run: |
+          composer config --global github-oauth.github.com "$COMPOSER_TOKEN"
+          composer config --global http-basic.composer.gravity.io "$GF_ELITE_KEY" http://plugintest.gravity.com
+        env:
+          COMPOSER_TOKEN: ${{ secrets.BOT_DEPLOY_TOKEN }}
+          GF_ELITE_KEY: ${{ secrets.GF_ELITE_KEY }}
+
+      - name: Install Composer dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress --ignore-platform-reqs
+
+      - name: Run PHPCS
+        run: composer phpcs
+
+      - name: Install WordPress test suite
+        run: composer install-tests
+
+      - name: Run PHPUnit
+        run: composer phpunit
+
+      - name: Run PHPStan
+        run: composer phpstan
+
+      - name: Run Semgrep
+        run: composer semgrep
