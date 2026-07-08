@@ -237,7 +237,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		return array(
 			array(
 				'title'       => esc_html__( 'Alert Destinations', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Validation Alerts is a Gravity Forms Labs project and is not covered by official Gravity Forms support. Alerts include which fields failed validation and why, but never include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Validation Alerts is a Gravity Forms Labs project and is not covered by official Gravity Forms support. Alerts include which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
 				'fields'      => array(
 					array(
 						'name'          => 'email_enabled',
