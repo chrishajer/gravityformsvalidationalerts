@@ -237,6 +237,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 	public function plugin_settings_fields() {
 		return array(
 			array(
+				'title'       => esc_html__( 'Validation Alerts by Default', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Use this setting to enable validation alerts across all forms by default. You can override this for individual forms on each form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
+				'fields'      => array(
+					array(
+						'name'          => 'default_enabled',
+						'type'          => 'toggle',
+						'label'         => esc_html__( 'Enable Validation Alerts by Default', 'gravityformsvalidationalerts' ),
+						'default_value' => '1',
+					),
+				),
+			),
+			array(
 				'title'       => esc_html__( 'Alert Destinations', 'gravityformsvalidationalerts' ),
 				'description' => esc_html__( 'Validation Alerts is a Gravity Forms Labs project and is not covered by official Gravity Forms support. Alerts include which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
 				'fields'      => array(
@@ -497,18 +509,6 @@ class GF_Validation_Alerts extends \GFAddOn {
 					),
 					array(
 						'type' => 'save',
-					),
-				),
-			),
-			array(
-				'title'       => esc_html__( 'Validation Alerts by Default', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Use this setting to enable validation alerts across all forms by default. You can override this for individual forms on each form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
-				'fields'      => array(
-					array(
-						'name'          => 'default_enabled',
-						'type'          => 'toggle',
-						'label'         => esc_html__( 'Enable Validation Alerts by Default', 'gravityformsvalidationalerts' ),
-						'default_value' => '1',
 					),
 				),
 			),
