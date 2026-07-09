@@ -370,7 +370,7 @@ class Alert_Dispatcher {
 
 		$sent = wp_mail( $to, $subject, $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
 
-		$this->addon->log_debug( __METHOD__ . sprintf( '(): wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
+		$this->addon->log_debug( 'Alert_Dispatcher::send_email()' . sprintf( ': wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
 	}
 
 	/**
@@ -420,11 +420,11 @@ class Alert_Dispatcher {
 		$response = wp_remote_post( $url, $args );
 
 		if ( is_wp_error( $response ) ) {
-			$this->addon->log_error( __METHOD__ . sprintf( '(): webhook request failed: %s.', $response->get_error_message() ) );
+			$this->addon->log_error( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook request failed: %s.', $response->get_error_message() ) );
 
 			return;
 		}
 
-		$this->addon->log_debug( __METHOD__ . sprintf( '(): webhook responded with code %d: %s', wp_remote_retrieve_response_code( $response ), substr( wp_remote_retrieve_body( $response ), 0, 200 ) ) );
+		$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d: %s', wp_remote_retrieve_response_code( $response ), substr( wp_remote_retrieve_body( $response ), 0, 200 ) ) );
 	}
 }
