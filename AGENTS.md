@@ -6,7 +6,7 @@ This is a **Gravity Forms General Add-On** that extends `GFAddOn`.
 
 - **Slug:** `gravityformsvalidationalerts`
 - **Text Domain:** `gravityformsvalidationalerts`
-- **Minimum Gravity Forms Version:** `2.9.24`
+- **Minimum Gravity Forms Version:** `2.9`
 - **Main Class:** `Gravity_Forms\Gravity_Forms_Validation_Alerts\GF_Validation_Alerts`
 - **Helper Function:** `gf_validationalerts()`
 

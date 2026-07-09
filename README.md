@@ -8,7 +8,7 @@ Sends an alert by email and/or webhook whenever a form submission — including 
 
 - WordPress 6.5+
 - PHP 7.4+
-- Gravity Forms 2.9.24+
+- Gravity Forms 2.9+
 
 ## Installation
 

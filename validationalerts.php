@@ -34,7 +34,7 @@ defined( 'ABSPATH' ) || die();
 use Gravity_Forms\Gravity_Forms_Validation_Alerts\GF_Validation_Alerts;
 
 define( 'GF_VALIDATION_ALERTS_VERSION', '0.1.0-alpha.1' );
-define( 'GF_VALIDATION_ALERTS_MIN_GF_VERSION', '2.9.24' );
+define( 'GF_VALIDATION_ALERTS_MIN_GF_VERSION', '2.9' );
 
 add_action( 'gform_loaded', array( 'GF_Validation_Alerts_Bootstrap', 'load_addon' ), 5 );
 
