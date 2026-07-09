@@ -243,7 +243,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					array(
 						'name'          => 'default_enabled',
 						'type'          => 'toggle',
-						'label'         => esc_html__( 'Enable Validation Alerts by default', 'gravityformsvalidationalerts' ),
+						'label'         => esc_html__( 'Enable Validation Alerts by default.', 'gravityformsvalidationalerts' ),
 						'default_value' => '1',
 					),
 				),
