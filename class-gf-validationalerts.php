@@ -500,6 +500,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 					),
 				),
 			),
+			array(
+				'title'       => esc_html__( 'Validation Alerts by Default', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Use this setting to enable validation alerts across all forms by default. You can override this for individual forms on each form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
+				'fields'      => array(
+					array(
+						'name'          => 'default_enabled',
+						'type'          => 'toggle',
+						'label'         => esc_html__( 'Enable Validation Alerts by Default', 'gravityformsvalidationalerts' ),
+						'default_value' => '1',
+					),
+				),
+			),
 		);
 	}
 
@@ -528,16 +540,34 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return array
 	 */
 	public function form_settings_fields( $form ) {
+		$default_enabled = $this->get_plugin_setting( 'default_enabled' );
+		$default_value   = ( $default_enabled === null ) ? '1' : $default_enabled;
+
 		return array(
 			array(
 				'title'  => esc_html__( 'Validation Alerts', 'gravityformsvalidationalerts' ),
 				'fields' => array(
 					array(
-						'name'          => 'disabled',
-						'label'         => esc_html__( 'Disable validation alerts for this form', 'gravityformsvalidationalerts' ),
+						'name'          => 'enabled',
+						'label'         => esc_html__( 'Enable validation alerts for this form', 'gravityformsvalidationalerts' ),
 						'type'          => 'toggle',
-						'default_value' => '0',
-						'description'   => esc_html__( 'Validation alerts are enabled by default for every form once the add-on is configured globally. Use this to opt this form out.', 'gravityformsvalidationalerts' ),
+						'default_value' => $default_value,
+					),
+					array(
+						'name'       => 'default_settings_notice',
+						'type'       => 'html',
+						'html'       => sprintf(
+							// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
+							esc_html__( 'Uses the Validation Alerts %1$sdefault settings%2$s unless changed here.', 'gravityformsvalidationalerts' ),
+							sprintf( '<a href="%s">', esc_url( admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ) ) ),
+							'</a>'
+						),
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'enabled' ),
+							),
+						),
 					),
 					array(
 						'name'          => 'override_email',
@@ -547,10 +577,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency'    => array(
 							'live'   => true,
 							'fields' => array(
-								array(
-									'field'  => 'disabled',
-									'values' => array( '0' ),
-								),
+								array( 'field' => 'enabled' ),
 							),
 						),
 					),
@@ -565,10 +592,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency'          => array(
 							'live'   => true,
 							'fields' => array(
-								array(
-									'field'  => 'disabled',
-									'values' => array( '0' ),
-								),
+								array( 'field' => 'enabled' ),
 								array( 'field' => 'override_email' ),
 							),
 						),
@@ -581,10 +605,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency'    => array(
 							'live'   => true,
 							'fields' => array(
-								array(
-									'field'  => 'disabled',
-									'values' => array( '0' ),
-								),
+								array( 'field' => 'enabled' ),
 							),
 						),
 					),
@@ -599,10 +620,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency'          => array(
 							'live'   => true,
 							'fields' => array(
-								array(
-									'field'  => 'disabled',
-									'values' => array( '0' ),
-								),
+								array( 'field' => 'enabled' ),
 								array( 'field' => 'override_webhook' ),
 							),
 						),
@@ -615,10 +633,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency'    => array(
 							'live'   => true,
 							'fields' => array(
-								array(
-									'field'  => 'disabled',
-									'values' => array( '0' ),
-								),
+								array( 'field' => 'enabled' ),
 							),
 						),
 					),
@@ -629,10 +644,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency' => array(
 							'live'   => true,
 							'fields' => array(
-								array(
-									'field'  => 'disabled',
-									'values' => array( '0' ),
-								),
+								array( 'field' => 'enabled' ),
 								array( 'field' => 'include_values' ),
 							),
 						),
@@ -645,10 +657,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'dependency' => array(
 							'live'   => true,
 							'fields' => array(
-								array(
-									'field'  => 'disabled',
-									'values' => array( '0' ),
-								),
+								array( 'field' => 'enabled' ),
 								array( 'field' => 'include_values' ),
 							),
 						),
@@ -830,6 +839,32 @@ class GF_Validation_Alerts extends \GFAddOn {
 	// # VALIDATION LISTENER -------------------------------------------------------------------------------------------
 
 	/**
+	 * Determines if validation alerts are enabled for a form.
+	 *
+	 * Checks the form-level toggle first. If the form has an explicit setting
+	 * saved, that value is used. Otherwise, falls back to the global default.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array|false $form_settings The form's Validation Alerts settings.
+	 *
+	 * @return bool
+	 */
+	private function is_enabled_for_form( $form_settings ) {
+		if ( is_array( $form_settings ) && array_key_exists( 'enabled', $form_settings ) ) {
+			return (bool) $form_settings['enabled'];
+		}
+
+		$default_enabled = $this->get_plugin_setting( 'default_enabled' );
+
+		if ( $default_enabled === null ) {
+			return true;
+		}
+
+		return (bool) $default_enabled;
+	}
+
+	/**
 	 * Target for the gform_validation filter. Queues or dispatches an alert when validation failed.
 	 *
 	 * Runs at priority 999 so the final validation result, after other add-ons' filters, is observed.
@@ -858,7 +893,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$form     = rgar( $validation_result, 'form' );
 		$settings = $this->get_form_settings( $form );
 
-		if ( rgar( $settings, 'disabled' ) ) {
+		if ( ! $this->is_enabled_for_form( $settings ) ) {
 			return $validation_result;
 		}
 

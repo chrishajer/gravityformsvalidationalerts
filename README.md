@@ -14,8 +14,8 @@ Sends an alert by email and/or webhook whenever a form submission — including 
 
 1. Upload the `gravityformsvalidationalerts` folder to `wp-content/plugins/`.
 2. Activate **Gravity Forms Validation Alerts Add-On** on the Plugins page.
-3. Configure destinations under **Forms → Settings → Validation Alerts**. Alerts are enabled by default for every form once at least one destination (email and/or webhook) is turned on here.
-4. Opt individual forms out under **Form Settings → Validation Alerts**, if needed.
+3. Configure destinations under **Forms → Settings → Validation Alerts**, and turn on at least one of Email Alerts / Webhook Alerts.
+4. Use **Enable Validation Alerts by Default** on that same page to control whether new/unconfigured forms have alerts on or off; override this per form under **Form Settings → Validation Alerts**.
 
 ## Configuration
 
@@ -27,10 +27,11 @@ Sends an alert by email and/or webhook whenever a form submission — including 
   - **Alert on every failure** — one alert per failed submission event.
   - **Rate limit** — alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.
   - **Digest** — failures are queued and a per-form summary is sent on a WP-Cron schedule (every 15 minutes to daily).
+- **Enable Validation Alerts by Default** — on by default; controls whether a form has alerts enabled when it hasn't been given its own setting on its Form Settings → Validation Alerts tab.
 
 ### Form settings (per form)
 
-- **Disable validation alerts for this form** — off by default, meaning alerts are enabled for this form as long as the add-on is configured globally.
+- **Enable validation alerts for this form** — inherits the global **Enable Validation Alerts by Default** setting until changed here; toggle it to explicitly turn alerts on or off for this form regardless of the global default.
 - **Override default email recipient(s)** / **Override default webhook URL** — two independent toggles; turning one on requires and validates that channel's field the same way as the global settings (a single address or comma-separated addresses for email, a valid URL for webhook; same block-the-save-on-error behavior). Leaving a toggle off uses that channel's global default.
 - **Include submitted values for selected fields** — off by default. When enabled, a per-field checklist controls exactly which fields' submitted values are included in alerts. **Submitted values may contain PII** and are transmitted in plain text to the email recipients and webhook destination; only select fields you are certain are safe.
 
