@@ -650,9 +650,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 						),
 					),
 					array(
-						'name'       => 'value_fields_select_all',
-						'type'       => 'html',
-						'html'       => $this->get_select_all_value_fields_markup(),
+						'name'       => 'value_fields',
+						'label'      => esc_html__( 'Fields to include values for:', 'gravityformsvalidationalerts' ),
+						'type'       => 'checkbox',
+						'choices'    => $this->get_value_field_choices( $form ),
 						'dependency' => array(
 							'live'   => true,
 							'fields' => array(
@@ -662,10 +663,9 @@ class GF_Validation_Alerts extends \GFAddOn {
 						),
 					),
 					array(
-						'name'       => 'value_fields',
-						'label'      => esc_html__( 'Fields to include values for:', 'gravityformsvalidationalerts' ),
-						'type'       => 'checkbox',
-						'choices'    => $this->get_value_field_choices( $form ),
+						'name'       => 'value_fields_select_all_script',
+						'type'       => 'html',
+						'html'       => $this->get_select_all_value_fields_script(),
 						'dependency' => array(
 							'live'   => true,
 							'fields' => array(
@@ -680,26 +680,27 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Returns the "select all" checkbox and script controlling the value fields checkbox list.
+	 * Returns the script wiring up the "Select All" choice in the value fields checkbox list.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
 	 * @return string
 	 */
-	private function get_select_all_value_fields_markup() {
-		$markup  = '<label for="gfva-select-all-fields"><input type="checkbox" id="gfva-select-all-fields" /> ' . esc_html__( 'Select All', 'gravityformsvalidationalerts' ) . '</label>';
-		$markup .= '<script>
+	private function get_select_all_value_fields_script() {
+		return '<script>
 			( function() {
 				document.addEventListener( "DOMContentLoaded", function() {
 					var container  = document.getElementById( "gform_setting_value_fields" );
-					var selectAll  = document.getElementById( "gfva-select-all-fields" );
+					var selectAll  = document.getElementById( "select_all_value_fields" );
 
 					if ( ! container || ! selectAll ) {
 						return;
 					}
 
 					var checkboxes = function() {
-						return Array.prototype.slice.call( container.querySelectorAll( "input[type=\'checkbox\']" ) );
+						return Array.prototype.slice.call( container.querySelectorAll( "input[type=\'checkbox\']" ) ).filter( function( checkbox ) {
+							return checkbox !== selectAll;
+						} );
 					};
 
 					var syncSelectAll = function() {
@@ -727,7 +728,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					} );
 
 					container.addEventListener( "change", function( event ) {
-						if ( event.target && "checkbox" === event.target.type ) {
+						if ( event.target && "checkbox" === event.target.type && event.target !== selectAll ) {
 							syncSelectAll();
 						}
 					} );
@@ -736,8 +737,6 @@ class GF_Validation_Alerts extends \GFAddOn {
 				} );
 			} )();
 		</script>';
-
-		return $markup;
 	}
 
 	/**
@@ -760,6 +759,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$choices[] = array(
 				'name'  => 'value_field_' . $field->id,
 				'label' => \GFFormsModel::get_label( $field ) . ' (ID ' . $field->id . ')',
+			);
+		}
+
+		if ( ! empty( $choices ) ) {
+			$choices[] = array(
+				'name'  => 'select_all_value_fields',
+				'label' => esc_html__( 'Select All', 'gravityformsvalidationalerts' ),
 			);
 		}
 
