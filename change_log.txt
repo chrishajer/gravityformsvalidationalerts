@@ -1,2 +1,9 @@
 ### 0.1.0-alpha.1
 - It's all new!
+- Add a required-field indicator and legend to the per-field "include values" checklist on Form Settings.
+- Capture submitted values independently of validation status, so opted-in fields (e.g. name, email) are included even when a different field is the one that failed.
+- Change the alert email subject to end in "ID #40" instead of "(form #40)"; link the submission's form title/ID in the email body to its Entries list instead of the form editor.
+- Add a "Submitted values" table to the alert email and a `submitted_values` key to the webhook payload.
+- Make the global Default Webhook URL optional; when left blank, a form's own Webhook URL field is shown directly and is required, instead of an easily-missed override toggle.
+- Hide the email/webhook override fields and the "include submitted values" group entirely on Form Settings when the corresponding channel isn't enabled globally, with an explanatory notice in their place.
+- Move the "not officially supported" Labs disclaimer out of a settings-field description and into its own dismissible admin notice on the plugin settings page, with an icon; add a `gform_validationalerts_show_labs_notice` filter to suppress it.

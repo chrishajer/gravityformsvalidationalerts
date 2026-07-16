@@ -22,7 +22,7 @@ Sends an alert by email and/or webhook whenever a form submission — including 
 ### Plugin settings (global defaults)
 
 - **Email Alerts / Default Email Recipient(s)** — required and validated once Email Alerts is on; defaults to the site admin email. Accepts a single email address or multiple addresses separated by commas. Saving with this field blank or containing an invalid address blocks the whole settings save with an error — no settings on the page are saved until it's fixed.
-- **Webhook Alerts / Default Webhook URL** — required and validated once Webhook Alerts is on; alerts are sent to this URL as a JSON POST request. Saving blank or with an invalid URL blocks the whole settings save the same way.
+- **Webhook Alerts / Default Webhook URL** — optional once Webhook Alerts is on; alerts are sent to this URL as a JSON POST request. Leave it blank if every form will set its own URL instead (see below); if filled in, it's validated and an invalid URL blocks the whole settings save.
 - **Email Alert Frequency** and **Webhook Alert Frequency** — each channel is throttled independently, so e.g. webhooks can fire on every failure while email is digested, or vice versa. Each has its own Frequency setting:
   - **Alert on every failure** — one alert per failed submission event.
   - **Rate limit** — alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.
@@ -32,7 +32,7 @@ Sends an alert by email and/or webhook whenever a form submission — including 
 ### Form settings (per form)
 
 - **Enable validation alerts for this form** — inherits the global **Enable Validation Alerts by default** setting until changed here; toggle it to explicitly turn alerts on or off for this form regardless of the global default.
-- **Override default email recipient(s)** / **Override default webhook URL** — two independent toggles; turning one on requires and validates that channel's field the same way as the global settings (a single address or comma-separated addresses for email, a valid URL for webhook; same block-the-save-on-error behavior). Leaving a toggle off uses that channel's global default.
+- **Override default email recipient(s)** / **Override default webhook URL** — two independent toggles; turning one on requires and validates that channel's field the same way as the global settings (a single address or comma-separated addresses for email, a valid URL for webhook; same block-the-save-on-error behavior). Leaving a toggle off uses that channel's global default. If a channel has no global default configured (e.g. no Default Webhook URL), there's no override toggle for it here — the field is shown directly and is required, since the form is the only source for that channel.
 - **Include submitted values for selected fields** — off by default. When enabled, a per-field checklist controls exactly which fields' submitted values are included in alerts. **Submitted values may contain PII** and are transmitted in plain text to the email recipients and webhook destination; only select fields you are certain are safe.
 
 ## Webhook payload
@@ -103,6 +103,13 @@ Filters (each receives an `$alert` context array where noted — `type` is `sing
 | `gform_validationalerts_webhook_digest_interval_choices` | `( $choices )` | Add/override the Digest Interval dropdown options on the Webhook Alert Frequency settings. Values must be a valid WP-Cron schedule name (a WP core schedule, the plugin's own `gfva_fifteen_minutes`, or one registered via your own `cron_schedules` filter). |
 | `gform_validationalerts_is_valid_email_recipient` | `( $is_valid, $entry )` | Runs on each comma-separated entry of an email recipient setting (settings-page validation and destination resolution both use this). Return `true` to accept a custom format beyond a plain email address. |
 | `gform_validationalerts_is_valid_webhook_url` | `( $is_valid, $value )` | Filters whether a webhook URL setting is considered valid, on top of the built-in `GFCommon::is_valid_url()` check. |
+| `gform_validationalerts_show_labs_notice` | `( true )` | Return `false` to suppress the "not officially supported" Labs disclaimer notice on the plugin settings page. |
+
+To suppress the Labs disclaimer notice permanently (it otherwise reappears on every page load, since dismissing it via the × is only a per-page-view UI action, not saved anywhere), add this to your site (e.g. via the Code Snippets plugin):
+
+```php
+add_filter( 'gform_validationalerts_show_labs_notice', '__return_false' );
+```
 
 Action:
 

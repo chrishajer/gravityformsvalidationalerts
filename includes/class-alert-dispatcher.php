@@ -57,7 +57,7 @@ class Alert_Dispatcher {
 		if ( ! empty( $destinations['email_to'] ) ) {
 			$subject = sprintf(
 				/* translators: 1: site name, 2: form title, 3: form ID. */
-				esc_html__( '[%1$s] Validation failure: %2$s (form #%3$d)', 'gravityformsvalidationalerts' ),
+				esc_html__( '[%1$s] Validation failure: %2$s ID #%3$d', 'gravityformsvalidationalerts' ),
 				get_bloginfo( 'name' ),
 				$event['form_title'],
 				$event['form_id']
@@ -68,16 +68,17 @@ class Alert_Dispatcher {
 
 		if ( ! empty( $destinations['webhook_url'] ) ) {
 			$payload = array(
-				'event'         => 'validation_failed',
-				'site_url'      => home_url(),
-				'form'          => array(
+				'event'            => 'validation_failed',
+				'site_url'         => home_url(),
+				'form'             => array(
 					'id'    => $event['form_id'],
 					'title' => $event['form_title'],
 				),
-				'page'          => $event['page'],
-				'context'       => $event['context'],
-				'timestamp'     => gmdate( 'c', $event['time'] ),
-				'failed_fields' => $event['failed_fields'],
+				'page'             => $event['page'],
+				'context'          => $event['context'],
+				'timestamp'        => gmdate( 'c', $event['time'] ),
+				'failed_fields'    => $event['failed_fields'],
+				'submitted_values' => $event['submitted_values'],
 			);
 
 			if ( $suppressed > 0 ) {
@@ -206,13 +207,12 @@ class Alert_Dispatcher {
 	 * @return string
 	 */
 	private function get_single_email_body( $event, $suppressed ) {
-		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $event['form_id'] );
+		$entries_url = admin_url( 'admin.php?page=gf_entries&id=' . $event['form_id'] );
 
 		$body = '<p>' . sprintf(
-			/* translators: 1: linked form title, 2: form ID. */
-			__( 'A submission of %1$s (form #%2$d) failed validation.', 'gravityformsvalidationalerts' ),
-			'<a href="' . esc_url( $edit_url ) . '">' . esc_html( $event['form_title'] ) . '</a>',
-			$event['form_id']
+			/* translators: 1: linked form title and ID. */
+			__( 'A submission of %1$s failed validation.', 'gravityformsvalidationalerts' ),
+			'<a href="' . esc_url( $entries_url ) . '">' . esc_html( $event['form_title'] ) . ' ID #' . (int) $event['form_id'] . '</a>'
 		) . '</p>';
 		$body .= '<p>';
 		$body .= esc_html__( 'Time:', 'gravityformsvalidationalerts' ) . ' ' . esc_html( wp_date( 'Y-m-d H:i:s T', $event['time'] ) ) . '<br>';
@@ -220,31 +220,36 @@ class Alert_Dispatcher {
 		$body .= esc_html__( 'Context:', 'gravityformsvalidationalerts' ) . ' ' . esc_html( $event['context'] );
 		$body .= '</p>';
 
-		$include_values = $this->events_include_values( array( $event ) );
-
 		$body .= '<table border="1" cellpadding="6" cellspacing="0"><tr>';
 		$body .= '<th>' . esc_html__( 'Field', 'gravityformsvalidationalerts' ) . '</th>';
 		$body .= '<th>' . esc_html__( 'Message', 'gravityformsvalidationalerts' ) . '</th>';
-
-		if ( $include_values ) {
-			$body .= '<th>' . esc_html__( 'Value', 'gravityformsvalidationalerts' ) . '</th>';
-		}
-
 		$body .= '</tr>';
 
 		foreach ( $event['failed_fields'] as $failed ) {
 			$body .= '<tr>';
 			$body .= '<td>' . esc_html( $failed['label'] ) . ' (ID ' . esc_html( $failed['id'] ) . ')</td>';
 			$body .= '<td>' . esc_html( $failed['message'] ) . '</td>';
-
-			if ( $include_values ) {
-				$body .= '<td>' . ( isset( $failed['value'] ) ? esc_html( $failed['value'] ) : '&mdash;' ) . '</td>';
-			}
-
 			$body .= '</tr>';
 		}
 
 		$body .= '</table>';
+
+		if ( ! empty( $event['submitted_values'] ) ) {
+			$body .= '<p>' . esc_html__( 'Submitted values (collected before validation failed):', 'gravityformsvalidationalerts' ) . '</p>';
+			$body .= '<table border="1" cellpadding="6" cellspacing="0"><tr>';
+			$body .= '<th>' . esc_html__( 'Field', 'gravityformsvalidationalerts' ) . '</th>';
+			$body .= '<th>' . esc_html__( 'Value', 'gravityformsvalidationalerts' ) . '</th>';
+			$body .= '</tr>';
+
+			foreach ( $event['submitted_values'] as $submitted ) {
+				$body .= '<tr>';
+				$body .= '<td>' . esc_html( $submitted['label'] ) . ' (ID ' . esc_html( $submitted['id'] ) . ')</td>';
+				$body .= '<td>' . esc_html( $submitted['value'] ) . '</td>';
+				$body .= '</tr>';
+			}
+
+			$body .= '</table>';
+		}
 
 		if ( $suppressed > 0 ) {
 			$body .= '<p>' . sprintf(
@@ -312,27 +317,6 @@ class Alert_Dispatcher {
 		}
 
 		return $body;
-	}
-
-	/**
-	 * Returns whether any of the given events carry submitted values.
-	 *
-	 * @since 0.1.0-alpha.1
-	 *
-	 * @param array $events The event records.
-	 *
-	 * @return bool
-	 */
-	private function events_include_values( $events ) {
-		foreach ( $events as $event ) {
-			foreach ( $event['failed_fields'] as $failed ) {
-				if ( isset( $failed['value'] ) ) {
-					return true;
-				}
-			}
-		}
-
-		return false;
 	}
 
 	/**

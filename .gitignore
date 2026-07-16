@@ -6,3 +6,7 @@ node_modules/
 /.phpunit.result.cache
 /tests/logs/*
 !/tests/logs/.gitkeep
+/checksums/
+/languages/
+/*.zip
+/package-lock.json
