@@ -10,3 +10,4 @@ node_modules/
 /languages/
 /*.zip
 /package-lock.json
+*.code-snippets.json
