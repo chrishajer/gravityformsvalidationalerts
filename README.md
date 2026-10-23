@@ -78,6 +78,8 @@ Digest:
 
 `overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values.
 
+Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own format. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for minimal and complex examples of each.
+
 ## Behavior notes
 
 - Alerts fire on normal, AJAX, and REST API submissions. The REST validation-only endpoint (`/validate`) never triggers alerts.
@@ -100,8 +102,8 @@ Filters (each receives an `$alert` context array where noted — `type` is `sing
 | `gform_validationalerts_destinations` | `( $destinations, $form )` | Modify the resolved email recipients / webhook URL per form. |
 | `gform_validationalerts_email_subject` | `( $subject, $alert )` | Customize the alert email subject. |
 | `gform_validationalerts_email_body` | `( $body, $alert )` | Customize the alert email HTML body. |
-| `gform_validationalerts_webhook_payload` | `( $payload, $url, $alert )` | Customize the JSON payload. |
-| `gform_validationalerts_webhook_args` | `( $args, $url, $payload )` | Customize `wp_remote_post()` args (auth headers, timeout). |
+| `gform_validationalerts_webhook_payload` | `( $payload, $url, $alert )` | Customize the JSON payload, e.g. reshape it for Discord, Slack, Google Chat, or Teams ([examples](docs/webhook-formatting.md)). |
+| `gform_validationalerts_webhook_args` | `( $args, $url, $payload )` | Customize `wp_remote_post()` args: auth headers, timeout, or a non-JSON body such as ntfy's ([examples](docs/webhook-formatting.md)). |
 | `gform_validationalerts_email_rate_limit_cooldown_choices` | `( $choices )` | Add/override the Cooldown dropdown options on the Email Alert Frequency settings. Values are cooldown lengths in seconds. |
 | `gform_validationalerts_webhook_rate_limit_cooldown_choices` | `( $choices )` | Add/override the Cooldown dropdown options on the Webhook Alert Frequency settings. Values are cooldown lengths in seconds. |
 | `gform_validationalerts_email_digest_interval_choices` | `( $choices )` | Add/override the Digest Interval dropdown options on the Email Alert Frequency settings. Values must be a valid WP-Cron schedule name (a WP core schedule, the plugin's own `gfva_fifteen_minutes`, or one registered via your own `cron_schedules` filter). |
