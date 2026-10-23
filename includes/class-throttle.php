@@ -44,11 +44,13 @@ class Throttle {
 	const CRON_INTERVAL = 'gfva_fifteen_minutes';
 
 	/**
-	 * Maximum number of events held in a digest queue.
+	 * Maximum number of events held per form in a digest queue.
+	 *
+	 * Per form, not per channel, so one form's failures can't crowd out another's.
 	 *
 	 * @since 0.1.0-alpha.1
 	 */
-	const DIGEST_QUEUE_CAP = 200;
+	const DIGEST_QUEUE_CAP = 100;
 
 	/**
 	 * Maximum alerts per channel, across all forms, sent in immediate mode within one window.
@@ -257,12 +259,13 @@ class Throttle {
 
 		$queue = $this->get_queue( $channel );
 
-		if ( count( $queue['events'] ) >= self::DIGEST_QUEUE_CAP ) {
+		$form_id = $event['form_id'];
+
+		if ( count( array_keys( array_column( $queue['events'], 'form_id' ), $form_id ) ) >= self::DIGEST_QUEUE_CAP ) {
 			// Counted per form so each form's digest reports only its own dropped failures.
-			$form_id                       = $event['form_id'];
 			$queue['overflow'][ $form_id ] = (int) rgar( $queue['overflow'], $form_id ) + 1;
 
-			$this->addon->log_debug( 'Throttle::enqueue()' . sprintf( ': %s digest queue at capacity; overflow count for form #%d now %d.', $channel, $form_id, $queue['overflow'][ $form_id ] ) );
+			$this->addon->log_debug( 'Throttle::enqueue()' . sprintf( ': %s digest queue at capacity for form #%d; its overflow count now %d.', $channel, $form_id, $queue['overflow'][ $form_id ] ) );
 		} else {
 			$queue['events'][] = $event;
 		}
@@ -313,11 +316,6 @@ class Throttle {
 
 		foreach ( $queue['events'] as $event ) {
 			$by_form[ $event['form_id'] ][] = $event;
-		}
-
-		// A digest needs at least one queued event, so overflow for a form with none can't be reported.
-		foreach ( array_diff_key( $queue['overflow'], $by_form ) as $form_id => $count ) {
-			$this->addon->log_debug( 'Throttle::send_digest()' . sprintf( ': form #%d had %d %s failures dropped and none queued; not reported.', $form_id, $count, $channel ) );
 		}
 
 		$destination_key = 'email' === $channel ? 'email_to' : 'webhook_url';
