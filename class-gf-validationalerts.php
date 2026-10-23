@@ -350,15 +350,15 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'default_value' => 'rate_limit',
 						'choices'       => array(
 							array(
-								'label' => esc_html__( 'Alert on every failure', 'gravityformsvalidationalerts' ),
+								'label' => esc_html__( 'Every failure: alert on each failed submission', 'gravityformsvalidationalerts' ),
 								'value' => 'immediate',
 							),
 							array(
-								'label' => esc_html__( 'Alert, then suppress repeats per form during a cooldown', 'gravityformsvalidationalerts' ),
+								'label' => esc_html__( 'Rate limit: alert, then suppress repeats per form during a cooldown', 'gravityformsvalidationalerts' ),
 								'value' => 'rate_limit',
 							),
 							array(
-								'label' => esc_html__( 'Collect failures and send a periodic summary', 'gravityformsvalidationalerts' ),
+								'label' => esc_html__( 'Digest: collect failures and send a periodic summary', 'gravityformsvalidationalerts' ),
 								'value' => 'digest',
 							),
 						),
@@ -457,15 +457,15 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'default_value' => 'rate_limit',
 						'choices'       => array(
 							array(
-								'label' => esc_html__( 'Alert on every failure', 'gravityformsvalidationalerts' ),
+								'label' => esc_html__( 'Every failure: alert on each failed submission', 'gravityformsvalidationalerts' ),
 								'value' => 'immediate',
 							),
 							array(
-								'label' => esc_html__( 'Alert, then suppress repeats per form during a cooldown', 'gravityformsvalidationalerts' ),
+								'label' => esc_html__( 'Rate limit: alert, then suppress repeats per form during a cooldown', 'gravityformsvalidationalerts' ),
 								'value' => 'rate_limit',
 							),
 							array(
-								'label' => esc_html__( 'Collect failures and send a periodic summary', 'gravityformsvalidationalerts' ),
+								'label' => esc_html__( 'Digest: collect failures and send a periodic summary', 'gravityformsvalidationalerts' ),
 								'value' => 'digest',
 							),
 						),
