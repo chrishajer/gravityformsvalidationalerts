@@ -118,6 +118,9 @@ class Throttle {
 	/**
 	 * Returns the configured throttle mode for a channel.
 	 *
+	 * Unsaved or unknown values fall back to rate limiting, so anonymous visitors can't
+	 * trigger an alert per failed submission unless the site explicitly opts in.
+	 *
 	 * @since 0.1.0-alpha.1
 	 *
 	 * @param string $channel The channel: email or webhook.
@@ -127,7 +130,7 @@ class Throttle {
 	private function get_mode( $channel ) {
 		$mode = $this->addon->get_plugin_setting( $channel . '_throttle_mode' );
 
-		return in_array( $mode, array( 'rate_limit', 'digest' ), true ) ? $mode : 'immediate';
+		return in_array( $mode, array( 'immediate', 'digest' ), true ) ? $mode : 'rate_limit';
 	}
 
 	/**
@@ -192,6 +195,9 @@ class Throttle {
 	 * @return void
 	 */
 	private function enqueue( $channel, $event ) {
+		// Digests report per-field counts only, so don't keep submitted values (possible PII) in the queue.
+		unset( $event['submitted_values'] );
+
 		$queue = $this->get_queue( $channel );
 
 		if ( count( $queue['events'] ) >= self::DIGEST_QUEUE_CAP ) {

@@ -375,7 +375,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'name'          => 'email_throttle_mode',
 						'label'         => esc_html__( 'Frequency', 'gravityformsvalidationalerts' ),
 						'type'          => 'radio',
-						'default_value' => 'immediate',
+						'default_value' => 'rate_limit',
 						'choices'       => array(
 							array(
 								'label' => esc_html__( 'Alert on every failure', 'gravityformsvalidationalerts' ),
@@ -482,7 +482,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'name'          => 'webhook_throttle_mode',
 						'label'         => esc_html__( 'Frequency', 'gravityformsvalidationalerts' ),
 						'type'          => 'radio',
-						'default_value' => 'immediate',
+						'default_value' => 'rate_limit',
 						'choices'       => array(
 							array(
 								'label' => esc_html__( 'Alert on every failure', 'gravityformsvalidationalerts' ),

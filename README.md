@@ -25,8 +25,8 @@ Sends an alert by email and/or webhook whenever a form submission — including 
 - **Webhook Alerts / Default Webhook URL** — optional once Webhook Alerts is on; alerts are sent to this URL as a JSON POST request. Leave it blank if every form will set its own URL instead (see below); if filled in, it's validated and an invalid URL blocks the whole settings save.
 - **Email Alert Frequency** and **Webhook Alert Frequency** — each channel is throttled independently, so e.g. webhooks can fire on every failure while email is digested, or vice versa. Each has its own Frequency setting:
   - **Alert on every failure** — one alert per failed submission event.
-  - **Rate limit** — alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.
-  - **Digest** — failures are queued and a per-form summary is sent on a WP-Cron schedule (every 15 minutes to daily).
+  - **Rate limit** (default, 5-minute cooldown) — alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.
+  - **Digest** — failures are queued and a per-form summary is sent on a WP-Cron schedule (every 15 minutes to daily). Submitted values are not stored in the queue or included in digests.
 - **Enable Validation Alerts by default** — on by default; controls whether a form has alerts enabled when it hasn't been given its own setting on its Form Settings → Validation Alerts tab.
 
 ### Form settings (per form)
