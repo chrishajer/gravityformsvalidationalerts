@@ -330,6 +330,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'type'                => 'text',
 						'class'               => 'medium',
 						'default_value'       => get_option( 'admin_email' ),
+						'placeholder'         => esc_attr__( 'you@example.com, someone@gmail.com, test@mailinator.com', 'gravityformsvalidationalerts' ),
 						'description'         => esc_html__( 'Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ),
 						'validation_callback' => array( $this, 'validate_email_recipients' ),
 						'dependency'          => array(
@@ -656,6 +657,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'label'               => esc_html__( 'Email Recipient(s)', 'gravityformsvalidationalerts' ),
 				'type'                => 'text',
 				'class'               => 'medium',
+				'placeholder'         => esc_attr__( 'you@example.com, someone@gmail.com, test@mailinator.com', 'gravityformsvalidationalerts' ),
 				'description'         => esc_html__( 'Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ),
 				'feedback_callback'   => array( $this, 'is_valid_email_list' ),
 				'validation_callback' => array( $this, 'validate_email_recipients' ),
