@@ -371,6 +371,12 @@ class Alert_Dispatcher {
 	 * @return void
 	 */
 	private function post_webhook( $url, $payload, $alert ) {
+		if ( ! $this->addon->is_valid_webhook_url_required( $url ) ) {
+			$this->addon->log_error( 'Alert_Dispatcher::post_webhook(): webhook URL is not a valid https:// URL; alert not sent.' );
+
+			return;
+		}
+
 		/**
 		 * Filters the JSON payload posted to the webhook URL.
 		 *

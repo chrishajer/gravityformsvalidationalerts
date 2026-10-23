@@ -975,7 +975,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			return null;
 		}
 
-		return (bool) \GFCommon::is_valid_url( $value );
+		return $this->is_valid_webhook_url_required( $value );
 	}
 
 	/**
@@ -1006,7 +1006,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 */
 	public function validate_webhook_url_required( $field, $value ) {
 		if ( ! $this->is_valid_webhook_url_required( $value ) ) {
-			$field->set_error( esc_html__( 'Enter a valid webhook URL.', 'gravityformsvalidationalerts' ) );
+			$field->set_error( esc_html__( 'Enter a valid https:// webhook URL.', 'gravityformsvalidationalerts' ) );
 		}
 	}
 
@@ -1029,7 +1029,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		if ( ! $this->is_valid_webhook_url( $value ) ) {
-			$field->set_error( esc_html__( 'Enter a valid webhook URL.', 'gravityformsvalidationalerts' ) );
+			$field->set_error( esc_html__( 'Enter a valid https:// webhook URL.', 'gravityformsvalidationalerts' ) );
 		}
 	}
 
@@ -1078,7 +1078,9 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Returns whether a webhook URL setting is non-blank and valid.
+	 * Returns whether a webhook URL setting is non-blank, valid, and uses https.
+	 *
+	 * Also checked at send time, so a stale http:// setting is never posted in cleartext.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -1091,7 +1093,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			return false;
 		}
 
-		$is_valid = (bool) \GFCommon::is_valid_url( $value );
+		$is_valid = \GFCommon::is_valid_url( $value ) && 'https' === strtolower( (string) wp_parse_url( $value, PHP_URL_SCHEME ) );
 
 		/**
 		 * Filters whether a webhook URL is considered valid.
