@@ -1,13 +1,14 @@
 <?php
 /**
  * Plugin Name: Gravity Forms Validation Alerts Add-On
- * Plugin URI: https://gravityforms.com
+ * Plugin URI: https://labs.gravity.com/validation-alerts
  * Description: Sends email and/or webhook alerts when form submissions fail Gravity Forms validation.
  * Version: 0.1.0-alpha.1
  * Requires at least: 6.5
  * Requires PHP: 7.4
- * Author: Chris Hajer
- * Author URI: https://chrishajer.com
+ * Requires Plugins: gravityforms
+ * Author: Gravity Forms
+ * Author URI: https://gravityforms.com
  * License: GPL-3.0+
  * Text Domain: gravityformsvalidationalerts
  * Domain Path: /languages
