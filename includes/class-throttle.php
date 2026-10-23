@@ -146,32 +146,39 @@ class Throttle {
 	 * @return void
 	 */
 	private function handle_immediate( $channel, $event, $destinations ) {
-		$option = self::immediate_budget_option( $channel );
-		$budget = get_option( $option, array() );
+		$form_id = $event['form_id'];
 
-		if ( ! is_array( $budget ) || time() - (int) rgar( $budget, 'window_start' ) >= self::IMMEDIATE_WINDOW ) {
-			$budget = array(
-				'window_start' => time(),
-				'sent'         => 0,
-				'suppressed'   => is_array( rgar( $budget, 'suppressed' ) ) ? $budget['suppressed'] : array(),
-			);
-		}
+		$suppressed = $this->locked_update(
+			self::immediate_budget_option( $channel ),
+			function ( $budget ) use ( $channel, $form_id ) {
+				if ( ! is_array( $budget ) || time() - (int) rgar( $budget, 'window_start' ) >= self::IMMEDIATE_WINDOW ) {
+					$budget = array(
+						'window_start' => time(),
+						'sent'         => 0,
+						'suppressed'   => is_array( rgar( $budget, 'suppressed' ) ) ? $budget['suppressed'] : array(),
+					);
+				}
 
-		$form_id    = $event['form_id'];
-		$suppressed = (int) rgar( $budget['suppressed'], $form_id );
+				$suppressed = (int) rgar( $budget['suppressed'], $form_id );
 
-		if ( $budget['sent'] < self::IMMEDIATE_CAP ) {
+				if ( $budget['sent'] < self::IMMEDIATE_CAP ) {
+					++$budget['sent'];
+					unset( $budget['suppressed'][ $form_id ] );
+
+					return array( $budget, $suppressed );
+				}
+
+				$budget['suppressed'][ $form_id ] = $suppressed + 1;
+
+				$this->addon->log_debug( 'Throttle::handle_immediate()' . sprintf( ': %s immediate cap of %d per %d seconds reached; suppressed count for form #%d now %d.', $channel, self::IMMEDIATE_CAP, self::IMMEDIATE_WINDOW, $form_id, $suppressed + 1 ) );
+
+				return array( $budget, false );
+			}
+		);
+
+		if ( false !== $suppressed ) {
 			$this->addon->dispatcher()->send_single( $event, $destinations, $suppressed );
-
-			++$budget['sent'];
-			unset( $budget['suppressed'][ $form_id ] );
-		} else {
-			$budget['suppressed'][ $form_id ] = $suppressed + 1;
-
-			$this->addon->log_debug( 'Throttle::handle_immediate()' . sprintf( ': %s immediate cap of %d per %d seconds reached; suppressed count for form #%d now %d.', $channel, self::IMMEDIATE_CAP, self::IMMEDIATE_WINDOW, $form_id, $suppressed + 1 ) );
 		}
-
-		$this->save_option( $option, $budget );
 	}
 
 	/**
@@ -214,33 +221,40 @@ class Throttle {
 		}
 
 		$form_id = $event['form_id'];
-		$option  = self::rate_limit_option( $channel );
-		$state   = get_option( $option, array() );
 
-		if ( ! is_array( $state ) ) {
-			$state = array();
-		}
+		$suppressed = $this->locked_update(
+			self::rate_limit_option( $channel ),
+			function ( $state ) use ( $channel, $form_id, $cooldown ) {
+				if ( ! is_array( $state ) ) {
+					$state = array();
+				}
 
-		$form_state = isset( $state[ $form_id ] ) ? $state[ $form_id ] : array(
-			'last_sent'  => 0,
-			'suppressed' => 0,
+				$form_state = isset( $state[ $form_id ] ) ? $state[ $form_id ] : array(
+					'last_sent'  => 0,
+					'suppressed' => 0,
+				);
+
+				if ( time() - (int) $form_state['last_sent'] >= $cooldown ) {
+					$state[ $form_id ] = array(
+						'last_sent'  => time(),
+						'suppressed' => 0,
+					);
+
+					return array( $state, (int) $form_state['suppressed'] );
+				}
+
+				$form_state['suppressed'] = (int) $form_state['suppressed'] + 1;
+				$state[ $form_id ]        = $form_state;
+
+				$this->addon->log_debug( 'Throttle::handle_rate_limited()' . sprintf( ': within %s cooldown for form #%d; suppressed count now %d.', $channel, $form_id, $form_state['suppressed'] ) );
+
+				return array( $state, false );
+			}
 		);
 
-		if ( time() - (int) $form_state['last_sent'] >= $cooldown ) {
-			$this->addon->dispatcher()->send_single( $event, $destinations, (int) $form_state['suppressed'] );
-
-			$state[ $form_id ] = array(
-				'last_sent'  => time(),
-				'suppressed' => 0,
-			);
-		} else {
-			$form_state['suppressed'] = (int) $form_state['suppressed'] + 1;
-			$state[ $form_id ]        = $form_state;
-
-			$this->addon->log_debug( 'Throttle::handle_rate_limited()' . sprintf( ': within %s cooldown for form #%d; suppressed count now %d.', $channel, $form_id, $form_state['suppressed'] ) );
+		if ( false !== $suppressed ) {
+			$this->addon->dispatcher()->send_single( $event, $destinations, $suppressed );
 		}
-
-		$this->save_option( $option, $state );
 	}
 
 	/**
@@ -257,34 +271,36 @@ class Throttle {
 		// Digests report per-field counts only, so don't keep submitted values (possible PII) in the queue.
 		unset( $event['submitted_values'] );
 
-		$queue = $this->get_queue( $channel );
+		$this->locked_update(
+			self::digest_queue_option( $channel ),
+			function ( $queue ) use ( $channel, $event ) {
+				$queue   = self::normalize_queue( $queue );
+				$form_id = $event['form_id'];
 
-		$form_id = $event['form_id'];
+				if ( count( array_keys( array_column( $queue['events'], 'form_id' ), $form_id ) ) >= self::DIGEST_QUEUE_CAP ) {
+					// Counted per form so each form's digest reports only its own dropped failures.
+					$queue['overflow'][ $form_id ] = (int) rgar( $queue['overflow'], $form_id ) + 1;
 
-		if ( count( array_keys( array_column( $queue['events'], 'form_id' ), $form_id ) ) >= self::DIGEST_QUEUE_CAP ) {
-			// Counted per form so each form's digest reports only its own dropped failures.
-			$queue['overflow'][ $form_id ] = (int) rgar( $queue['overflow'], $form_id ) + 1;
+					$this->addon->log_debug( 'Throttle::enqueue()' . sprintf( ': %s digest queue at capacity for form #%d; its overflow count now %d.', $channel, $form_id, $queue['overflow'][ $form_id ] ) );
+				} else {
+					$queue['events'][] = $event;
+				}
 
-			$this->addon->log_debug( 'Throttle::enqueue()' . sprintf( ': %s digest queue at capacity for form #%d; its overflow count now %d.', $channel, $form_id, $queue['overflow'][ $form_id ] ) );
-		} else {
-			$queue['events'][] = $event;
-		}
-
-		$this->save_option( self::digest_queue_option( $channel ), $queue );
+				return array( $queue, true );
+			}
+		);
 	}
 
 	/**
-	 * Returns a channel's digest queue in its normalized shape.
+	 * Returns a stored digest queue value in its normalized shape.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @param string $channel The channel: email or webhook.
+	 * @param mixed $queue The stored option value.
 	 *
 	 * @return array
 	 */
-	private function get_queue( $channel ) {
-		$queue = get_option( self::digest_queue_option( $channel ), array() );
-
+	private static function normalize_queue( $queue ) {
 		return array(
 			'events'   => isset( $queue['events'] ) && is_array( $queue['events'] ) ? $queue['events'] : array(),
 			'overflow' => isset( $queue['overflow'] ) && is_array( $queue['overflow'] ) ? $queue['overflow'] : array(),
@@ -301,14 +317,17 @@ class Throttle {
 	 * @return void
 	 */
 	public function send_digest( $channel ) {
-		$queue = $this->get_queue( $channel );
+		// Take and empty the queue in one locked step, so an event added meanwhile isn't lost or sent twice.
+		$queue = $this->locked_update(
+			self::digest_queue_option( $channel ),
+			function ( $queue ) {
+				return array( array(), self::normalize_queue( $queue ) );
+			}
+		);
 
-		if ( empty( $queue['events'] ) && empty( $queue['overflow'] ) ) {
+		if ( false === $queue || ( empty( $queue['events'] ) && empty( $queue['overflow'] ) ) ) {
 			return;
 		}
-
-		// Empty the queue first to minimize the double-send window if the send is slow.
-		$this->save_option( self::digest_queue_option( $channel ), array() );
 
 		$this->addon->log_debug( 'Throttle::send_digest()' . sprintf( ': sending %s digest for %d queued events (overflow: %d).', $channel, count( $queue['events'] ), array_sum( $queue['overflow'] ) ) );
 
@@ -437,6 +456,46 @@ class Throttle {
 	 */
 	public static function digest_queue_option( $channel ) {
 		return 'gfva_digest_queue_' . $channel;
+	}
+
+	/**
+	 * Applies a read-modify-write to an option under a MySQL named lock.
+	 *
+	 * Concurrent submissions otherwise read the same stale state, so several could pass a
+	 * cooldown or cap check at once. Callers send alerts only after this returns, so the
+	 * lock is held for the database work alone, never for a slow email or webhook.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string   $option The option name.
+	 * @param callable $change Receives the current value; returns array( new value, result ).
+	 *
+	 * @return mixed The callback's result, or false if the lock couldn't be acquired.
+	 */
+	private function locked_update( $option, $change ) {
+		global $wpdb;
+
+		// Named locks are server-wide, so scope the name to this site's database and prefix.
+		$lock = 'gfva_' . md5( $wpdb->dbname . $wpdb->prefix . $option );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, 2 ) ) ) {
+			$this->addon->log_error( 'Throttle::locked_update()' . sprintf( ': could not lock %s; skipping this update.', $option ) );
+
+			return false;
+		}
+
+		// Read past any persistent object cache, which could hold a value from before the lock.
+		wp_cache_delete( $option, 'options' );
+
+		list( $value, $result ) = $change( get_option( $option, array() ) );
+
+		$this->save_option( $option, $value );
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+
+		return $result;
 	}
 
 	/**
