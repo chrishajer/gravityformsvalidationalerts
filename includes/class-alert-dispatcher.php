@@ -106,7 +106,7 @@ class Alert_Dispatcher {
 	 *
 	 * @param array $events       The queued event records for one form, oldest first.
 	 * @param array $destinations The resolved alert destinations.
-	 * @param int   $overflow     Failures dropped queue-wide because the queue was full.
+	 * @param int   $overflow     This form's failures dropped because the queue was full.
 	 *
 	 * @return void
 	 */
@@ -271,7 +271,7 @@ class Alert_Dispatcher {
 	 * @param array $events   All queued event records for the form.
 	 * @param array $fields   Per-field failure tallies from aggregate_fields().
 	 * @param array $period   Start and end timestamps of the digest period.
-	 * @param int   $overflow Failures dropped queue-wide because the queue was full.
+	 * @param int   $overflow This form's failures dropped because the queue was full.
 	 *
 	 * @return string
 	 */
@@ -311,7 +311,7 @@ class Alert_Dispatcher {
 		if ( $overflow > 0 ) {
 			$body .= '<p>' . sprintf(
 				/* translators: %d: number of unrecorded failures. */
-				esc_html( _n( '%d additional failure across all forms was not recorded because the digest queue was full.', '%d additional failures across all forms were not recorded because the digest queue was full.', $overflow, 'gravityformsvalidationalerts' ) ),
+				esc_html( _n( '%d additional failure for this form was not recorded because the digest queue was full.', '%d additional failures for this form were not recorded because the digest queue was full.', $overflow, 'gravityformsvalidationalerts' ) ),
 				$overflow
 			) . '</p>';
 		}

@@ -79,7 +79,7 @@ Digest:
 - Multi-page forms alert on every failed page submission by design; use rate-limit or digest mode to control volume on busy forms.
 - Spam-check rejections (honeypot, submit-speed) do not trigger alerts — only genuine field validation failures.
 - The webhook request runs synchronously during submission with a 3-second timeout. Digest mode moves it off the request path entirely.
-- The digest queue holds up to 200 events between sends; further failures are counted and reported as overflow.
+- The digest queue holds up to 200 events between sends; further failures are counted per form and reported as `overflow` in that form's next digest (only when greater than 0).
 - Alert activity is written to the Gravity Forms log (Forms → Settings → Logging → Validation Alerts).
 
 ## Developer hooks

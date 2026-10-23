@@ -258,9 +258,11 @@ class Throttle {
 		$queue = $this->get_queue( $channel );
 
 		if ( count( $queue['events'] ) >= self::DIGEST_QUEUE_CAP ) {
-			$queue['overflow'] = (int) $queue['overflow'] + 1;
+			// Counted per form so each form's digest reports only its own dropped failures.
+			$form_id                       = $event['form_id'];
+			$queue['overflow'][ $form_id ] = (int) rgar( $queue['overflow'], $form_id ) + 1;
 
-			$this->addon->log_debug( 'Throttle::enqueue()' . sprintf( ': %s digest queue at capacity; overflow count now %d.', $channel, $queue['overflow'] ) );
+			$this->addon->log_debug( 'Throttle::enqueue()' . sprintf( ': %s digest queue at capacity; overflow count for form #%d now %d.', $channel, $form_id, $queue['overflow'][ $form_id ] ) );
 		} else {
 			$queue['events'][] = $event;
 		}
@@ -282,7 +284,7 @@ class Throttle {
 
 		return array(
 			'events'   => isset( $queue['events'] ) && is_array( $queue['events'] ) ? $queue['events'] : array(),
-			'overflow' => isset( $queue['overflow'] ) ? (int) $queue['overflow'] : 0,
+			'overflow' => isset( $queue['overflow'] ) && is_array( $queue['overflow'] ) ? $queue['overflow'] : array(),
 		);
 	}
 
@@ -305,12 +307,17 @@ class Throttle {
 		// Empty the queue first to minimize the double-send window if the send is slow.
 		$this->save_option( self::digest_queue_option( $channel ), array() );
 
-		$this->addon->log_debug( 'Throttle::send_digest()' . sprintf( ': sending %s digest for %d queued events (overflow: %d).', $channel, count( $queue['events'] ), $queue['overflow'] ) );
+		$this->addon->log_debug( 'Throttle::send_digest()' . sprintf( ': sending %s digest for %d queued events (overflow: %d).', $channel, count( $queue['events'] ), array_sum( $queue['overflow'] ) ) );
 
 		$by_form = array();
 
 		foreach ( $queue['events'] as $event ) {
 			$by_form[ $event['form_id'] ][] = $event;
+		}
+
+		// A digest needs at least one queued event, so overflow for a form with none can't be reported.
+		foreach ( array_diff_key( $queue['overflow'], $by_form ) as $form_id => $count ) {
+			$this->addon->log_debug( 'Throttle::send_digest()' . sprintf( ': form #%d had %d %s failures dropped and none queued; not reported.', $form_id, $count, $channel ) );
 		}
 
 		$destination_key = 'email' === $channel ? 'email_to' : 'webhook_url';
@@ -331,7 +338,7 @@ class Throttle {
 				continue;
 			}
 
-			$this->addon->dispatcher()->send_digest( $events, array( $destination_key => $destination ), (int) $queue['overflow'] );
+			$this->addon->dispatcher()->send_digest( $events, array( $destination_key => $destination ), (int) rgar( $queue['overflow'], $form_id ) );
 		}
 	}
 
