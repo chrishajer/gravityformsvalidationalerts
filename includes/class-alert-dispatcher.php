@@ -129,7 +129,7 @@ class Alert_Dispatcher {
 		if ( ! empty( $destinations['email_to'] ) ) {
 			$subject = sprintf(
 				/* translators: 1: site name, 2: number of failures, 3: form title. */
-				esc_html__( '[%1$s] Validation alert digest: %2$d failures for %3$s', 'gravityformsvalidationalerts' ),
+				esc_html( _n( '[%1$s] Validation alert digest: %2$d failure for %3$s', '[%1$s] Validation alert digest: %2$d failures for %3$s', count( $events ), 'gravityformsvalidationalerts' ) ),
 				get_bloginfo( 'name' ),
 				count( $events ),
 				$first['form_title']
@@ -280,7 +280,7 @@ class Alert_Dispatcher {
 
 		$body = '<p>' . sprintf(
 			/* translators: 1: number of failures, 2: linked form title, 3: form ID. */
-			__( '%1$d submissions of %2$s (form #%3$d) failed validation.', 'gravityformsvalidationalerts' ),
+			_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', count( $events ), 'gravityformsvalidationalerts' ),
 			count( $events ),
 			'<a href="' . esc_url( $edit_url ) . '">' . esc_html( $first['form_title'] ) . '</a>',
 			$first['form_id']

@@ -9,3 +9,4 @@
 - Move the "not officially supported" Labs disclaimer out of a settings-field description and into its own dismissible admin notice on the plugin settings page, with an icon; add a `gform_validationalerts_show_labs_notice` filter to suppress it.
 - Show the Labs disclaimer as a non-dismissible Gravity Forms alert at the top of the plugin settings, matching other Labs add-ons, instead of an admin notice whose dismissal didn't persist.
 - Prefix the alert frequency options with short names (Every failure, Rate limit, Digest) that match the README and logs.
+- Use singular wording in digest emails for a single failure ("1 failure", "1 submission").
