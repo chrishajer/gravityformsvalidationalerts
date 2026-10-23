@@ -10,3 +10,4 @@
 - Show the Labs disclaimer as a non-dismissible Gravity Forms alert at the top of the plugin settings, matching other Labs add-ons, instead of an admin notice whose dismissal didn't persist.
 - Prefix the alert frequency options with short names (Every failure, Rate limit, Digest) that match the README and logs.
 - Use singular wording in digest emails for a single failure ("1 failure", "1 submission").
+- Clarify the Default Webhook URL description: when it's blank, only forms with their own webhook URL send webhook alerts.
