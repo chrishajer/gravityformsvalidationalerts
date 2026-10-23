@@ -51,6 +51,20 @@ class Throttle {
 	const DIGEST_QUEUE_CAP = 200;
 
 	/**
+	 * Maximum alerts per channel, across all forms, sent in immediate mode within one window.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	const IMMEDIATE_CAP = 30;
+
+	/**
+	 * Length in seconds of the immediate mode cap window.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	const IMMEDIATE_WINDOW = 600;
+
+	/**
 	 * Add-on instance.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -111,8 +125,51 @@ class Throttle {
 				break;
 
 			default:
-				$this->addon->dispatcher()->send_single( $event, $destinations );
+				$this->handle_immediate( $channel, $event, $destinations );
 		}
+	}
+
+	/**
+	 * Dispatches an event immediately unless the channel has used its cap for the current window.
+	 *
+	 * The cap is a hard ceiling so repeated invalid submissions can't trigger unbounded
+	 * alerts. Events over the cap are counted per form and reported on that form's next alert.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel      The channel: email or webhook.
+	 * @param array  $event        The alert event record.
+	 * @param array  $destinations The resolved destination for this channel only.
+	 *
+	 * @return void
+	 */
+	private function handle_immediate( $channel, $event, $destinations ) {
+		$option = self::immediate_budget_option( $channel );
+		$budget = get_option( $option, array() );
+
+		if ( ! is_array( $budget ) || time() - (int) rgar( $budget, 'window_start' ) >= self::IMMEDIATE_WINDOW ) {
+			$budget = array(
+				'window_start' => time(),
+				'sent'         => 0,
+				'suppressed'   => is_array( rgar( $budget, 'suppressed' ) ) ? $budget['suppressed'] : array(),
+			);
+		}
+
+		$form_id    = $event['form_id'];
+		$suppressed = (int) rgar( $budget['suppressed'], $form_id );
+
+		if ( $budget['sent'] < self::IMMEDIATE_CAP ) {
+			$this->addon->dispatcher()->send_single( $event, $destinations, $suppressed );
+
+			++$budget['sent'];
+			unset( $budget['suppressed'][ $form_id ] );
+		} else {
+			$budget['suppressed'][ $form_id ] = $suppressed + 1;
+
+			$this->addon->log_debug( 'Throttle::handle_immediate()' . sprintf( ': %s immediate cap of %d per %d seconds reached; suppressed count for form #%d now %d.', $channel, self::IMMEDIATE_CAP, self::IMMEDIATE_WINDOW, $form_id, $suppressed + 1 ) );
+		}
+
+		$this->save_option( $option, $budget );
 	}
 
 	/**
@@ -349,6 +406,19 @@ class Throttle {
 	 */
 	public static function rate_limit_option( $channel ) {
 		return 'gfva_rate_limit_state_' . $channel;
+	}
+
+	/**
+	 * Returns the immediate mode cap state option name for a channel.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel The channel: email or webhook.
+	 *
+	 * @return string
+	 */
+	public static function immediate_budget_option( $channel ) {
+		return 'gfva_immediate_budget_' . $channel;
 	}
 
 	/**

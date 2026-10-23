@@ -1401,6 +1401,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 	public function uninstall() {
 		delete_option( Throttle::rate_limit_option( 'email' ) );
 		delete_option( Throttle::rate_limit_option( 'webhook' ) );
+		delete_option( Throttle::immediate_budget_option( 'email' ) );
+		delete_option( Throttle::immediate_budget_option( 'webhook' ) );
 		delete_option( Throttle::digest_queue_option( 'email' ) );
 		delete_option( Throttle::digest_queue_option( 'webhook' ) );
 		wp_clear_scheduled_hook( Throttle::EMAIL_CRON_HOOK );
