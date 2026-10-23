@@ -108,9 +108,9 @@ Filters (each receives an `$alert` context array where noted — `type` is `sing
 | `gform_validationalerts_webhook_digest_interval_choices` | `( $choices )` | Add/override the Digest Interval dropdown options on the Webhook Alert Frequency settings. Values must be a valid WP-Cron schedule name (a WP core schedule, the plugin's own `gfva_fifteen_minutes`, or one registered via your own `cron_schedules` filter). |
 | `gform_validationalerts_is_valid_email_recipient` | `( $is_valid, $entry )` | Runs on each comma-separated entry of an email recipient setting (settings-page validation and destination resolution both use this). Return `true` to accept a custom format beyond a plain email address. |
 | `gform_validationalerts_is_valid_webhook_url` | `( $is_valid, $value )` | Filters whether a webhook URL setting is considered valid, on top of the built-in `GFCommon::is_valid_url()` + `https` scheme check. Applies to both settings screens and is re-checked at send time, so returning `true` here is how to allow a plain `http://` endpoint (e.g. local testing). |
-| `gform_validationalerts_show_labs_notice` | `( true )` | Return `false` to suppress the "not officially supported" Labs disclaimer notice on the plugin settings page. |
+| `gform_validationalerts_show_labs_notice` | `( true )` | Return `false` to hide the "not covered by official support" Labs alert at the top of the plugin settings page. |
 
-To suppress the Labs disclaimer notice permanently (it otherwise reappears on every page load, since dismissing it via the × is only a per-page-view UI action, not saved anywhere), add this to your site (e.g. via the Code Snippets plugin):
+The Labs alert can't be dismissed, matching other Labs add-ons. To hide it, add this to your site (e.g. via the Code Snippets plugin):
 
 ```php
 add_filter( 'gform_validationalerts_show_labs_notice', '__return_false' );

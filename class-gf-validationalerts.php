@@ -179,7 +179,6 @@ class GF_Validation_Alerts extends \GFAddOn {
 		add_filter( 'cron_schedules', array( $this, 'add_cron_schedule' ) );
 		add_action( Throttle::EMAIL_CRON_HOOK, array( $this, 'send_email_digest' ) );
 		add_action( Throttle::WEBHOOK_CRON_HOOK, array( $this, 'send_webhook_digest' ) );
-		add_action( 'admin_notices', array( $this, 'render_labs_notice' ) );
 
 		// Self-heal the digest schedules in case a cron event was lost.
 		$this->throttle()->reschedule( $this->get_plugin_settings() );
@@ -227,67 +226,39 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Renders the "not officially supported" Labs disclaimer as a dismissible admin notice
-	 * on this add-on's own plugin settings page, per the Labs contributing guidelines.
+	 * Returns the Labs disclaimer as the first plugin settings section, matching other Labs add-ons:
+	 * a non-dismissible Gravity Forms alert at the top of the page.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @return void
+	 * @return array An empty array when the notice is filtered off.
 	 */
-	public function render_labs_notice() {
-		if ( ! $this->is_plugin_settings( $this->get_slug() ) ) {
-			return;
-		}
-
+	private function get_labs_notice_section() {
 		/**
-		 * Filters whether the "not officially supported" Labs disclaimer notice is shown
-		 * on this add-on's plugin settings page.
+		 * Filters whether the "not officially supported" Labs disclaimer is shown on this
+		 * add-on's plugin settings page.
 		 *
 		 * @since 0.1.0-alpha.1
 		 *
 		 * @param bool $show_notice Whether to show the notice. Default true.
 		 */
 		if ( ! apply_filters( 'gform_validationalerts_show_labs_notice', true ) ) {
-			return;
+			return array();
 		}
 
-		$icon = $this->get_labs_notice_icon();
-
-		// The notice box background is a near-white #F4F7FD; the icon's own circle is
-		// pure white, so it still stands out against the box instead of blending into it.
-		// The gf-notice class is required: GFCommon::find_admin_notices() strips any
-		// admin_notices output on GF's own pages that doesn't contain that string, and
-		// its CSS hides anything lacking it outside GF's own notices wrapper.
-		printf(
-			'<div class="gf-notice notice is-dismissible" style="display:flex;align-items:center;padding:20px;border-left-color:#1961FC;background-color:#F4F7FD;">%s<p style="margin:0;">%s</p></div>',
-			$icon,
-			esc_html__( 'Validation Alerts is a Gravity Forms Labs project and is not covered by official Gravity Forms support.', 'gravityformsvalidationalerts' )
-		);
-	}
-
-	/**
-	 * Returns the Labs notice icon markup: the flask icon on a white circle, rebuilt as
-	 * a fresh 48x48 SVG (matching the size of the icon in GF's "Logging is enabled"
-	 * banner) rather than by patching the source asset's own width/height/fill
-	 * attributes, so sizing and color are exact regardless of how that file is formatted.
-	 *
-	 * @since 0.1.0-alpha.1
-	 *
-	 * @return string
-	 */
-	private function get_labs_notice_icon() {
-		$svg = file_get_contents( plugin_dir_path( __FILE__ ) . 'assets/labs-icon.svg' );
-
-		if ( ! preg_match( '/<svg[^>]*>(.*)<\/svg>/s', $svg, $matches ) ) {
-			return '';
-		}
-
-		// The source asset's circle is a near-white #F4F7FD; make it pure white here.
-		$inner = str_replace( '#F4F7FD', '#FFFFFF', $matches[1] );
-
-		return sprintf(
-			'<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 92 92" fill="none" style="flex-shrink:0;margin-right:16px;">%s</svg>',
-			$inner
+		return array(
+			array(
+				'fields' => array(
+					array(
+						'name' => 'labs_notice',
+						'type' => 'html',
+						'html' => sprintf(
+							'<div class="gform-alert gform-alert--notice" role="status"><span class="gform-alert__message">%s</span></div>',
+							esc_html__( 'Validation Alerts is an experimental Gravity Labs add-on provided as-is. It is not covered by official Gravity Forms support, including Elite priority support. Questions and feedback belong in the Labs community category.', 'gravityformsvalidationalerts' )
+						),
+					),
+				),
+			),
 		);
 	}
 
@@ -301,7 +272,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return array
 	 */
 	public function plugin_settings_fields() {
-		return array(
+		$sections = array(
 			array(
 				'title'       => esc_html__( 'Validation Alerts by Default', 'gravityformsvalidationalerts' ),
 				'description' => esc_html__( 'Use this setting to enable validation alerts across all forms by default. You can override this for individual forms on each form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
@@ -581,6 +552,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			),
 		);
+
+		return array_merge( $this->get_labs_notice_section(), $sections );
 	}
 
 	/**
