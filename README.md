@@ -49,12 +49,15 @@ Single failure:
   "timestamp": "2026-07-08T15:04:05+00:00",
   "suppressed_since_last_alert": 3,
   "failed_fields": [
-    { "id": "3", "label": "Email", "message": "Please enter a valid email address.", "value": "…" }
+    { "id": "3", "label": "Email", "message": "Please enter a valid email address." }
+  ],
+  "submitted_values": [
+    { "id": "1", "label": "Name", "value": "…" }
   ]
 }
 ```
 
-`suppressed_since_last_alert` appears only when alerts were suppressed by rate-limit mode or the every-failure cap; `value` appears only for fields opted in on the form settings.
+`suppressed_since_last_alert` appears only when alerts were suppressed by rate-limit mode or the every-failure cap. `submitted_values` is always present; it's empty unless submitted values are enabled on the form settings, and then it lists only the opted-in fields that had a value.
 
 Digest:
 
@@ -66,12 +69,14 @@ Digest:
   "period_start": "2026-07-08T14:00:00+00:00",
   "period_end": "2026-07-08T15:00:00+00:00",
   "total_failures": 12,
-  "overflow": 0,
+  "overflow": 2,
   "fields": [
     { "id": "3", "label": "Email", "count": 9, "last_message": "Please enter a valid email address." }
   ]
 }
 ```
+
+`overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values.
 
 ## Behavior notes
 
