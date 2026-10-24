@@ -126,7 +126,9 @@ Action:
 
 ## Known limitations
 
+- **Client-side-only validation failures are invisible to this add-on.** It only runs on the server-side `gform_validation` filter; if a submission is blocked in the browser and never sent to the server, there's nothing for it to hook into. This includes HTML5 `required`/`pattern` attribute failures, Gravity Forms' own front-end validation, and front-end validation performed by some payment processor card fields (see note below) — no alert is possible for any of these.
 - Since email and webhook channels are throttled independently, `gform_validationalerts_after_alert` fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent (`email_to` or `webhook_url`, not both).
 - If another plugin fails a submission via the `gform_validation` filter without flagging a specific field, the alert is sent with an empty field list.
 - The listener runs on `gform_validation` at priority 999 and returns the result unchanged (read-only), so it cannot interfere with other plugins' validation. However, a filter hooked even later (e.g. `PHP_INT_MAX`) could change `is_valid` after the alert decision is made.
 - Digest delivery depends on WP-Cron; on very low-traffic sites, digests can arrive late unless a real cron job triggers `wp-cron.php`.
+- Two scenarios are skipped on purpose, not as a gap: `api-validate` context submissions (a validation-only probe, e.g. a REST `/validate` call — no visitor was actually blocked) and entry-detail-edit revalidation in wp-admin (an admin action, not a visitor hitting a wall).
