@@ -254,7 +254,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'type' => 'html',
 						'html' => sprintf(
 							'<div class="gform-alert gform-alert--notice" role="status"><span class="gform-alert__message">%s</span></div>',
-							esc_html__( 'Validation Alerts is an experimental Gravity Labs add-on provided as-is. It is not covered by official Gravity Forms support, including Elite priority support. Questions and feedback belong in the Labs community category.', 'gravityformsvalidationalerts' )
+							esc_html__( 'This is a Gravity Labs project and is not officially supported.', 'gravityformsvalidationalerts' )
 						),
 					),
 				),
