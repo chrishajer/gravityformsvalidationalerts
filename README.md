@@ -79,6 +79,25 @@ Digest:
 
 `overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values.
 
+Send Test:
+
+```json
+{
+  "event": "validation_failed",
+  "site_url": "https://example.com",
+  "form": { "id": 0, "title": "Send Test" },
+  "page": 1,
+  "context": "form-submit",
+  "timestamp": "2026-07-08T15:04:05+00:00",
+  "failed_fields": [
+    { "id": 0, "label": "Sample Field", "message": "This is a test alert sent from the Validation Alerts settings page; no real submission failed validation." }
+  ],
+  "test": true
+}
+```
+
+The "Send Test Webhook" button on the settings page posts this synthetic payload, not a real validation failure: `form.id` is always `0`, and there's a `test: true` key not present on real alerts. Unlike a real single-failure payload, there's no `submitted_values` key at all (not even an empty array) and no `suppressed_since_last_alert`, since no throttling or submitted-values logic runs for a test send.
+
 Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own format. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for minimal and complex examples of each.
 
 ## Behavior notes
