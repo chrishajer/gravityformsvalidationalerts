@@ -105,6 +105,52 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * uninstall.php is the native WordPress "Plugins → Delete" cleanup path, separate from
+	 * (and run without) GF_Validation_Alerts::uninstall(): WordPress only loads uninstall.php
+	 * itself, never the main plugin file, so this has to clear the same state on its own. Tests
+	 * it the same way WordPress core runs it: via WP_UNINSTALL_PLUGIN defined, then include.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_uninstall_php_clears_options_and_cron_events() {
+		$throttle = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+
+		foreach ( array( 'email', 'webhook' ) as $channel ) {
+			update_option( $throttle::rate_limit_option( $channel ), array( 'count' => 1 ) );
+			update_option( $throttle::immediate_budget_option( $channel ), array( 'count' => 1 ) );
+			update_option( $throttle::digest_queue_option( $channel ), array( array( 'form_id' => 1 ) ) );
+		}
+		update_option( 'gravityformsaddon_gravityformsvalidationalerts_settings', array( 'email_enabled' => '1' ) );
+		update_option( 'gravityformsaddon_gravityformsvalidationalerts_version', '0.1.0-alpha.1' );
+
+		wp_schedule_event( time() + 300, 'hourly', $throttle::EMAIL_CRON_HOOK );
+		wp_schedule_event( time() + 300, 'hourly', $throttle::WEBHOOK_CRON_HOOK );
+		wp_schedule_single_event(
+			time() + 300,
+			$throttle::WEBHOOK_SEND_HOOK,
+			array( 'https://example.com/webhook', array( 'test' => true ), array( 'type' => 'single' ), 1 )
+		);
+
+		if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+			define( 'WP_UNINSTALL_PLUGIN', 'gravityformsvalidationalerts/validationalerts.php' );
+		}
+
+		require dirname( __DIR__, 2 ) . '/uninstall.php';
+
+		foreach ( array( 'email', 'webhook' ) as $channel ) {
+			$this->assertFalse( get_option( $throttle::rate_limit_option( $channel ) ), "rate limit option ($channel) should be cleared." );
+			$this->assertFalse( get_option( $throttle::immediate_budget_option( $channel ) ), "immediate budget option ($channel) should be cleared." );
+			$this->assertFalse( get_option( $throttle::digest_queue_option( $channel ) ), "digest queue option ($channel) should be cleared." );
+		}
+		$this->assertFalse( get_option( 'gravityformsaddon_gravityformsvalidationalerts_settings' ) );
+		$this->assertFalse( get_option( 'gravityformsaddon_gravityformsvalidationalerts_version' ) );
+
+		$this->assertFalse( $this->find_cron_event( $throttle::EMAIL_CRON_HOOK ) );
+		$this->assertFalse( $this->find_cron_event( $throttle::WEBHOOK_CRON_HOOK ) );
+		$this->assertFalse( $this->find_cron_event( $throttle::WEBHOOK_SEND_HOOK ) );
+	}
+
+	/**
 	 * Without the gform_validationalerts_email_from filter, Validation Alerts shouldn't pass
 	 * its own From header to wp_mail(), so wp_mail()'s own default (WordPress core's, or an
 	 * SMTP plugin's) is what ends up on the sent email, same as any other mail on the site.
