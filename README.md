@@ -105,9 +105,19 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 - Alerts fire on normal, AJAX, and REST API submissions. The REST validation-only endpoint (`/validate`) never triggers alerts.
 - Multi-page forms alert on every failed page submission by design; use rate-limit or digest mode to control volume on busy forms.
 - Spam-check rejections (honeypot, submit-speed) do not trigger alerts — only genuine field validation failures.
-- The webhook request runs synchronously during submission with a 3-second timeout. Digest mode moves it off the request path entirely.
+- Immediate- and rate-limit-mode webhook alerts are dispatched via WP-Cron, not synchronously during submission (see "Known limitations" below for retry/timing details); digest mode was already off the request path entirely.
 - The digest queue holds up to 100 events per form between sends, so one busy form can't crowd out others; further failures are counted per form and reported as `overflow` in that form's next digest (only when greater than 0).
 - Alert activity is written to the Gravity Forms log (Forms → Settings → Logging → Validation Alerts).
+
+### Enabling and disabling alerts
+
+Three separate controls decide whether an alert actually gets sent, and they don't override each other the way the UI layout might suggest:
+
+1. **Per-form "Enable validation alerts for this form"** (Form Settings → Validation Alerts tab) — once a form's toggle here has been explicitly saved (on *or* off), that saved value is used for that form from then on, regardless of what the global default below is set to.
+2. **Global "Validation Alerts by Default"** (plugin settings page) — this is only a *default*, not an override. It's used only for forms that have **no** explicit saved value from #1 (including every new form, until its own toggle is saved for the first time). Changing this global default has no effect on any form that's already been explicitly configured either way.
+3. **Global "Email Alerts" / "Webhook Alerts" channel toggles** (plugin settings page) — unlike #2, these genuinely override everything. `resolve_destinations()` resolves an empty destination for a channel whenever its global toggle is off, regardless of a form's own `enabled` setting or its own per-form email/webhook override — so turning both off silences every form's alerts on that channel, including forms explicitly turned on in #1. This is the lightest-weight way to stop all alerts site-wide without deactivating the plugin.
+
+A form's own `enabled` setting (#1) and the channel toggles (#3) are independent: a form can be individually enabled while a channel is globally off (in which case nothing sends on that channel for any form), or a form can be individually disabled while channels are globally on (in which case that one form stays silent while others still alert normally).
 
 ## Developer hooks
 
