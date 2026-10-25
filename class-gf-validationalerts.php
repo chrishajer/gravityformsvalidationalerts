@@ -987,6 +987,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'validation_callback' => array( $this, 'validate_webhook_url_required' ),
 				'dependency'          => $enabled_only_dep,
 			);
+			$webhook_fields[] = array(
+				'name'       => 'send_test_webhook_tools',
+				'type'       => 'html',
+				'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
+				'dependency' => $enabled_only_dep,
+			);
 		} elseif ( $this->get_plugin_setting( 'webhook_enabled' ) ) {
 			$webhook_fields[] = array(
 				'name'          => 'override_webhook',
