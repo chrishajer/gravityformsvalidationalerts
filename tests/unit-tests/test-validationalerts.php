@@ -81,6 +81,30 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * uninstall() must clear a pending/retrying webhook-send cron event even though it always
+	 * carries args (url, payload, alert, attempt). wp_clear_scheduled_hook() with no $args only
+	 * matches events scheduled with an empty args array, so it would never actually clear one
+	 * of these; uninstall() has to use wp_unschedule_hook() instead for this particular hook.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_uninstall_clears_webhook_send_event_scheduled_with_args() {
+		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+
+		wp_schedule_single_event(
+			time() + 300,
+			$hook,
+			array( 'https://example.com/webhook', array( 'test' => true ), array( 'type' => 'single' ), 1 )
+		);
+
+		$this->assertTrue( $this->find_cron_event( $hook ), 'Precondition: the retry event should be scheduled.' );
+
+		$this->addon->uninstall();
+
+		$this->assertFalse( $this->find_cron_event( $hook ), 'uninstall() should clear the webhook-send event regardless of its scheduled args.' );
+	}
+
+	/**
 	 * Without the gform_validationalerts_email_from filter, Validation Alerts shouldn't pass
 	 * its own From header to wp_mail(), so wp_mail()'s own default (WordPress core's, or an
 	 * SMTP plugin's) is what ends up on the sent email, same as any other mail on the site.

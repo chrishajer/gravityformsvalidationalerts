@@ -282,7 +282,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					array(
 						'name'          => 'default_enabled',
 						'type'          => 'toggle',
-						'label'         => esc_html__( 'Enable Validation Alerts by default.', 'gravityformsvalidationalerts' ),
+						'label'         => esc_html__( 'Enable Validation Alerts by default', 'gravityformsvalidationalerts' ),
 						'default_value' => '1',
 					),
 				),
@@ -1576,7 +1576,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 		delete_option( Throttle::digest_queue_option( 'webhook' ) );
 		wp_clear_scheduled_hook( Throttle::EMAIL_CRON_HOOK );
 		wp_clear_scheduled_hook( Throttle::WEBHOOK_CRON_HOOK );
-		wp_clear_scheduled_hook( Throttle::WEBHOOK_SEND_HOOK );
+
+		// wp_clear_scheduled_hook() with no $args only matches events scheduled with an empty
+		// args array; every real webhook-send/retry event carries args, so it would never
+		// actually clear anything here. wp_unschedule_hook() clears all events regardless of args.
+		wp_unschedule_hook( Throttle::WEBHOOK_SEND_HOOK );
 
 		return true;
 	}
