@@ -975,7 +975,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$webhook_fields[] = array(
 				'name'       => 'webhook_required_notice',
 				'type'       => 'html',
-				'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'No default webhook URL is configured globally, so a webhook URL is required here for this form\'s webhook alerts to be sent.', 'gravityformsvalidationalerts' ) . '</div>',
+				'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'No default webhook URL is configured globally. A webhook URL is required for this form\'s webhook alerts to be sent.', 'gravityformsvalidationalerts' ) . '</div>',
 				'dependency' => $enabled_only_dep,
 			);
 			$webhook_fields[] = array(
