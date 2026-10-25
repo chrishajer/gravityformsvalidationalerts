@@ -773,56 +773,58 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return array
 	 */
 	public function form_settings_fields( $form ) {
-		$default_enabled = $this->get_plugin_setting( 'default_enabled' );
-		$default_value   = ( $default_enabled === null ) ? '1' : $default_enabled;
-		$settings_url    = esc_url( admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ) );
-
-		$fields = array(
-			array(
-				'name'          => 'enabled',
-				'label'         => esc_html__( 'Enable validation alerts for this form', 'gravityformsvalidationalerts' ),
-				'type'          => 'toggle',
-				'default_value' => $default_value,
+		$default_enabled  = $this->get_plugin_setting( 'default_enabled' );
+		$default_value    = ( $default_enabled === null ) ? '1' : $default_enabled;
+		$settings_url     = esc_url( admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ) );
+		$enabled_only_dep = array(
+			'live'   => true,
+			'fields' => array(
+				array( 'field' => 'enabled' ),
 			),
+		);
+
+		$sections = array(
 			array(
-				'name'       => 'default_settings_notice',
-				'type'       => 'html',
-				'html'       => sprintf(
-					// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
-					esc_html__( 'Uses the Validation Alerts %1$sdefault settings%2$s unless changed here.', 'gravityformsvalidationalerts' ),
-					sprintf( '<a href="%s">', $settings_url ),
-					'</a>'
-				),
-				'dependency' => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled' ),
+				'title'  => esc_html__( 'Validation Alerts', 'gravityformsvalidationalerts' ),
+				'fields' => array(
+					array(
+						'name'          => 'enabled',
+						'label'         => esc_html__( 'Enable validation alerts for this form', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => $default_value,
+					),
+					array(
+						'name'       => 'default_settings_notice',
+						'type'       => 'html',
+						'html'       => sprintf(
+							// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
+							esc_html__( 'Uses the Validation Alerts %1$sdefault settings%2$s unless changed here.', 'gravityformsvalidationalerts' ),
+							sprintf( '<a href="%s">', $settings_url ),
+							'</a>'
+						),
+						'dependency' => $enabled_only_dep,
 					),
 				),
 			),
 		);
 
-		// Section break: separates the "enable for this form" toggle above from the email
-		// override group below, regardless of which variant (toggle+field or disabled notice)
-		// ends up rendering in that group.
-		$fields[] = $this->get_form_settings_section_break( 'email_section_break' );
+		// Each section below is its own titled box (matching the plugin-wide settings page's
+		// "Alert Destinations" / "Email Alert Frequency" pattern) rather than one long list, so
+		// the section heading — not an inflated field label — is what marks each group, and the
+		// grouping survives regardless of which toggle/notice variant renders inside it.
+		$email_fields = array();
 
 		// Email override fields only make sense, and are only shown, when email alerts are
 		// enabled globally; otherwise a form-level override would silently do nothing.
 		if ( $this->get_plugin_setting( 'email_enabled' ) ) {
-			$fields[] = array(
+			$email_fields[] = array(
 				'name'          => 'override_email',
 				'label'         => esc_html__( 'Override default email recipient(s)', 'gravityformsvalidationalerts' ),
 				'type'          => 'toggle',
 				'default_value' => '0',
-				'dependency'    => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled' ),
-					),
-				),
+				'dependency'    => $enabled_only_dep,
 			);
-			$fields[] = array(
+			$email_fields[] = array(
 				'name'                => 'email_to',
 				'label'               => esc_html__( 'Email Recipient(s)', 'gravityformsvalidationalerts' ),
 				'type'                => 'text',
@@ -840,7 +842,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			);
 		} else {
-			$fields[] = array(
+			$email_fields[] = array(
 				'name'       => 'email_disabled_notice',
 				'type'       => 'html',
 				'html'       => '<div class="alert warning" role="alert">' . sprintf(
@@ -849,18 +851,17 @@ class GF_Validation_Alerts extends \GFAddOn {
 					sprintf( '<a href="%s">', $settings_url ),
 					'</a>'
 				) . '</div>',
-				'dependency' => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled' ),
-					),
-				),
+				'dependency' => $enabled_only_dep,
 			);
 		}
 
-		// Section break: separates the email group above from the webhook override group
-		// below, regardless of which variant ends up rendering in either group.
-		$fields[] = $this->get_form_settings_section_break( 'webhook_section_break' );
+		$sections[] = array(
+			'title'      => esc_html__( 'Email Alerts', 'gravityformsvalidationalerts' ),
+			'dependency' => $enabled_only_dep,
+			'fields'     => $email_fields,
+		);
+
+		$webhook_fields = array();
 
 		// Same reasoning for the webhook override: it is hidden entirely when webhook
 		// alerts are off globally, since resolve_destinations() ignores the form-level
@@ -869,45 +870,30 @@ class GF_Validation_Alerts extends \GFAddOn {
 			// No global default webhook URL: there's nothing to fall back to, so this
 			// form's URL isn't an optional override anymore, it's the only source. Show
 			// it directly, always required, with no toggle to (silently) turn it off.
-			$fields[] = array(
+			$webhook_fields[] = array(
 				'name'       => 'webhook_required_notice',
 				'type'       => 'html',
 				'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'No default webhook URL is configured globally, so a webhook URL is required here for this form\'s webhook alerts to be sent.', 'gravityformsvalidationalerts' ) . '</div>',
-				'dependency' => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled' ),
-					),
-				),
+				'dependency' => $enabled_only_dep,
 			);
-			$fields[] = array(
+			$webhook_fields[] = array(
 				'name'                => 'webhook_url',
 				'label'               => esc_html__( 'Webhook URL', 'gravityformsvalidationalerts' ),
 				'type'                => 'text',
 				'class'               => 'medium',
 				'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
 				'validation_callback' => array( $this, 'validate_webhook_url_required' ),
-				'dependency'          => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled' ),
-					),
-				),
+				'dependency'          => $enabled_only_dep,
 			);
 		} elseif ( $this->get_plugin_setting( 'webhook_enabled' ) ) {
-			$fields[] = array(
+			$webhook_fields[] = array(
 				'name'          => 'override_webhook',
 				'label'         => esc_html__( 'Override default webhook URL', 'gravityformsvalidationalerts' ),
 				'type'          => 'toggle',
 				'default_value' => '0',
-				'dependency'    => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled' ),
-					),
-				),
+				'dependency'    => $enabled_only_dep,
 			);
-			$fields[] = array(
+			$webhook_fields[] = array(
 				'name'                => 'webhook_url',
 				'label'               => esc_html__( 'Webhook URL', 'gravityformsvalidationalerts' ),
 				'type'                => 'text',
@@ -923,7 +909,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			);
 		} else {
-			$fields[] = array(
+			$webhook_fields[] = array(
 				'name'       => 'webhook_disabled_notice',
 				'type'       => 'html',
 				'html'       => '<div class="alert warning" role="alert">' . sprintf(
@@ -932,35 +918,29 @@ class GF_Validation_Alerts extends \GFAddOn {
 					sprintf( '<a href="%s">', $settings_url ),
 					'</a>'
 				) . '</div>',
-				'dependency' => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled' ),
-					),
-				),
+				'dependency' => $enabled_only_dep,
 			);
 		}
 
-		// Submitted values only ever reach an email recipient or a webhook, so this whole
-		// group is pointless (and hidden) unless at least one channel is enabled globally.
-		if ( $this->get_plugin_setting( 'email_enabled' ) || $this->get_plugin_setting( 'webhook_enabled' ) ) {
-			// Section break: separates the webhook group above from the submitted-values
-			// group below.
-			$fields[] = $this->get_form_settings_section_break( 'values_section_break' );
+		$sections[] = array(
+			'title'      => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
+			'dependency' => $enabled_only_dep,
+			'fields'     => $webhook_fields,
+		);
 
-			$fields[] = array(
+		// Submitted values only ever reach an email recipient or a webhook, so this whole
+		// section is pointless (and omitted) unless at least one channel is enabled globally.
+		if ( $this->get_plugin_setting( 'email_enabled' ) || $this->get_plugin_setting( 'webhook_enabled' ) ) {
+			$value_fields = array();
+
+			$value_fields[] = array(
 				'name'          => 'include_values',
 				'label'         => esc_html__( 'Include submitted values for selected fields', 'gravityformsvalidationalerts' ),
 				'type'          => 'toggle',
 				'default_value' => '0',
-				'dependency'    => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled' ),
-					),
-				),
+				'dependency'    => $enabled_only_dep,
 			);
-			$fields[] = array(
+			$value_fields[] = array(
 				'name'       => 'pii_warning',
 				'type'       => 'html',
 				'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'Warning: submitted values may contain personal or sensitive information (PII). Values are sent in plain text to the alert email recipients and webhook destination. Only select fields you are certain are safe to transmit and store.', 'gravityformsvalidationalerts' ) . '</div>',
@@ -972,7 +952,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					),
 				),
 			);
-			$fields[] = array(
+			$value_fields[] = array(
 				'name'       => 'value_fields',
 				'label'      => esc_html__( 'Fields to include values for:', 'gravityformsvalidationalerts' ),
 				'type'       => 'checkbox',
@@ -985,7 +965,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					),
 				),
 			);
-			$fields[] = array(
+			$value_fields[] = array(
 				'name'       => 'value_fields_required_key',
 				'type'       => 'html',
 				'html'       => '<p class="description">' . esc_html__( '* Required field', 'gravityformsvalidationalerts' ) . '</p>',
@@ -997,7 +977,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					),
 				),
 			);
-			$fields[] = array(
+			$value_fields[] = array(
 				'name'       => 'value_fields_select_all_script',
 				'type'       => 'html',
 				'html'       => $this->get_select_all_value_fields_script(),
@@ -1009,42 +989,15 @@ class GF_Validation_Alerts extends \GFAddOn {
 					),
 				),
 			);
+
+			$sections[] = array(
+				'title'      => esc_html__( 'Submitted Values', 'gravityformsvalidationalerts' ),
+				'dependency' => $enabled_only_dep,
+				'fields'     => $value_fields,
+			);
 		}
 
-		return array(
-			array(
-				'title'  => esc_html__( 'Validation Alerts', 'gravityformsvalidationalerts' ),
-				'fields' => $fields,
-			),
-		);
-	}
-
-	/**
-	 * Returns an invisible settings field that adds extra vertical space before the next
-	 * field, to visually separate distinct groups on the form settings tab (enable toggle,
-	 * email override, webhook override, submitted values) beyond the flat spacing GF's
-	 * settings renderer otherwise gives every field. Always tied only to the top-level
-	 * 'enabled' toggle, so the break hides and shows along with the rest of the tab rather
-	 * than depending on which inner toggle/notice variant happens to render around it.
-	 *
-	 * @since 0.1.0-alpha.1
-	 *
-	 * @param string $name Unique field name for this break.
-	 *
-	 * @return array
-	 */
-	private function get_form_settings_section_break( $name ) {
-		return array(
-			'name'       => $name,
-			'type'       => 'html',
-			'html'       => '<div style="margin-top: 3em;"></div>',
-			'dependency' => array(
-				'live'   => true,
-				'fields' => array(
-					array( 'field' => 'enabled' ),
-				),
-			),
-		);
+		return $sections;
 	}
 
 	/**
