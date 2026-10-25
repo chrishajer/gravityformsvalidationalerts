@@ -6,7 +6,6 @@
  * Version: 0.1.0-alpha.1
  * Requires at least: 6.5
  * Requires PHP: 7.4
- * Requires Plugins: gravityforms
  * Author: Gravity Forms
  * Author URI: https://gravityforms.com
  * License: GPL-3.0+
