@@ -335,7 +335,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'label'               => esc_html__( 'Default Webhook URL', 'gravityformsvalidationalerts' ),
 						'type'                => 'text',
 						'class'               => 'medium',
-						'description'         => esc_html__( 'Optional. If left blank, only forms with their own webhook URL (set on the form\'s Validation Alerts settings tab) send webhook alerts.', 'gravityformsvalidationalerts' ),
+						'description'         => esc_html__( 'Optional. If left blank, only forms with their own webhook URL send webhook alerts.', 'gravityformsvalidationalerts' ),
 						'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
 						'validation_callback' => array( $this, 'validate_webhook_url_optional' ),
 						'dependency'          => array(
