@@ -316,7 +316,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					array(
 						'name'       => 'email_from_note',
 						'type'       => 'html',
-						'html'       => '<p class="description">' . esc_html__( 'Alert emails are sent using your site\'s outgoing mail settings for the From address and From name.', 'gravityformsvalidationalerts' ) . '</p>',
+						'html'       => '<p class="description" style="margin-top: 1em;">' . esc_html__( 'Alert emails are sent using your site\'s outgoing mail settings for the From address and From name.', 'gravityformsvalidationalerts' ) . '</p>',
 						'dependency' => array(
 							'live'   => true,
 							'fields' => array(
