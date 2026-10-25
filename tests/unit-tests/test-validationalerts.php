@@ -242,6 +242,26 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The webhook "Send Test" result box is a shared node that gets its text/class mutated in
+	 * place by AJAX, with no page reload, so a screen reader user needs role="status"
+	 * aria-live="polite" on it to hear the outcome; otherwise the update is silent to them even
+	 * though it's visually obvious. Covers both the plugin-wide and per-form markup, since
+	 * get_form_send_test_markup() is shared by both settings pages.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_send_test_result_is_an_aria_live_region() {
+		$method = new ReflectionMethod( $this->addon, 'get_form_send_test_markup' );
+		$method->setAccessible( true );
+
+		$html = $method->invoke( $this->addon, 'webhook', 'webhook_url' );
+
+		$this->assertStringContainsString( 'class="gfva-send-test-result gfva-send-test-result-webhook-webhook_url"', $html );
+		$this->assertStringContainsString( 'role="status"', $html );
+		$this->assertStringContainsString( 'aria-live="polite"', $html );
+	}
+
+	/**
 	 * Short-circuits wp_remote_post() with a canned 200 response.
 	 *
 	 * @since 0.1.0-alpha.1
