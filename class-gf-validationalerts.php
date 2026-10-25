@@ -179,6 +179,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		add_filter( 'cron_schedules', array( $this, 'add_cron_schedule' ) );
 		add_action( Throttle::EMAIL_CRON_HOOK, array( $this, 'send_email_digest' ) );
 		add_action( Throttle::WEBHOOK_CRON_HOOK, array( $this, 'send_webhook_digest' ) );
+		add_action( Throttle::WEBHOOK_SEND_HOOK, array( $this->dispatcher(), 'dispatch_scheduled_webhook' ), 10, 3 );
 
 		// Self-heal the digest schedules in case a cron event was lost.
 		$this->throttle()->reschedule( $this->get_plugin_settings() );
@@ -1384,6 +1385,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		delete_option( Throttle::digest_queue_option( 'webhook' ) );
 		wp_clear_scheduled_hook( Throttle::EMAIL_CRON_HOOK );
 		wp_clear_scheduled_hook( Throttle::WEBHOOK_CRON_HOOK );
+		wp_clear_scheduled_hook( Throttle::WEBHOOK_SEND_HOOK );
 
 		return true;
 	}

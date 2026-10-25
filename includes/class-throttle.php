@@ -37,6 +37,13 @@ class Throttle {
 	const WEBHOOK_CRON_HOOK = 'gfva_send_webhook_digest';
 
 	/**
+	 * Cron hook name for a single (non-digest) webhook send, dispatched off the request thread.
+	 *
+	 * @since 0.1.1-alpha.1
+	 */
+	const WEBHOOK_SEND_HOOK = 'gfva_send_webhook_event';
+
+	/**
 	 * Custom cron interval key, shared by both channels' "every 15 minutes" digest option.
 	 *
 	 * @since 0.1.0-alpha.1

@@ -64,6 +64,16 @@ class Alert_Dispatcher {
 			);
 
 			$this->send_email( $destinations['email_to'], $subject, $this->get_single_email_body( $event, $suppressed ), $alert );
+
+			/**
+			 * Fires after an alert has been dispatched to the configured destinations.
+			 *
+			 * @since 0.1.0-alpha.1
+			 *
+			 * @param array $alert        The alert context: type (single|digest) plus event data.
+			 * @param array $destinations The resolved alert destinations.
+			 */
+			do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
 		}
 
 		if ( ! empty( $destinations['webhook_url'] ) ) {
@@ -85,18 +95,11 @@ class Alert_Dispatcher {
 				$payload['suppressed_since_last_alert'] = $suppressed;
 			}
 
-			$this->post_webhook( $destinations['webhook_url'], $payload, $alert );
+			// Dispatched off the request thread via WP-Cron so a slow or unreachable webhook
+			// endpoint can't delay the visitor's validation response. gform_validationalerts_after_alert
+			// fires once delivery is actually attempted, from dispatch_scheduled_webhook().
+			wp_schedule_single_event( time(), Throttle::WEBHOOK_SEND_HOOK, array( $destinations['webhook_url'], $payload, $alert ) );
 		}
-
-		/**
-		 * Fires after an alert has been dispatched to the configured destinations.
-		 *
-		 * @since 0.1.0-alpha.1
-		 *
-		 * @param array $alert        The alert context: type (single|digest) plus event data.
-		 * @param array $destinations The resolved alert destinations.
-		 */
-		do_action( 'gform_validationalerts_after_alert', $alert, $destinations );
 	}
 
 	/**
@@ -358,9 +361,30 @@ class Alert_Dispatcher {
 	}
 
 	/**
+	 * Target for Throttle::WEBHOOK_SEND_HOOK. Delivers a single-alert webhook that send_single()
+	 * scheduled off the request thread, then fires the after-alert action once delivery is
+	 * actually attempted.
+	 *
+	 * @since 0.1.1-alpha.1
+	 *
+	 * @param string $url     The webhook URL.
+	 * @param array  $payload The alert payload.
+	 * @param array  $alert   The alert context: type (single|digest) plus event data.
+	 *
+	 * @return void
+	 */
+	public function dispatch_scheduled_webhook( $url, $payload, $alert ) {
+		$this->post_webhook( $url, $payload, $alert );
+
+		/** This action is documented in includes/class-alert-dispatcher.php */
+		do_action( 'gform_validationalerts_after_alert', $alert, array( 'webhook_url' => $url ) );
+	}
+
+	/**
 	 * Posts an alert payload to the webhook URL as JSON.
 	 *
-	 * Runs synchronously with a short timeout; failures are logged and never shown to the visitor.
+	 * Runs synchronously with a short timeout; always called from WP-Cron (never the request
+	 * thread), so failures are logged and never shown to the visitor.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *

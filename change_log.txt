@@ -1,3 +1,6 @@
+### 0.1.1-alpha.1
+- Dispatch immediate- and rate-limit-mode webhook alerts via WP-Cron instead of inline during `gform_validation`, so a slow or unreachable webhook endpoint can't delay the visitor's validation response.
+
 ### 0.1.0-alpha.1
 - It's all new!
 - Add a required-field indicator and legend to the per-field "include values" checklist on Form Settings.
