@@ -335,9 +335,26 @@ class GF_Validation_Alerts extends \GFAddOn {
 						),
 					),
 					array(
-						'name' => 'send_test_tools',
-						'type' => 'html',
-						'html' => $this->get_send_test_markup(),
+						'name'       => 'send_test_email_tools',
+						'type'       => 'html',
+						'html'       => $this->get_send_test_markup( 'email' ),
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'email_enabled' ),
+							),
+						),
+					),
+					array(
+						'name'       => 'send_test_webhook_tools',
+						'type'       => 'html',
+						'html'       => $this->get_send_test_markup( 'webhook' ),
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'webhook_enabled' ),
+							),
+						),
 					),
 				),
 			),
@@ -564,27 +581,37 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Returns the markup and inline script for the "Send Test" buttons on the plugin settings
-	 * page, which test the email/webhook fields' current (possibly unsaved) values directly.
+	 * Returns the markup and inline script for one channel's "Send Test" button on the plugin
+	 * settings page, which tests that channel's field's current (possibly unsaved) value
+	 * directly. The field is shown only when that channel's own toggle is live-enabled (same
+	 * dependency as the destination field itself), so there's never a test button for a
+	 * disabled channel.
 	 *
 	 * @since 0.1.3-alpha.1
 	 *
+	 * @param string $channel The channel: email or webhook.
+	 *
 	 * @return string
 	 */
-	private function get_send_test_markup() {
-		$nonce = wp_create_nonce( 'gfva_send_test' );
+	private function get_send_test_markup( $channel ) {
+		$nonce        = wp_create_nonce( 'gfva_send_test' );
+		$field        = 'email' === $channel ? 'email_to' : 'webhook_url';
+		$result_class = 'gfva-send-test-result-' . $channel;
 
 		ob_start();
 		?>
 		<p>
-			<button type="button" class="button gfva-send-test" data-channel="email" data-field="email_to" data-nonce="<?php echo esc_attr( $nonce ); ?>">
-				<?php esc_html_e( 'Send Test Email', 'gravityformsvalidationalerts' ); ?>
-			</button>
-			<button type="button" class="button gfva-send-test" data-channel="webhook" data-field="webhook_url" data-nonce="<?php echo esc_attr( $nonce ); ?>">
-				<?php esc_html_e( 'Send Test Webhook', 'gravityformsvalidationalerts' ); ?>
+			<button type="button" class="button gfva-send-test" data-channel="<?php echo esc_attr( $channel ); ?>" data-field="<?php echo esc_attr( $field ); ?>" data-result="<?php echo esc_attr( $result_class ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>">
+				<?php
+				if ( 'email' === $channel ) {
+					esc_html_e( 'Send Test Email', 'gravityformsvalidationalerts' );
+				} else {
+					esc_html_e( 'Send Test Webhook', 'gravityformsvalidationalerts' );
+				}
+				?>
 			</button>
 		</p>
-		<div class="gfva-send-test-result" style="display:none;"></div>
+		<div class="gfva-send-test-result <?php echo esc_attr( $result_class ); ?>" style="display:none;"></div>
 		<style>
 			.gfva-send-test-result {
 				margin: 0 0 1em;
@@ -593,48 +620,46 @@ class GF_Validation_Alerts extends \GFAddOn {
 		<script>
 		( function() {
 			document.addEventListener( 'DOMContentLoaded', function() {
-				var buttons = document.querySelectorAll( '.gfva-send-test' );
-				var result  = document.querySelector( '.gfva-send-test-result' );
+				var button = document.querySelector( '.gfva-send-test[data-result="<?php echo esc_js( $result_class ); ?>"]' );
+				var result = document.querySelector( '.' + <?php echo wp_json_encode( $result_class ); ?> );
 
-				if ( ! result ) {
+				if ( ! button || ! result ) {
 					return;
 				}
 
-				buttons.forEach( function( button ) {
-					button.addEventListener( 'click', function() {
-						var field = document.getElementById( button.dataset.field );
+				button.addEventListener( 'click', function() {
+					var field = document.getElementById( button.dataset.field );
 
-						if ( ! field ) {
-							return;
-						}
+					if ( ! field ) {
+						return;
+					}
 
-						button.disabled       = true;
-						result.style.display  = '';
-						result.className      = 'gfva-send-test-result notice notice-info inline';
-						result.textContent    = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
+					button.disabled       = true;
+					result.style.display  = '';
+					result.className      = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-info inline';
+					result.textContent    = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
 
-						var data = new FormData();
-						data.append( 'action', 'gfva_send_test' );
-						data.append( 'nonce', button.dataset.nonce );
-						data.append( 'channel', button.dataset.channel );
-						data.append( 'value', field.value );
+					var data = new FormData();
+					data.append( 'action', 'gfva_send_test' );
+					data.append( 'nonce', button.dataset.nonce );
+					data.append( 'channel', button.dataset.channel );
+					data.append( 'value', field.value );
 
-						fetch( ajaxurl, { method: 'POST', credentials: 'same-origin', body: data } )
-							.then( function( response ) {
-								return response.json();
-							} )
-							.then( function( response ) {
-								result.innerHTML = response.data && response.data.message ? response.data.message : '';
-								result.className = 'gfva-send-test-result notice inline ' + ( response.success ? 'notice-success' : 'notice-error' );
-							} )
-							.catch( function() {
-								result.textContent = <?php echo wp_json_encode( esc_html__( 'Request failed.', 'gravityformsvalidationalerts' ) ); ?>;
-								result.className   = 'gfva-send-test-result notice notice-error inline';
-							} )
-							.finally( function() {
-								button.disabled = false;
-							} );
-					} );
+					fetch( ajaxurl, { method: 'POST', credentials: 'same-origin', body: data } )
+						.then( function( response ) {
+							return response.json();
+						} )
+						.then( function( response ) {
+							result.innerHTML = response.data && response.data.message ? response.data.message : '';
+							result.className = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice inline ' + ( response.success ? 'notice-success' : 'notice-error' );
+						} )
+						.catch( function() {
+							result.textContent = <?php echo wp_json_encode( esc_html__( 'Request failed.', 'gravityformsvalidationalerts' ) ); ?>;
+							result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-error inline';
+						} )
+						.finally( function() {
+							button.disabled = false;
+						} );
 				} );
 			} );
 		} )();
