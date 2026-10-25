@@ -81,6 +81,115 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A transient failure (5xx) should reschedule the webhook with an incremented attempt
+	 * number, rather than giving up after one try.
+	 *
+	 * @since 0.1.2-alpha.1
+	 */
+	public function test_webhook_5xx_response_schedules_retry() {
+		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+
+		add_filter( 'pre_http_request', array( $this, 'mock_http_response_500' ) );
+
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( 'https://example.com/webhook', array( 'event' => 'test' ), array( 'type' => 'single' ), 0 );
+
+		remove_filter( 'pre_http_request', array( $this, 'mock_http_response_500' ) );
+
+		$attempts = $this->cron_event_attempts( $hook );
+
+		$this->assertContains( 1, $attempts, 'A 5xx response should schedule a retry at attempt 1 (the second try).' );
+
+		wp_clear_scheduled_hook( $hook );
+	}
+
+	/**
+	 * A permanent failure (e.g. 404 — webhook no longer exists) should not be retried, and
+	 * the after-alert action should still fire so integrators see the dispatch was attempted.
+	 *
+	 * @since 0.1.2-alpha.1
+	 */
+	public function test_webhook_404_response_does_not_retry() {
+		$hook  = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+		$fired = false;
+
+		add_filter( 'pre_http_request', array( $this, 'mock_http_response_404' ) );
+		add_action(
+			'gform_validationalerts_after_alert',
+			function () use ( &$fired ) {
+				$fired = true;
+			}
+		);
+
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( 'https://example.com/webhook', array( 'event' => 'test' ), array( 'type' => 'single' ), 0 );
+
+		remove_filter( 'pre_http_request', array( $this, 'mock_http_response_404' ) );
+
+		$this->assertEmpty( $this->cron_event_attempts( $hook ), 'A 404 response is permanent; it should not schedule a retry.' );
+		$this->assertTrue( $fired, 'after_alert should fire once delivery is attempted, even on permanent failure.' );
+	}
+
+	/**
+	 * Short-circuits wp_remote_post() with a canned 500 response.
+	 *
+	 * @since 0.1.2-alpha.1
+	 *
+	 * @return array
+	 */
+	public function mock_http_response_500() {
+		return array(
+			'response' => array(
+				'code'    => 500,
+				'message' => 'Internal Server Error',
+			),
+			'body'     => '',
+			'headers'  => array(),
+		);
+	}
+
+	/**
+	 * Short-circuits wp_remote_post() with a canned 404 response.
+	 *
+	 * @since 0.1.2-alpha.1
+	 *
+	 * @return array
+	 */
+	public function mock_http_response_404() {
+		return array(
+			'response' => array(
+				'code'    => 404,
+				'message' => 'Not Found',
+			),
+			'body'     => '',
+			'headers'  => array(),
+		);
+	}
+
+	/**
+	 * Returns the attempt number (4th scheduled arg) of every event scheduled for a hook.
+	 *
+	 * @since 0.1.2-alpha.1
+	 *
+	 * @param string $hook The cron hook name.
+	 *
+	 * @return array
+	 */
+	private function cron_event_attempts( $hook ) {
+		$attempts = array();
+
+		foreach ( _get_cron_array() as $events ) {
+			if ( empty( $events[ $hook ] ) ) {
+				continue;
+			}
+
+			foreach ( $events[ $hook ] as $scheduled ) {
+				$attempts[] = isset( $scheduled['args'][3] ) ? $scheduled['args'][3] : 0;
+			}
+		}
+
+		return $attempts;
+	}
+
+	/**
 	 * Whether a cron event for the given hook exists, regardless of its scheduled args.
 	 *
 	 * wp_next_scheduled() only matches events scheduled with identical args, which is no use

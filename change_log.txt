@@ -1,3 +1,6 @@
+### 0.1.2-alpha.1
+- Retry webhook delivery with backoff on a transient failure (5xx response, or a network/timeout error); honor the endpoint's own `Retry-After` value on a 429 response. Other 4xx responses (including 404) are treated as permanent and aren't retried.
+
 ### 0.1.1-alpha.1
 - Dispatch immediate- and rate-limit-mode webhook alerts via WP-Cron instead of inline during `gform_validation`, so a slow or unreachable webhook endpoint can't delay the visitor's validation response.
 

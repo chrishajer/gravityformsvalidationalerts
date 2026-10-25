@@ -5,15 +5,20 @@
   (the submission never reaches the server, so `gform_validation` never
   fires), plus two intentional skips (`api-validate` context, entry-detail
   edit in wp-admin).
-- ~~Investigate background processing.~~ Phase 1 done (2026-10-24): immediate-
-  and rate-limit-mode webhook sends are now dispatched via a WP-Cron event
-  (`Throttle::WEBHOOK_SEND_HOOK`) instead of inline during `gform_validation`,
-  so a slow/unreachable endpoint can't delay the visitor's response. Email
-  still sends inline in these modes; digest mode was already cron-driven.
-  Remaining, not yet done: retry on transient failure (5xx/network errors)
-  and honoring rate-limit responses (e.g. 429/Retry-After) from the webhook
-  endpoint — see `docs/decisions.md` if a design decision needs recording
-  for that phase.
+- ~~Investigate background processing.~~ Done (2026-10-24), in two phases:
+  Phase 1 moved immediate- and rate-limit-mode webhook sends onto a WP-Cron
+  event (`Throttle::WEBHOOK_SEND_HOOK`) instead of inline during
+  `gform_validation`, so a slow/unreachable endpoint can't delay the
+  visitor's response (email still sends inline in these modes; digest mode
+  was already cron-driven). Phase 2 added retry with backoff for transient
+  failures (5xx, network errors) and `Retry-After`-aware handling of `429`
+  responses; other `4xx` (including `404`) is treated as permanent and not
+  retried. See README "Known limitations" for the full behavior.
+- Add a "Send Test" button to settings, to verify the webhook URL/email
+  config before relying on it for a real validation failure. Independent of
+  the background-processing work above. (Per-entry delivery status/resend
+  tooling, by contrast, doesn't map onto this add-on: failed validations
+  never create an entry to attach status to.)
 - ~~Investigate which payment-processor add-on(s) do client-side card-field
   validation that blocks submission before Gravity Forms' server-side
   validation ever runs~~ Confirmed (manual testing, Chris, 2026-10-24): all

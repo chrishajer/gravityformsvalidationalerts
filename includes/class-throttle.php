@@ -44,6 +44,24 @@ class Throttle {
 	const WEBHOOK_SEND_HOOK = 'gfva_send_webhook_event';
 
 	/**
+	 * Maximum delivery attempts for a single webhook event, including the first.
+	 *
+	 * @since 0.1.2-alpha.1
+	 */
+	const WEBHOOK_MAX_ATTEMPTS = 4;
+
+	/**
+	 * Backoff delays in seconds between webhook retry attempts, indexed by attempt number
+	 * (0 = delay before the 2nd attempt). The last value repeats for any further attempt.
+	 *
+	 * Used for transient failures (5xx responses, transport errors). A 429 response uses the
+	 * endpoint's own Retry-After value instead, when present.
+	 *
+	 * @since 0.1.2-alpha.1
+	 */
+	const WEBHOOK_RETRY_DELAYS = array( 60, 300, 900 );
+
+	/**
 	 * Custom cron interval key, shared by both channels' "every 15 minutes" digest option.
 	 *
 	 * @since 0.1.0-alpha.1

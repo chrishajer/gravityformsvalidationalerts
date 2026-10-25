@@ -139,6 +139,9 @@ class Alert_Dispatcher {
 			);
 
 			$this->send_email( $destinations['email_to'], $subject, $this->get_digest_email_body( $first, $events, $fields, $period, $overflow ), $alert );
+
+			/** This action is documented in includes/class-alert-dispatcher.php */
+			do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
 		}
 
 		if ( ! empty( $destinations['webhook_url'] ) ) {
@@ -159,11 +162,8 @@ class Alert_Dispatcher {
 				$payload['overflow'] = $overflow;
 			}
 
-			$this->post_webhook( $destinations['webhook_url'], $payload, $alert );
+			$this->dispatch_webhook( $destinations['webhook_url'], $payload, $alert );
 		}
-
-		/** This action is documented in includes/class-alert-dispatcher.php */
-		do_action( 'gform_validationalerts_after_alert', $alert, $destinations );
 	}
 
 	/**
@@ -361,20 +361,48 @@ class Alert_Dispatcher {
 	}
 
 	/**
-	 * Target for Throttle::WEBHOOK_SEND_HOOK. Delivers a single-alert webhook that send_single()
-	 * scheduled off the request thread, then fires the after-alert action once delivery is
-	 * actually attempted.
+	 * Target for Throttle::WEBHOOK_SEND_HOOK. Delivers a webhook (scheduled by send_single() or
+	 * send_digest(), or a retry of either) off the request thread.
 	 *
 	 * @since 0.1.1-alpha.1
 	 *
 	 * @param string $url     The webhook URL.
 	 * @param array  $payload The alert payload.
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
+	 * @param int    $attempt Zero-based attempt number for this delivery.
 	 *
 	 * @return void
 	 */
-	public function dispatch_scheduled_webhook( $url, $payload, $alert ) {
-		$this->post_webhook( $url, $payload, $alert );
+	public function dispatch_scheduled_webhook( $url, $payload, $alert, $attempt = 0 ) {
+		$this->dispatch_webhook( $url, $payload, $alert, $attempt );
+	}
+
+	/**
+	 * Posts a webhook alert and, on a transient failure, reschedules the attempt via
+	 * Throttle::WEBHOOK_SEND_HOOK with backoff. Fires the after-alert action once delivery
+	 * succeeds, fails permanently, or retries are exhausted — never on a retry in progress.
+	 *
+	 * @since 0.1.2-alpha.1
+	 *
+	 * @param string $url     The webhook URL.
+	 * @param array  $payload The alert payload.
+	 * @param array  $alert   The alert context: type (single|digest) plus event data.
+	 * @param int    $attempt Zero-based attempt number for this delivery.
+	 *
+	 * @return void
+	 */
+	private function dispatch_webhook( $url, $payload, $alert, $attempt = 0 ) {
+		$outcome = $this->post_webhook( $url, $payload, $alert, $attempt );
+
+		if ( 'retry' === $outcome['status'] && $attempt + 1 < Throttle::WEBHOOK_MAX_ATTEMPTS ) {
+			wp_schedule_single_event( time() + $outcome['delay'], Throttle::WEBHOOK_SEND_HOOK, array( $url, $payload, $alert, $attempt + 1 ) );
+
+			return;
+		}
+
+		if ( 'retry' === $outcome['status'] ) {
+			$this->addon->log_error( 'Alert_Dispatcher::dispatch_webhook()' . sprintf( ': giving up on webhook after %d attempts.', $attempt + 1 ) );
+		}
 
 		/** This action is documented in includes/class-alert-dispatcher.php */
 		do_action( 'gform_validationalerts_after_alert', $alert, array( 'webhook_url' => $url ) );
@@ -391,14 +419,19 @@ class Alert_Dispatcher {
 	 * @param string $url     The webhook URL.
 	 * @param array  $payload The alert payload.
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
+	 * @param int    $attempt Zero-based attempt number for this delivery, for logging and
+	 *                        choosing the backoff delay.
 	 *
-	 * @return void
+	 * @return array {
+	 *     @type string $status 'success', 'retry', or 'dropped'.
+	 *     @type int    $delay  Seconds to wait before the next attempt. Only set when $status is 'retry'.
+	 * }
 	 */
-	private function post_webhook( $url, $payload, $alert ) {
+	private function post_webhook( $url, $payload, $alert, $attempt = 0 ) {
 		if ( ! $this->addon->is_valid_webhook_url_required( $url ) ) {
 			$this->addon->log_error( 'Alert_Dispatcher::post_webhook(): webhook URL is not a valid https:// URL; alert not sent.' );
 
-			return;
+			return array( 'status' => 'dropped' );
 		}
 
 		/**
@@ -434,11 +467,63 @@ class Alert_Dispatcher {
 		$response = wp_remote_post( $url, $args );
 
 		if ( is_wp_error( $response ) ) {
-			$this->addon->log_error( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook request failed: %s.', $response->get_error_message() ) );
+			$this->addon->log_error( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook request failed (attempt %d): %s.', $attempt + 1, $response->get_error_message() ) );
 
-			return;
+			return array(
+				'status' => 'retry',
+				'delay'  => $this->webhook_retry_delay( $attempt ),
+			);
 		}
 
-		$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d: %s', wp_remote_retrieve_response_code( $response ), substr( wp_remote_retrieve_body( $response ), 0, 200 ) ) );
+		$code = wp_remote_retrieve_response_code( $response );
+		$body = substr( wp_remote_retrieve_body( $response ), 0, 200 );
+
+		if ( $code >= 200 && $code < 300 ) {
+			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d: %s', $code, $body ) );
+
+			return array( 'status' => 'success' );
+		}
+
+		if ( 429 === $code ) {
+			$retry_after = (int) wp_remote_retrieve_header( $response, 'retry-after' );
+			$delay       = $retry_after > 0 ? $retry_after : $this->webhook_retry_delay( $attempt );
+
+			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook rate-limited (429, attempt %d); retrying after %d seconds.', $attempt + 1, $delay ) );
+
+			return array(
+				'status' => 'retry',
+				'delay'  => $delay,
+			);
+		}
+
+		if ( $code >= 500 ) {
+			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook server error (%d, attempt %d): %s; retrying.', $code, $attempt + 1, $body ) );
+
+			return array(
+				'status' => 'retry',
+				'delay'  => $this->webhook_retry_delay( $attempt ),
+			);
+		}
+
+		// Any other 4xx (400, 401, 403, 404, etc.) is a permanent failure — the webhook URL,
+		// payload, or auth is wrong, and retrying it unchanged won't help.
+		$this->addon->log_error( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d: %s; not retrying.', $code, $body ) );
+
+		return array( 'status' => 'dropped' );
+	}
+
+	/**
+	 * Returns the backoff delay in seconds for a transient webhook failure.
+	 *
+	 * @since 0.1.2-alpha.1
+	 *
+	 * @param int $attempt Zero-based attempt number that just failed.
+	 *
+	 * @return int
+	 */
+	private function webhook_retry_delay( $attempt ) {
+		$delays = Throttle::WEBHOOK_RETRY_DELAYS;
+
+		return isset( $delays[ $attempt ] ) ? $delays[ $attempt ] : end( $delays );
 	}
 }
