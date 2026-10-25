@@ -41,7 +41,7 @@ class Alert_Dispatcher {
 	 * action. Runs synchronously and bypasses throttling and WP-Cron entirely, since it's an
 	 * explicit admin action, not a visitor-triggered one.
 	 *
-	 * @since 0.1.3-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @param string       $channel     The channel: email or webhook.
 	 * @param array|string $destination Email recipients (array) for the email channel, or the
@@ -439,7 +439,44 @@ class Alert_Dispatcher {
 		 */
 		$body = apply_filters( 'gform_validationalerts_email_body', $body, $alert );
 
-		$sent = wp_mail( $to, $subject, $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
+		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
+
+		/**
+		 * Filters the From email address for alert emails.
+		 *
+		 * Unfiltered, alert emails carry no From header at all, so they use whatever From
+		 * wp_mail() applies by default (WordPress core: wordpress@{site domain}) or whatever
+		 * an SMTP plugin overrides that to — the same as any other mail sent by this site.
+		 * This filter only affects alert emails specifically, independent of other mail.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param string $from_email The From email address. Empty string (default) leaves
+		 *                           wp_mail()'s own From behavior untouched.
+		 * @param array  $alert      The alert context: type (single|digest) plus event data.
+		 */
+		$from_email = (string) apply_filters( 'gform_validationalerts_email_from', '', $alert );
+
+		/**
+		 * Filters the From display name for alert emails. Only applied when a From email
+		 * address is also set, either by this filter's sibling above or already present on
+		 * the $headers array via another filter.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param string $from_name The From display name. Empty string (default) leaves
+		 *                          wp_mail()'s own From name behavior untouched.
+		 * @param array  $alert     The alert context: type (single|digest) plus event data.
+		 */
+		$from_name = (string) apply_filters( 'gform_validationalerts_email_from_name', '', $alert );
+
+		if ( '' !== $from_email ) {
+			$headers[] = $from_name
+				? sprintf( 'From: %s <%s>', $from_name, $from_email )
+				: sprintf( 'From: %s', $from_email );
+		}
+
+		$sent = wp_mail( $to, $subject, $body, $headers );
 
 		$this->addon->log_debug( 'Alert_Dispatcher::send_email()' . sprintf( ': wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
 
@@ -450,7 +487,7 @@ class Alert_Dispatcher {
 	 * Target for Throttle::WEBHOOK_SEND_HOOK. Delivers a webhook (scheduled by send_single() or
 	 * send_digest(), or a retry of either) off the request thread.
 	 *
-	 * @since 0.1.1-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @param string $url     The webhook URL.
 	 * @param array  $payload The alert payload.
@@ -468,7 +505,7 @@ class Alert_Dispatcher {
 	 * Throttle::WEBHOOK_SEND_HOOK with backoff. Fires the after-alert action once delivery
 	 * succeeds, fails permanently, or retries are exhausted — never on a retry in progress.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @param string $url     The webhook URL.
 	 * @param array  $payload The alert payload.
@@ -601,7 +638,7 @@ class Alert_Dispatcher {
 	/**
 	 * Returns the backoff delay in seconds for a transient webhook failure.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @param int $attempt Zero-based attempt number that just failed.
 	 *

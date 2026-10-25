@@ -314,6 +314,22 @@ class GF_Validation_Alerts extends \GFAddOn {
 						),
 					),
 					array(
+						'name'       => 'email_from_note',
+						'type'       => 'html',
+						'html'       => '<p class="description">' . sprintf(
+							/* translators: 1: gform_validationalerts_email_from, 2: gform_validationalerts_email_from_name — both are literal filter names and should not be translated. */
+							esc_html__( 'Alert emails are sent using your site\'s normal outgoing mail settings for the From address and name (WordPress\'s own default, or whatever an SMTP plugin configures) — not a Validation-Alerts-specific sender. Use the %1$s and %2$s filters to override this for these alerts only.', 'gravityformsvalidationalerts' ),
+							'<code>gform_validationalerts_email_from</code>',
+							'<code>gform_validationalerts_email_from_name</code>'
+						) . '</p>',
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'email_enabled' ),
+							),
+						),
+					),
+					array(
 						'name'          => 'webhook_enabled',
 						'label'         => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
 						'type'          => 'toggle',
@@ -571,7 +587,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * field-level dependency can only show/hide one whole field at a time, not two separate
 	 * elements within it individually.
 	 *
-	 * @since 0.1.3-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @return string
 	 */
@@ -663,7 +679,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * AJAX handler for the settings page "Send Test" buttons. Tests the email or webhook
 	 * channel using whatever value is currently in that field, saved or not.
 	 *
-	 * @since 0.1.3-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @return void
 	 */
@@ -715,7 +731,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * Never tells someone to "check the log" without saying where, or points at Logging
 	 * settings that wouldn't actually have anything in them.
 	 *
-	 * @since 0.1.3-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @return string HTML.
 	 */

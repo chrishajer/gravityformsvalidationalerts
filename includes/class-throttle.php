@@ -39,14 +39,14 @@ class Throttle {
 	/**
 	 * Cron hook name for a single (non-digest) webhook send, dispatched off the request thread.
 	 *
-	 * @since 0.1.1-alpha.1
+	 * @since 0.1.0-alpha.1
 	 */
 	const WEBHOOK_SEND_HOOK = 'gfva_send_webhook_event';
 
 	/**
 	 * Maximum delivery attempts for a single webhook event, including the first.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 */
 	const WEBHOOK_MAX_ATTEMPTS = 4;
 
@@ -57,7 +57,7 @@ class Throttle {
 	 * Used for transient failures (5xx responses, transport errors). A 429 response uses the
 	 * endpoint's own Retry-After value instead, when present.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 */
 	const WEBHOOK_RETRY_DELAYS = array( 60, 300, 900 );
 

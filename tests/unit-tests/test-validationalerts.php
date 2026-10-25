@@ -56,7 +56,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 * A single-alert webhook dispatch should be scheduled off the request thread via WP-Cron,
 	 * never posted inline, so a slow or unreachable endpoint can't delay the visitor's response.
 	 *
-	 * @since 0.1.1-alpha.1
+	 * @since 0.1.0-alpha.1
 	 */
 	public function test_webhook_dispatch_is_scheduled_not_sent_inline() {
 		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
@@ -81,10 +81,60 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Without the gform_validationalerts_email_from filter, Validation Alerts shouldn't pass
+	 * its own From header to wp_mail(), so wp_mail()'s own default (WordPress core's, or an
+	 * SMTP plugin's) is what ends up on the sent email, same as any other mail on the site.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_uses_wp_mail_default_from_by_default() {
+		reset_phpmailer_instance();
+
+		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+
+		global $phpmailer;
+		$sent = $phpmailer->get_sent( 0 );
+
+		$this->assertNotFalse( $sent, 'Precondition: the test email should have been captured by the mock mailer.' );
+		$this->assertStringContainsString( 'From: WordPress <wordpress@', $sent->header );
+	}
+
+	/**
+	 * The gform_validationalerts_email_from / _email_from_name filters should set the From
+	 * header on alert emails when used.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_from_filters_set_from_header() {
+		reset_phpmailer_instance();
+
+		add_filter(
+			'gform_validationalerts_email_from',
+			function () {
+				return 'alerts@example.com';
+			}
+		);
+		add_filter(
+			'gform_validationalerts_email_from_name',
+			function () {
+				return 'Validation Alerts';
+			}
+		);
+
+		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+
+		global $phpmailer;
+		$sent = $phpmailer->get_sent( 0 );
+
+		$this->assertNotFalse( $sent, 'Precondition: the test email should have been captured by the mock mailer.' );
+		$this->assertStringContainsString( 'From: Validation Alerts <alerts@example.com>', $sent->header );
+	}
+
+	/**
 	 * A transient failure (5xx) should reschedule the webhook with an incremented attempt
 	 * number, rather than giving up after one try.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 */
 	public function test_webhook_5xx_response_schedules_retry() {
 		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
@@ -106,7 +156,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 * A permanent failure (e.g. 404 — webhook no longer exists) should not be retried, and
 	 * the after-alert action should still fire so integrators see the dispatch was attempted.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 */
 	public function test_webhook_404_response_does_not_retry() {
 		$hook  = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
@@ -132,7 +182,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 * The settings page "Send Test" webhook action should report success on a 200 response and
 	 * run synchronously (no cron event scheduled), unlike a real validation-failure alert.
 	 *
-	 * @since 0.1.3-alpha.1
+	 * @since 0.1.0-alpha.1
 	 */
 	public function test_send_test_webhook_success() {
 		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
@@ -151,7 +201,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 * The settings page "Send Test" webhook action should report a dropped status and a
 	 * message (not retry) on a permanent failure, since it's a one-off synchronous check.
 	 *
-	 * @since 0.1.3-alpha.1
+	 * @since 0.1.0-alpha.1
 	 */
 	public function test_send_test_webhook_failure() {
 		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
@@ -170,7 +220,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	/**
 	 * Short-circuits wp_remote_post() with a canned 200 response.
 	 *
-	 * @since 0.1.3-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @return array
 	 */
@@ -188,7 +238,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	/**
 	 * Short-circuits wp_remote_post() with a canned 500 response.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @return array
 	 */
@@ -206,7 +256,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	/**
 	 * Short-circuits wp_remote_post() with a canned 404 response.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @return array
 	 */
@@ -224,7 +274,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	/**
 	 * Returns the attempt number (4th scheduled arg) of every event scheduled for a hook.
 	 *
-	 * @since 0.1.2-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @param string $hook The cron hook name.
 	 *
@@ -253,7 +303,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 * here since the webhook payload (containing the current timestamp) is never identical
 	 * between calls.
 	 *
-	 * @since 0.1.1-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @param string $hook The cron hook name.
 	 *
