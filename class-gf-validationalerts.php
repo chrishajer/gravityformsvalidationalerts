@@ -288,7 +288,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			),
 			array(
-				'title'       => esc_html__( 'Alert Destinations', 'gravityformsvalidationalerts' ),
+				'title'       => esc_html__( 'Email Alerts', 'gravityformsvalidationalerts' ),
 				'description' => esc_html__( 'Alerts include the form name and ID, and which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
 				'fields'      => array(
 					array(
@@ -325,6 +325,23 @@ class GF_Validation_Alerts extends \GFAddOn {
 						),
 					),
 					array(
+						'name'       => 'send_test_email_tools',
+						'type'       => 'html',
+						'html'       => $this->get_form_send_test_markup( 'email', 'email_to' ),
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'email_enabled' ),
+							),
+						),
+					),
+				),
+			),
+			array(
+				'title'       => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Alerts include the form name and ID, and which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
+				'fields'      => array(
+					array(
 						'name'          => 'webhook_enabled',
 						'label'         => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
 						'type'          => 'toggle',
@@ -346,9 +363,15 @@ class GF_Validation_Alerts extends \GFAddOn {
 						),
 					),
 					array(
-						'name' => 'send_test_tools',
-						'type' => 'html',
-						'html' => $this->get_send_test_markup(),
+						'name'       => 'send_test_webhook_tools',
+						'type'       => 'html',
+						'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'webhook_enabled' ),
+							),
+						),
 					),
 				),
 			),
@@ -575,108 +598,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Returns the markup and inline script for one channel's "Send Test" button on the plugin
-	 * settings page: side by side in one row, with a shared result box beneath. Each button is
-	 * shown only while its own channel's toggle is live-enabled (the toggle checkboxes GF
-	 * renders with id `_gform_setting_{name}`), independently of the other, since GF's own
-	 * field-level dependency can only show/hide one whole field at a time, not two separate
-	 * elements within it individually.
-	 *
-	 * @since 0.1.0-alpha.1
-	 *
-	 * @return string
-	 */
-	private function get_send_test_markup() {
-		$nonce = wp_create_nonce( 'gfva_send_test' );
-
-		ob_start();
-		?>
-		<p>
-			<button type="button" class="button gfva-send-test" data-channel="email" data-field="email_to" data-toggle="email_enabled" data-nonce="<?php echo esc_attr( $nonce ); ?>">
-				<?php esc_html_e( 'Send Test Email', 'gravityformsvalidationalerts' ); ?>
-			</button>
-			<button type="button" class="button gfva-send-test" data-channel="webhook" data-field="webhook_url" data-toggle="webhook_enabled" data-nonce="<?php echo esc_attr( $nonce ); ?>">
-				<?php esc_html_e( 'Send Test Webhook', 'gravityformsvalidationalerts' ); ?>
-			</button>
-		</p>
-		<div class="gfva-send-test-result" style="display:none;"></div>
-		<style>
-			.gfva-send-test-result {
-				margin: 0 0 1em;
-			}
-		</style>
-		<script>
-		( function() {
-			document.addEventListener( 'DOMContentLoaded', function() {
-				var buttons = document.querySelectorAll( '.gfva-send-test' );
-				var result  = document.querySelector( '.gfva-send-test-result' );
-
-				if ( ! result ) {
-					return;
-				}
-
-				buttons.forEach( function( button ) {
-					var toggle = document.getElementById( '_gform_setting_' + button.dataset.toggle );
-
-					var syncVisibility = function() {
-						button.style.display = ( toggle && toggle.checked ) ? '' : 'none';
-					};
-
-					syncVisibility();
-
-					if ( toggle ) {
-						toggle.addEventListener( 'change', syncVisibility );
-					}
-
-					button.addEventListener( 'click', function() {
-						var field = document.getElementById( button.dataset.field );
-
-						if ( ! field ) {
-							return;
-						}
-
-						button.disabled      = true;
-						result.style.display = '';
-						result.className     = 'gfva-send-test-result notice notice-info inline';
-						result.textContent   = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
-
-						var data = new FormData();
-						data.append( 'action', 'gfva_send_test' );
-						data.append( 'nonce', button.dataset.nonce );
-						data.append( 'channel', button.dataset.channel );
-						data.append( 'value', field.value );
-
-						fetch( ajaxurl, { method: 'POST', credentials: 'same-origin', body: data } )
-							.then( function( response ) {
-								return response.json();
-							} )
-							.then( function( response ) {
-								result.innerHTML = response.data && response.data.message ? response.data.message : '';
-								result.className = 'gfva-send-test-result notice inline ' + ( response.success ? 'notice-success' : 'notice-error' );
-							} )
-							.catch( function() {
-								result.textContent = <?php echo wp_json_encode( esc_html__( 'Request failed.', 'gravityformsvalidationalerts' ) ); ?>;
-								result.className   = 'gfva-send-test-result notice notice-error inline';
-							} )
-							.finally( function() {
-								button.disabled = false;
-							} );
-					} );
-				} );
-			} );
-		} )();
-		</script>
-		<?php
-		return ob_get_clean();
-	}
-
-	/**
-	 * Returns the markup and inline script for a single per-form "Send Test" button (Form
-	 * Settings → Validation Alerts), testing that form's own override field value directly.
-	 * Unlike the plugin-wide version, this button is its own standalone settings field, shown
-	 * or hidden entirely by GF's native field dependency (tied to the form's "enabled" toggle
-	 * and its own override toggle) — no custom JS toggle-watching is needed here, since there's
-	 * no sibling button sharing this field's visibility the way the two plugin-wide buttons do.
+	 * Returns the markup and inline script for a single "Send Test" button, used on both the
+	 * plugin settings page and the per-form Validation Alerts settings tab. The button is its
+	 * own standalone settings field, shown or hidden entirely by GF's native field dependency
+	 * (tied to that channel's toggle) — no custom JS toggle-watching needed.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
