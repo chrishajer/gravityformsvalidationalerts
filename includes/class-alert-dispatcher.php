@@ -37,6 +37,90 @@ class Alert_Dispatcher {
 	}
 
 	/**
+	 * Sends a one-off test alert using a synthetic event, for the settings page "Send Test"
+	 * action. Runs synchronously and bypasses throttling and WP-Cron entirely, since it's an
+	 * explicit admin action, not a visitor-triggered one.
+	 *
+	 * @since 0.1.3-alpha.1
+	 *
+	 * @param string       $channel     The channel: email or webhook.
+	 * @param array|string $destination Email recipients (array) for the email channel, or the
+	 *                                  webhook URL (string) for the webhook channel.
+	 *
+	 * @return array {
+	 *     @type string $status  'success' or 'dropped'.
+	 *     @type string $message Present when $status is 'dropped'.
+	 * }
+	 */
+	public function send_test( $channel, $destination ) {
+		$event = array(
+			'form_id'          => 0,
+			'form_title'       => esc_html__( 'Send Test', 'gravityformsvalidationalerts' ),
+			'page'             => 1,
+			'context'          => 'form-submit',
+			'time'             => time(),
+			'failed_fields'    => array(
+				array(
+					'id'      => 0,
+					'label'   => esc_html__( 'Sample Field', 'gravityformsvalidationalerts' ),
+					'message' => esc_html__( 'This is a test alert sent from the Validation Alerts settings page; no real submission failed validation.', 'gravityformsvalidationalerts' ),
+				),
+			),
+			'submitted_values' => array(),
+		);
+
+		$alert = array(
+			'type'       => 'single',
+			'event'      => $event,
+			'suppressed' => 0,
+		);
+
+		if ( 'email' === $channel ) {
+			$subject = sprintf(
+				/* translators: %s: site name. */
+				esc_html__( '[%s] Validation Alerts: Test Email', 'gravityformsvalidationalerts' ),
+				get_bloginfo( 'name' )
+			);
+
+			$sent = $this->send_email( $destination, $subject, $this->get_single_email_body( $event, 0 ), $alert );
+
+			if ( $sent ) {
+				return array( 'status' => 'success' );
+			}
+
+			return array(
+				'status'  => 'dropped',
+				'message' => esc_html__( 'wp_mail() reported failure; check your site\'s mail configuration.', 'gravityformsvalidationalerts' ),
+			);
+		}
+
+		$payload = array(
+			'event'         => 'validation_failed',
+			'site_url'      => home_url(),
+			'form'          => array(
+				'id'    => $event['form_id'],
+				'title' => $event['form_title'],
+			),
+			'page'          => $event['page'],
+			'context'       => $event['context'],
+			'timestamp'     => gmdate( 'c', $event['time'] ),
+			'failed_fields' => $event['failed_fields'],
+			'test'          => true,
+		);
+
+		$outcome = $this->post_webhook( $destination, $payload, $alert );
+
+		if ( 'success' === $outcome['status'] ) {
+			return array( 'status' => 'success' );
+		}
+
+		return array(
+			'status'  => 'dropped',
+			'message' => esc_html__( 'The webhook endpoint did not respond successfully.', 'gravityformsvalidationalerts' ),
+		);
+	}
+
+	/**
 	 * Sends an alert for a single validation failure.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -332,7 +416,7 @@ class Alert_Dispatcher {
 	 * @param string $body    The HTML email body.
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
 	 *
-	 * @return void
+	 * @return bool Whether wp_mail() reported success.
 	 */
 	private function send_email( $to, $subject, $body, $alert ) {
 		/**
@@ -358,6 +442,8 @@ class Alert_Dispatcher {
 		$sent = wp_mail( $to, $subject, $body, array( 'Content-Type: text/html; charset=UTF-8' ) );
 
 		$this->addon->log_debug( 'Alert_Dispatcher::send_email()' . sprintf( ': wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
+
+		return $sent;
 	}
 
 	/**

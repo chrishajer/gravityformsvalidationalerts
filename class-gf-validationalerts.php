@@ -180,6 +180,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		add_action( Throttle::EMAIL_CRON_HOOK, array( $this, 'send_email_digest' ) );
 		add_action( Throttle::WEBHOOK_CRON_HOOK, array( $this, 'send_webhook_digest' ) );
 		add_action( Throttle::WEBHOOK_SEND_HOOK, array( $this->dispatcher(), 'dispatch_scheduled_webhook' ), 10, 4 );
+		add_action( 'wp_ajax_gfva_send_test', array( $this, 'ajax_send_test' ) );
 
 		// Self-heal the digest schedules in case a cron event was lost.
 		$this->throttle()->reschedule( $this->get_plugin_settings() );
@@ -332,6 +333,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 								array( 'field' => 'webhook_enabled' ),
 							),
 						),
+					),
+					array(
+						'name' => 'send_test_tools',
+						'type' => 'html',
+						'html' => $this->get_send_test_markup(),
 					),
 				),
 			),
@@ -555,6 +561,164 @@ class GF_Validation_Alerts extends \GFAddOn {
 		);
 
 		return array_merge( $this->get_labs_notice_section(), $sections );
+	}
+
+	/**
+	 * Returns the markup and inline script for the "Send Test" buttons on the plugin settings
+	 * page, which test the email/webhook fields' current (possibly unsaved) values directly.
+	 *
+	 * @since 0.1.3-alpha.1
+	 *
+	 * @return string
+	 */
+	private function get_send_test_markup() {
+		$nonce = wp_create_nonce( 'gfva_send_test' );
+
+		ob_start();
+		?>
+		<p>
+			<button type="button" class="button gfva-send-test" data-channel="email" data-field="email_to" data-nonce="<?php echo esc_attr( $nonce ); ?>">
+				<?php esc_html_e( 'Send Test Email', 'gravityformsvalidationalerts' ); ?>
+			</button>
+			<button type="button" class="button gfva-send-test" data-channel="webhook" data-field="webhook_url" data-nonce="<?php echo esc_attr( $nonce ); ?>">
+				<?php esc_html_e( 'Send Test Webhook', 'gravityformsvalidationalerts' ); ?>
+			</button>
+		</p>
+		<div class="gfva-send-test-result" style="display:none;"></div>
+		<style>
+			.gfva-send-test-result {
+				margin: 0 0 1em;
+			}
+		</style>
+		<script>
+		( function() {
+			document.addEventListener( 'DOMContentLoaded', function() {
+				var buttons = document.querySelectorAll( '.gfva-send-test' );
+				var result  = document.querySelector( '.gfva-send-test-result' );
+
+				if ( ! result ) {
+					return;
+				}
+
+				buttons.forEach( function( button ) {
+					button.addEventListener( 'click', function() {
+						var field = document.getElementById( button.dataset.field );
+
+						if ( ! field ) {
+							return;
+						}
+
+						button.disabled       = true;
+						result.style.display  = '';
+						result.className      = 'gfva-send-test-result notice notice-info inline';
+						result.textContent    = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
+
+						var data = new FormData();
+						data.append( 'action', 'gfva_send_test' );
+						data.append( 'nonce', button.dataset.nonce );
+						data.append( 'channel', button.dataset.channel );
+						data.append( 'value', field.value );
+
+						fetch( ajaxurl, { method: 'POST', credentials: 'same-origin', body: data } )
+							.then( function( response ) {
+								return response.json();
+							} )
+							.then( function( response ) {
+								result.innerHTML = response.data && response.data.message ? response.data.message : '';
+								result.className = 'gfva-send-test-result notice inline ' + ( response.success ? 'notice-success' : 'notice-error' );
+							} )
+							.catch( function() {
+								result.textContent = <?php echo wp_json_encode( esc_html__( 'Request failed.', 'gravityformsvalidationalerts' ) ); ?>;
+								result.className   = 'gfva-send-test-result notice notice-error inline';
+							} )
+							.finally( function() {
+								button.disabled = false;
+							} );
+					} );
+				} );
+			} );
+		} )();
+		</script>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * AJAX handler for the settings page "Send Test" buttons. Tests the email or webhook
+	 * channel using whatever value is currently in that field, saved or not.
+	 *
+	 * @since 0.1.3-alpha.1
+	 *
+	 * @return void
+	 */
+	public function ajax_send_test() {
+		check_ajax_referer( 'gfva_send_test', 'nonce' );
+
+		if ( ! $this->current_user_can_any( $this->_capabilities_settings_page ) ) {
+			wp_send_json_error( array( 'message' => esc_html__( 'Access denied.', 'gravityformsvalidationalerts' ) ) );
+		}
+
+		$channel = sanitize_key( rgpost( 'channel' ) );
+
+		if ( 'email' === $channel ) {
+			$recipients = array_filter( array_map( 'trim', explode( ',', (string) rgpost( 'value' ) ) ), 'is_email' );
+
+			if ( empty( $recipients ) ) {
+				wp_send_json_error( array( 'message' => esc_html__( 'Enter at least one valid email address before sending a test.', 'gravityformsvalidationalerts' ) ) );
+			}
+
+			$result = $this->dispatcher()->send_test( 'email', array_values( $recipients ) );
+		} elseif ( 'webhook' === $channel ) {
+			$url = esc_url_raw( trim( (string) rgpost( 'value' ) ) );
+
+			if ( ! $this->is_valid_webhook_url_required( $url ) ) {
+				wp_send_json_error( array( 'message' => esc_html__( 'Enter a valid https:// webhook URL before sending a test.', 'gravityformsvalidationalerts' ) ) );
+			}
+
+			$result = $this->dispatcher()->send_test( 'webhook', $url );
+		} else {
+			wp_send_json_error( array( 'message' => esc_html__( 'Unknown channel.', 'gravityformsvalidationalerts' ) ) );
+		}
+
+		if ( 'success' === $result['status'] ) {
+			wp_send_json_success( array( 'message' => esc_html__( 'Test alert sent.', 'gravityformsvalidationalerts' ) ) );
+		}
+
+		$message = isset( $result['message'] ) ? $result['message'] : esc_html__( 'Could not send the test alert.', 'gravityformsvalidationalerts' );
+
+		wp_send_json_error(
+			array(
+				'message' => $message . ' ' . $this->get_log_guidance_html(),
+			)
+		);
+	}
+
+	/**
+	 * Returns a sentence pointing to the Validation Alerts log for more detail on a failed
+	 * test send, or to the Logging settings page to turn logging on if it's currently off.
+	 * Never tells someone to "check the log" without saying where, or points at Logging
+	 * settings that wouldn't actually have anything in them.
+	 *
+	 * @since 0.1.3-alpha.1
+	 *
+	 * @return string HTML.
+	 */
+	private function get_log_guidance_html() {
+		$logging_url = admin_url( 'admin.php?page=gf_settings&subview=gravityformslogging' );
+
+		if ( ! class_exists( '\GFLogging' ) || ! \GFLogging::is_enabled( $this->get_slug() ) ) {
+			return sprintf(
+				/* translators: %s: link text "Logging settings". */
+				esc_html__( 'Logging for Validation Alerts is currently off, so no further detail was recorded for this attempt. Turn it on under %s to see the full response next time.', 'gravityformsvalidationalerts' ),
+				'<a href="' . esc_url( $logging_url ) . '">' . esc_html__( 'Logging settings', 'gravityformsvalidationalerts' ) . '</a>'
+			);
+		}
+
+		return sprintf(
+			/* translators: %s: link text "Logging settings". */
+			esc_html__( 'See the Validation Alerts log under %s for the full response.', 'gravityformsvalidationalerts' ),
+			'<a href="' . esc_url( $logging_url ) . '">' . esc_html__( 'Logging settings', 'gravityformsvalidationalerts' ) . '</a>'
+		);
 	}
 
 	/**

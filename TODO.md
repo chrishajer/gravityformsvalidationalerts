@@ -14,11 +14,15 @@
   failures (5xx, network errors) and `Retry-After`-aware handling of `429`
   responses; other `4xx` (including `404`) is treated as permanent and not
   retried. See README "Known limitations" for the full behavior.
-- Add a "Send Test" button to settings, to verify the webhook URL/email
-  config before relying on it for a real validation failure. Independent of
-  the background-processing work above. (Per-entry delivery status/resend
-  tooling, by contrast, doesn't map onto this add-on: failed validations
-  never create an entry to attach status to.)
+- ~~Add a "Send Test" button to settings.~~ Done (2026-10-24): "Send Test
+  Email" and "Send Test Webhook" buttons on the plugin settings page test
+  whatever value is currently in the corresponding field (saved or not) via
+  a synthetic event, bypassing throttling/cron (runs synchronously, since
+  it's an explicit admin action). Modeled on the real Gravity Forms Discord
+  Labs add-on's `ajax_send_test()` pattern (plain `wp_ajax_` hook,
+  `check_ajax_referer()`, `current_user_can_any()`). (Per-entry delivery
+  status/resend tooling, by contrast, doesn't map onto this add-on: failed
+  validations never create an entry to attach status to.)
 - ~~Investigate which payment-processor add-on(s) do client-side card-field
   validation that blocks submission before Gravity Forms' server-side
   validation ever runs~~ Confirmed (manual testing, Chris, 2026-10-24): all

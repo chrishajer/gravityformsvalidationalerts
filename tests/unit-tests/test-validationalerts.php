@@ -129,6 +129,63 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The settings page "Send Test" webhook action should report success on a 200 response and
+	 * run synchronously (no cron event scheduled), unlike a real validation-failure alert.
+	 *
+	 * @since 0.1.3-alpha.1
+	 */
+	public function test_send_test_webhook_success() {
+		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+
+		add_filter( 'pre_http_request', array( $this, 'mock_http_response_200' ) );
+
+		$result = $this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+
+		remove_filter( 'pre_http_request', array( $this, 'mock_http_response_200' ) );
+
+		$this->assertSame( 'success', $result['status'] );
+		$this->assertEmpty( $this->cron_event_attempts( $hook ), 'Send Test should run synchronously, not via cron.' );
+	}
+
+	/**
+	 * The settings page "Send Test" webhook action should report a dropped status and a
+	 * message (not retry) on a permanent failure, since it's a one-off synchronous check.
+	 *
+	 * @since 0.1.3-alpha.1
+	 */
+	public function test_send_test_webhook_failure() {
+		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+
+		add_filter( 'pre_http_request', array( $this, 'mock_http_response_500' ) );
+
+		$result = $this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+
+		remove_filter( 'pre_http_request', array( $this, 'mock_http_response_500' ) );
+
+		$this->assertSame( 'dropped', $result['status'] );
+		$this->assertNotEmpty( $result['message'] );
+		$this->assertEmpty( $this->cron_event_attempts( $hook ), 'Send Test should not schedule a retry on failure.' );
+	}
+
+	/**
+	 * Short-circuits wp_remote_post() with a canned 200 response.
+	 *
+	 * @since 0.1.3-alpha.1
+	 *
+	 * @return array
+	 */
+	public function mock_http_response_200() {
+		return array(
+			'response' => array(
+				'code'    => 200,
+				'message' => 'OK',
+			),
+			'body'     => '',
+			'headers'  => array(),
+		);
+	}
+
+	/**
 	 * Short-circuits wp_remote_post() with a canned 500 response.
 	 *
 	 * @since 0.1.2-alpha.1

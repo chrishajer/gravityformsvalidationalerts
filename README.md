@@ -28,6 +28,7 @@ Sends an alert by email and/or webhook whenever a form submission — including 
   - **Rate limit** (default, 5-minute cooldown) — alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.
   - **Digest** — failures are queued and a per-form summary is sent on a WP-Cron schedule (every 15 minutes to daily). Submitted values are not stored in the queue or included in digests.
 - **Enable Validation Alerts by default** — on by default; controls whether a form has alerts enabled when it hasn't been given its own setting on its Form Settings → Validation Alerts tab.
+- **Send Test Email / Send Test Webhook** — sends a synthetic test alert using whatever value is currently in the Default Email Recipient(s) or Default Webhook URL field, saved or not, so a destination can be verified before relying on it for a real validation failure. Runs immediately (not throttled, queued, or retried) and reports success or failure inline.
 
 ### Form settings (per form)
 
