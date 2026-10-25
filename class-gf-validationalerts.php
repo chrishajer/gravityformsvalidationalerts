@@ -671,6 +671,96 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
+	 * Returns the markup and inline script for a single per-form "Send Test" button (Form
+	 * Settings → Validation Alerts), testing that form's own override field value directly.
+	 * Unlike the plugin-wide version, this button is its own standalone settings field, shown
+	 * or hidden entirely by GF's native field dependency (tied to the form's "enabled" toggle
+	 * and its own override toggle) — no custom JS toggle-watching is needed here, since there's
+	 * no sibling button sharing this field's visibility the way the two plugin-wide buttons do.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel  The channel: email or webhook.
+	 * @param string $field_id The id of this page's field holding the value to test (matches
+	 *                         that settings field's own `name`: `email_to` or `webhook_url`).
+	 *
+	 * @return string
+	 */
+	private function get_form_send_test_markup( $channel, $field_id ) {
+		$nonce        = wp_create_nonce( 'gfva_send_test' );
+		$result_class = 'gfva-send-test-result-' . $channel . '-' . $field_id;
+
+		ob_start();
+		?>
+		<p>
+			<button type="button" class="button gfva-send-test" data-channel="<?php echo esc_attr( $channel ); ?>" data-field="<?php echo esc_attr( $field_id ); ?>" data-nonce="<?php echo esc_attr( $nonce ); ?>">
+				<?php
+				if ( 'email' === $channel ) {
+					esc_html_e( 'Send Test Email', 'gravityformsvalidationalerts' );
+				} else {
+					esc_html_e( 'Send Test Webhook', 'gravityformsvalidationalerts' );
+				}
+				?>
+			</button>
+		</p>
+		<div class="gfva-send-test-result <?php echo esc_attr( $result_class ); ?>" style="display:none;"></div>
+		<style>
+			.gfva-send-test-result {
+				margin: 0 0 1em;
+			}
+		</style>
+		<script>
+		( function() {
+			document.addEventListener( 'DOMContentLoaded', function() {
+				var button = document.querySelector( '.gfva-send-test[data-channel="<?php echo esc_js( $channel ); ?>"][data-field="<?php echo esc_js( $field_id ); ?>"]' );
+				var result = document.querySelector( '.' + <?php echo wp_json_encode( $result_class ); ?> );
+
+				if ( ! button || ! result ) {
+					return;
+				}
+
+				button.addEventListener( 'click', function() {
+					var field = document.getElementById( button.dataset.field );
+
+					if ( ! field ) {
+						return;
+					}
+
+					button.disabled      = true;
+					result.style.display = '';
+					result.className     = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-info inline';
+					result.textContent   = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
+
+					var data = new FormData();
+					data.append( 'action', 'gfva_send_test' );
+					data.append( 'nonce', button.dataset.nonce );
+					data.append( 'channel', button.dataset.channel );
+					data.append( 'value', field.value );
+
+					fetch( ajaxurl, { method: 'POST', credentials: 'same-origin', body: data } )
+						.then( function( response ) {
+							return response.json();
+						} )
+						.then( function( response ) {
+							result.innerHTML = response.data && response.data.message ? response.data.message : '';
+							result.className = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice inline ' + ( response.success ? 'notice-success' : 'notice-error' );
+						} )
+						.catch( function() {
+							result.textContent = <?php echo wp_json_encode( esc_html__( 'Request failed.', 'gravityformsvalidationalerts' ) ); ?>;
+							result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-error inline';
+						} )
+						.finally( function() {
+							button.disabled = false;
+						} );
+				} );
+			} );
+		} )();
+		</script>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
 	 * AJAX handler for the settings page "Send Test" buttons. Tests the email or webhook
 	 * channel using whatever value is currently in that field, saved or not.
 	 *
@@ -841,6 +931,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 					),
 				),
 			);
+			$email_fields[] = array(
+				'name'       => 'send_test_email_tools',
+				'type'       => 'html',
+				'html'       => $this->get_form_send_test_markup( 'email', 'email_to' ),
+				'dependency' => array(
+					'live'   => true,
+					'fields' => array(
+						array( 'field' => 'enabled' ),
+						array( 'field' => 'override_email' ),
+					),
+				),
+			);
 		} else {
 			$email_fields[] = array(
 				'name'       => 'email_disabled_notice',
@@ -901,6 +1003,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
 				'validation_callback' => array( $this, 'validate_webhook_url_required' ),
 				'dependency'          => array(
+					'live'   => true,
+					'fields' => array(
+						array( 'field' => 'enabled' ),
+						array( 'field' => 'override_webhook' ),
+					),
+				),
+			);
+			$webhook_fields[] = array(
+				'name'       => 'send_test_webhook_tools',
+				'type'       => 'html',
+				'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
+				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
 						array( 'field' => 'enabled' ),
