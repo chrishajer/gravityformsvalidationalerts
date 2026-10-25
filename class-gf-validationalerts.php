@@ -338,44 +338,6 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			),
 			array(
-				'title'       => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Alerts include the form name and ID, and which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
-				'fields'      => array(
-					array(
-						'name'          => 'webhook_enabled',
-						'label'         => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
-						'type'          => 'toggle',
-						'default_value' => '0',
-					),
-					array(
-						'name'                => 'webhook_url',
-						'label'               => esc_html__( 'Default Webhook URL', 'gravityformsvalidationalerts' ),
-						'type'                => 'text',
-						'class'               => 'medium',
-						'description'         => esc_html__( 'Optional. If left blank, only forms with their own webhook URL send webhook alerts.', 'gravityformsvalidationalerts' ),
-						'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
-						'validation_callback' => array( $this, 'validate_webhook_url_optional' ),
-						'dependency'          => array(
-							'live'   => true,
-							'fields' => array(
-								array( 'field' => 'webhook_enabled' ),
-							),
-						),
-					),
-					array(
-						'name'       => 'send_test_webhook_tools',
-						'type'       => 'html',
-						'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
-						'dependency' => array(
-							'live'   => true,
-							'fields' => array(
-								array( 'field' => 'webhook_enabled' ),
-							),
-						),
-					),
-				),
-			),
-			array(
 				'title'      => esc_html__( 'Email Alert Frequency', 'gravityformsvalidationalerts' ),
 				'dependency' => array(
 					'live'   => true,
@@ -477,6 +439,44 @@ class GF_Validation_Alerts extends \GFAddOn {
 									'field'  => 'email_throttle_mode',
 									'values' => array( 'digest' ),
 								),
+							),
+						),
+					),
+				),
+			),
+			array(
+				'title'       => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Alerts include the form name and ID, and which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
+				'fields'      => array(
+					array(
+						'name'          => 'webhook_enabled',
+						'label'         => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => '0',
+					),
+					array(
+						'name'                => 'webhook_url',
+						'label'               => esc_html__( 'Default Webhook URL', 'gravityformsvalidationalerts' ),
+						'type'                => 'text',
+						'class'               => 'medium',
+						'description'         => esc_html__( 'Optional. If left blank, only forms with their own webhook URL send webhook alerts.', 'gravityformsvalidationalerts' ),
+						'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
+						'validation_callback' => array( $this, 'validate_webhook_url_optional' ),
+						'dependency'          => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'webhook_enabled' ),
+							),
+						),
+					),
+					array(
+						'name'       => 'send_test_webhook_tools',
+						'type'       => 'html',
+						'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'webhook_enabled' ),
 							),
 						),
 					),
