@@ -628,7 +628,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				?>
 			</button>
 		</p>
-		<div class="gfva-send-test-result <?php echo esc_attr( $result_class ); ?>" style="display:none;"></div>
+		<div class="gfva-send-test-result <?php echo esc_attr( $result_class ); ?>" role="status" aria-live="polite"></div>
 		<style>
 			.gfva-send-test-result {
 				margin: 0 0 1em;
@@ -651,10 +651,9 @@ class GF_Validation_Alerts extends \GFAddOn {
 						return;
 					}
 
-					button.disabled      = true;
-					result.style.display = '';
-					result.className     = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-info inline';
-					result.textContent   = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
+					button.disabled    = true;
+					result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-info inline';
+					result.textContent = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
 
 					var data = new FormData();
 					data.append( 'action', 'gfva_send_test' );
