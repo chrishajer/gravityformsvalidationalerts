@@ -975,7 +975,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$fields[] = array(
 				'name'       => 'value_fields_required_key',
 				'type'       => 'html',
-				'html'       => '<p class="description">' . esc_html__( '* Required field.', 'gravityformsvalidationalerts' ) . '</p>',
+				'html'       => '<p class="description">' . esc_html__( '* Required field', 'gravityformsvalidationalerts' ) . '</p>',
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
