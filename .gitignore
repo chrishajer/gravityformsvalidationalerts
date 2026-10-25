@@ -7,7 +7,8 @@ node_modules/
 /tests/logs/*
 !/tests/logs/.gitkeep
 /checksums/
-/languages/
+/languages/*
+!/languages/gravityformsvalidationalerts.pot
 /*.zip
 /package-lock.json
 *.code-snippets.json

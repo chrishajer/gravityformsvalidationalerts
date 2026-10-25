@@ -1,0 +1,434 @@
+# Copyright (C) 2026 Gravity Forms
+# This file is distributed under the GPL-3.0+.
+msgid ""
+msgstr ""
+"Project-Id-Version: Gravity Forms Validation Alerts Add-On 0.1.0-alpha.1\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/gravityformsvalidationalerts\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"POT-Creation-Date: 2026-10-25T22:08:39+00:00\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"X-Generator: WP-CLI 2.12.0\n"
+"X-Domain: gravityformsvalidationalerts\n"
+
+#. Plugin Name of the plugin
+#: validationalerts.php
+msgid "Gravity Forms Validation Alerts Add-On"
+msgstr ""
+
+#. Plugin URI of the plugin
+#: validationalerts.php
+msgid "https://labs.gravity.com/validation-alerts"
+msgstr ""
+
+#. Description of the plugin
+#: validationalerts.php
+msgid "Sends email and/or webhook alerts when form submissions fail Gravity Forms validation."
+msgstr ""
+
+#. Author of the plugin
+#: validationalerts.php
+msgid "Gravity Forms"
+msgstr ""
+
+#. Author URI of the plugin
+#: validationalerts.php
+msgid "https://gravityforms.com"
+msgstr ""
+
+#: class-gf-validationalerts.php:259
+msgid "This is a Gravity Labs project and is not officially supported."
+msgstr ""
+
+#: class-gf-validationalerts.php:279
+msgid "Validation Alerts by Default"
+msgstr ""
+
+#: class-gf-validationalerts.php:280
+msgid "Use this setting to enable validation alerts across all forms by default. You can override this for individual forms on each form's Validation Alerts settings tab."
+msgstr ""
+
+#: class-gf-validationalerts.php:285
+msgid "Enable Validation Alerts by default"
+msgstr ""
+
+#: class-gf-validationalerts.php:291
+#: class-gf-validationalerts.php:296
+#: class-gf-validationalerts.php:885
+msgid "Email Alerts"
+msgstr ""
+
+#: class-gf-validationalerts.php:292
+#: class-gf-validationalerts.php:449
+msgid "Alerts include the form name and ID, and which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form's Validation Alerts settings tab."
+msgstr ""
+
+#: class-gf-validationalerts.php:302
+msgid "Default Email Recipient(s)"
+msgstr ""
+
+#: class-gf-validationalerts.php:306
+#: class-gf-validationalerts.php:846
+msgid "you@example.com, someone@gmail.com, test@mailinator.com"
+msgstr ""
+
+#: class-gf-validationalerts.php:307
+#: class-gf-validationalerts.php:847
+msgid "Separate multiple addresses with commas."
+msgstr ""
+
+#: class-gf-validationalerts.php:319
+msgid "Alert emails are sent using your site's outgoing mail settings for the From address and From name."
+msgstr ""
+
+#: class-gf-validationalerts.php:341
+msgid "Email Alert Frequency"
+msgstr ""
+
+#: class-gf-validationalerts.php:351
+#: class-gf-validationalerts.php:496
+msgid "Frequency"
+msgstr ""
+
+#: class-gf-validationalerts.php:356
+#: class-gf-validationalerts.php:501
+msgid "Every failure: alert on each failed submission"
+msgstr ""
+
+#: class-gf-validationalerts.php:360
+#: class-gf-validationalerts.php:505
+msgid "Rate limit: alert, then suppress repeats per form during a cooldown"
+msgstr ""
+
+#: class-gf-validationalerts.php:364
+#: class-gf-validationalerts.php:509
+msgid "Digest: collect failures and send a periodic summary"
+msgstr ""
+
+#: class-gf-validationalerts.php:371
+#: class-gf-validationalerts.php:516
+msgid "Cooldown"
+msgstr ""
+
+#: class-gf-validationalerts.php:378
+#: class-gf-validationalerts.php:523
+msgid "1 minute"
+msgstr ""
+
+#: class-gf-validationalerts.php:382
+#: class-gf-validationalerts.php:527
+msgid "5 minutes"
+msgstr ""
+
+#: class-gf-validationalerts.php:386
+#: class-gf-validationalerts.php:531
+msgid "15 minutes"
+msgstr ""
+
+#: class-gf-validationalerts.php:390
+#: class-gf-validationalerts.php:535
+msgid "30 minutes"
+msgstr ""
+
+#: class-gf-validationalerts.php:394
+#: class-gf-validationalerts.php:539
+msgid "1 hour"
+msgstr ""
+
+#: class-gf-validationalerts.php:411
+#: class-gf-validationalerts.php:556
+msgid "Digest Interval"
+msgstr ""
+
+#: class-gf-validationalerts.php:418
+#: class-gf-validationalerts.php:563
+#: class-gf-validationalerts.php:1571
+msgid "Every 15 minutes"
+msgstr ""
+
+#: class-gf-validationalerts.php:422
+#: class-gf-validationalerts.php:567
+msgid "Hourly"
+msgstr ""
+
+#: class-gf-validationalerts.php:426
+#: class-gf-validationalerts.php:571
+msgid "Twice daily"
+msgstr ""
+
+#: class-gf-validationalerts.php:430
+#: class-gf-validationalerts.php:575
+msgid "Daily"
+msgstr ""
+
+#: class-gf-validationalerts.php:448
+#: class-gf-validationalerts.php:453
+#: class-gf-validationalerts.php:970
+msgid "Webhook Alerts"
+msgstr ""
+
+#: class-gf-validationalerts.php:459
+msgid "Default Webhook URL"
+msgstr ""
+
+#: class-gf-validationalerts.php:462
+msgid "Optional. If left blank, only forms with their own webhook URL send webhook alerts."
+msgstr ""
+
+#: class-gf-validationalerts.php:486
+msgid "Webhook Alert Frequency"
+msgstr ""
+
+#: class-gf-validationalerts.php:624
+msgid "Send Test Email"
+msgstr ""
+
+#: class-gf-validationalerts.php:626
+msgid "Send Test Webhook"
+msgstr ""
+
+#: class-gf-validationalerts.php:656
+msgid "Sending…"
+msgstr ""
+
+#: class-gf-validationalerts.php:673
+msgid "Request failed."
+msgstr ""
+
+#: class-gf-validationalerts.php:699
+msgid "Access denied."
+msgstr ""
+
+#: class-gf-validationalerts.php:708
+msgid "Enter at least one valid email address before sending a test."
+msgstr ""
+
+#: class-gf-validationalerts.php:716
+msgid "Enter a valid https:// webhook URL before sending a test."
+msgstr ""
+
+#: class-gf-validationalerts.php:721
+msgid "Unknown channel."
+msgstr ""
+
+#: class-gf-validationalerts.php:725
+msgid "Test alert sent."
+msgstr ""
+
+#: class-gf-validationalerts.php:728
+msgid "Could not send the test alert."
+msgstr ""
+
+#. translators: %s: link text "Logging settings".
+#: class-gf-validationalerts.php:753
+#, php-format
+msgid "Logging for Validation Alerts is currently off, so no further detail was recorded for this attempt. Turn it on under %s to see the full response next time."
+msgstr ""
+
+#: class-gf-validationalerts.php:754
+#: class-gf-validationalerts.php:761
+msgid "Logging settings"
+msgstr ""
+
+#. translators: %s: link text "Logging settings".
+#: class-gf-validationalerts.php:760
+#, php-format
+msgid "See the Validation Alerts log under %s for the full response."
+msgstr ""
+
+#: class-gf-validationalerts.php:802
+msgid "Validation Alerts"
+msgstr ""
+
+#: class-gf-validationalerts.php:806
+msgid "Enable validation alerts for this form"
+msgstr ""
+
+#. Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
+#: class-gf-validationalerts.php:815
+#, php-format
+msgid "Uses the Validation Alerts %1$sdefault settings%2$s unless changed here."
+msgstr ""
+
+#: class-gf-validationalerts.php:836
+msgid "Override default email recipient(s)"
+msgstr ""
+
+#: class-gf-validationalerts.php:843
+msgid "Email Recipient(s)"
+msgstr ""
+
+#. Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
+#: class-gf-validationalerts.php:876
+#, php-format
+msgid "Email alerts are turned off globally, so there is no email recipient to override here. Enable them on the %1$sdefault settings%2$s page first."
+msgstr ""
+
+#: class-gf-validationalerts.php:902
+msgid "No default webhook URL is configured globally. A webhook URL is required for this form's webhook alerts to be sent."
+msgstr ""
+
+#: class-gf-validationalerts.php:907
+#: class-gf-validationalerts.php:930
+msgid "Webhook URL"
+msgstr ""
+
+#: class-gf-validationalerts.php:923
+msgid "Override default webhook URL"
+msgstr ""
+
+#. Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
+#: class-gf-validationalerts.php:961
+#, php-format
+msgid "Webhook alerts are turned off globally, so there is no webhook URL to override here. Enable them on the %1$sdefault settings%2$s page first."
+msgstr ""
+
+#: class-gf-validationalerts.php:982
+msgid "Include submitted values for selected fields"
+msgstr ""
+
+#: class-gf-validationalerts.php:990
+msgid "Warning: submitted values may contain personal or sensitive information (PII). Values are sent in plain text to the alert email recipients and webhook destination. Only select fields you are certain are safe to transmit and store."
+msgstr ""
+
+#: class-gf-validationalerts.php:1001
+msgid "Fields to include values for:"
+msgstr ""
+
+#: class-gf-validationalerts.php:1015
+msgid "* Required field"
+msgstr ""
+
+#: class-gf-validationalerts.php:1038
+msgid "Submitted Values"
+msgstr ""
+
+#: class-gf-validationalerts.php:1139
+msgid "Select All"
+msgstr ""
+
+#: class-gf-validationalerts.php:1198
+msgid "Enter at least one valid email address. Separate multiple addresses with commas."
+msgstr ""
+
+#: class-gf-validationalerts.php:1214
+#: class-gf-validationalerts.php:1237
+msgid "Enter a valid https:// webhook URL."
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:58
+msgid "Send Test"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:65
+msgid "Sample Field"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:66
+msgid "This is a test alert sent from the Validation Alerts settings page; no real submission failed validation."
+msgstr ""
+
+#. translators: %s: site name.
+#: includes/class-alert-dispatcher.php:81
+#, php-format
+msgid "[%s] Validation Alerts: Test Email"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:93
+msgid "wp_mail() reported failure; check your site's mail configuration."
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:119
+msgid "The webhook endpoint did not respond successfully."
+msgstr ""
+
+#. translators: 1: site name, 2: form title, 3: form ID.
+#: includes/class-alert-dispatcher.php:144
+#, php-format
+msgid "[%1$s] Validation failure: %2$s ID #%3$d"
+msgstr ""
+
+#. translators: 1: site name, 2: number of failures, 3: form title.
+#: includes/class-alert-dispatcher.php:219
+#, php-format
+msgid "[%1$s] Validation alert digest: %2$d failure for %3$s"
+msgid_plural "[%1$s] Validation alert digest: %2$d failures for %3$s"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: linked form title and ID.
+#: includes/class-alert-dispatcher.php:301
+#, php-format
+msgid "A submission of %1$s failed validation."
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:305
+msgid "Time:"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:306
+msgid "Page:"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:307
+msgid "Context:"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:311
+#: includes/class-alert-dispatcher.php:327
+#: includes/class-alert-dispatcher.php:383
+msgid "Field"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:312
+msgid "Message"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:325
+msgid "Submitted values (collected before validation failed):"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:328
+msgid "Value"
+msgstr ""
+
+#. translators: %d: number of suppressed alerts.
+#: includes/class-alert-dispatcher.php:344
+#, php-format
+msgid "%d alert for this form was suppressed since the last alert."
+msgid_plural "%d alerts for this form were suppressed since the last alert."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: number of failures, 2: linked form title, 3: form ID.
+#: includes/class-alert-dispatcher.php:370
+#, php-format
+msgid "%1$d submission of %2$s (form #%3$d) failed validation."
+msgid_plural "%1$d submissions of %2$s (form #%3$d) failed validation."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: period start, 2: period end.
+#: includes/class-alert-dispatcher.php:377
+#, php-format
+msgid "Period: %1$s to %2$s"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:384
+msgid "Failures"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:385
+msgid "Most Recent Message"
+msgstr ""
+
+#. translators: %d: number of unrecorded failures.
+#: includes/class-alert-dispatcher.php:401
+#, php-format
+msgid "%d additional failure for this form was not recorded because the digest queue was full."
+msgid_plural "%d additional failures for this form were not recorded because the digest queue was full."
+msgstr[0] ""
+msgstr[1] ""

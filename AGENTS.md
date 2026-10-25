@@ -43,6 +43,22 @@ PHPUnit uses Composer-installed Gravity Forms and SQLite from
 `tmp/wordpress/wp-content/plugins/`, so local tests do not require a MySQL
 database when using the default `composer install-tests` script.
 
+## Translations
+
+`languages/gravityformsvalidationalerts.pot` is checked into the repo (the
+rest of `/languages/` is gitignored). It is a snapshot, not auto-generated on
+build, so it goes stale the moment a translatable string is added, changed,
+or removed. Whenever a commit touches any `__()` / `_e()` / `esc_html__()` /
+`esc_html_e()` / `_n()` call (or adds/removes one), regenerate and commit it
+as part of that same commit:
+
+```bash
+composer makepot
+```
+
+Requires WP-CLI (`wp`) on `PATH`; the command only parses source files, it
+does not need a WordPress install or database.
+
 ---
 
 <!-- scaffold-metadata -->
