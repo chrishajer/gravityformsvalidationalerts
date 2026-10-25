@@ -802,6 +802,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 			),
 		);
 
+		// Section break: separates the "enable for this form" toggle above from the email
+		// override group below, regardless of which variant (toggle+field or disabled notice)
+		// ends up rendering in that group.
+		$fields[] = $this->get_form_settings_section_break( 'email_section_break' );
+
 		// Email override fields only make sense, and are only shown, when email alerts are
 		// enabled globally; otherwise a form-level override would silently do nothing.
 		if ( $this->get_plugin_setting( 'email_enabled' ) ) {
@@ -852,6 +857,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			);
 		}
+
+		// Section break: separates the email group above from the webhook override group
+		// below, regardless of which variant ends up rendering in either group.
+		$fields[] = $this->get_form_settings_section_break( 'webhook_section_break' );
 
 		// Same reasoning for the webhook override: it is hidden entirely when webhook
 		// alerts are off globally, since resolve_destinations() ignores the form-level
@@ -935,6 +944,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// Submitted values only ever reach an email recipient or a webhook, so this whole
 		// group is pointless (and hidden) unless at least one channel is enabled globally.
 		if ( $this->get_plugin_setting( 'email_enabled' ) || $this->get_plugin_setting( 'webhook_enabled' ) ) {
+			// Section break: separates the webhook group above from the submitted-values
+			// group below.
+			$fields[] = $this->get_form_settings_section_break( 'values_section_break' );
+
 			$fields[] = array(
 				'name'          => 'include_values',
 				'label'         => esc_html__( 'Include submitted values for selected fields', 'gravityformsvalidationalerts' ),
@@ -1002,6 +1015,34 @@ class GF_Validation_Alerts extends \GFAddOn {
 			array(
 				'title'  => esc_html__( 'Validation Alerts', 'gravityformsvalidationalerts' ),
 				'fields' => $fields,
+			),
+		);
+	}
+
+	/**
+	 * Returns an invisible settings field that adds extra vertical space before the next
+	 * field, to visually separate distinct groups on the form settings tab (enable toggle,
+	 * email override, webhook override, submitted values) beyond the flat spacing GF's
+	 * settings renderer otherwise gives every field. Always tied only to the top-level
+	 * 'enabled' toggle, so the break hides and shows along with the rest of the tab rather
+	 * than depending on which inner toggle/notice variant happens to render around it.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $name Unique field name for this break.
+	 *
+	 * @return array
+	 */
+	private function get_form_settings_section_break( $name ) {
+		return array(
+			'name'       => $name,
+			'type'       => 'html',
+			'html'       => '<div style="margin-top: 3em;"></div>',
+			'dependency' => array(
+				'live'   => true,
+				'fields' => array(
+					array( 'field' => 'enabled' ),
+				),
 			),
 		);
 	}
