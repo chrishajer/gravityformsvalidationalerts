@@ -1,2 +1,2 @@
 ### 0.1.0-alpha.1 | 2026-07-08
-- It's all new!
+- Initial Labs release.
