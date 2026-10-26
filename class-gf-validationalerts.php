@@ -1117,11 +1117,16 @@ class GF_Validation_Alerts extends \GFAddOn {
 				$value_fields[] = array(
 					'name'       => 'digest_mode_notice',
 					'type'       => 'html',
-					'html'       => '<div class="alert warning" role="alert">' . sprintf(
-						/* translators: %s: "Email Alert Frequency" or "Webhook Alert Frequency". */
-						esc_html__( '%s is currently set to Digest. Submitted values are never included in digest-mode alerts, so they will not reach that channel no matter which fields are selected below — only the other, non-digest channel.', 'gravityformsvalidationalerts' ),
-						$digest_blocked_name
-					) . ' <a href="' . $settings_url . '">' . esc_html__( 'Change this on the Validation Alerts settings page.', 'gravityformsvalidationalerts' ) . '</a></div>',
+					'html'       => sprintf(
+						'<div class="gform-alert gform-alert--notice" role="status"><span class="gform-alert__message">%s</span></div>',
+						sprintf(
+							/* translators: 1: "Email Alert Frequency" or "Webhook Alert Frequency", 2: opening link tag to the global settings page, 3: closing link tag. */
+							esc_html__( '%1$s is currently set to Digest. Submitted values are never included in digest-mode alerts, so they will not reach that channel no matter which fields are selected below — only the other, non-digest channel. %2$sChange this on the Validation Alerts settings page.%3$s', 'gravityformsvalidationalerts' ),
+							$digest_blocked_name,
+							'<a href="' . $settings_url . '">',
+							'</a>'
+						)
+					),
 					'dependency' => array(
 						'live'   => true,
 						'fields' => array(
