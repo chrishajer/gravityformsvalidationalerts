@@ -45,6 +45,7 @@ $l = $vars['labels'];
 <tr><td style="padding:2px 0;"><strong><?php echo $l['page_label']; ?></strong> <?php echo (int) $vars['meta']['page']; ?></td></tr>
 </table>
 
+<p style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></p>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
 <caption style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><?php echo $l['field']; ?>/<?php echo $l['message']; ?></caption>
 <tr>
@@ -60,7 +61,7 @@ $l = $vars['labels'];
 </table>
 
 <?php if ( ! empty( $vars['submitted_values'] ) ) : ?>
-<p style="margin:0 0 8px;font-size:14px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['submitted_values']; ?></p>
+<p style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['submitted_values']; ?></p>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
 <caption style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><?php echo $l['field']; ?>/<?php echo $l['value']; ?></caption>
 <tr>
