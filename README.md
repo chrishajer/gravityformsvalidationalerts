@@ -129,24 +129,376 @@ A form's own `enabled` setting (#1) and the channel toggles (#3) are independent
 
 All strings use the `gravityformsvalidationalerts` text domain; the GFAddOn framework loads it from `/languages` automatically.
 
-Filters (each receives an `$alert` context array where noted — `type` is `single` or `digest`, plus the event data):
+Add this code in the `functions.php` file of a custom (child) theme, a site-specific plugin, an mu-plugin, or with a code snippets plugin — not directly in this add-on's own files, since those are overwritten on update.
 
-| Hook | Signature | Purpose |
+### `gform_validationalerts_event`
+
+#### Description
+
+Modifies the event record — add or remove fields, redact submitted values — before throttling decides whether/when to send an alert.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_event', 'your_function_name', 10, 3 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
 |---|---|---|
-| `gform_validationalerts_event` | `( $event, $form, $context )` | Modify the event record (add/remove fields, redact values) before throttling. |
-| `gform_validationalerts_skip_alert` | `( false, $event, $form )` | Return `true` to suppress the alert entirely. |
-| `gform_validationalerts_email_subject` | `( $subject, $alert )` | Customize the alert email subject. |
-| `gform_validationalerts_email_body` | `( $body, $alert )` | Customize the alert email HTML body. |
-| `gform_validationalerts_email_from` | `( '', $alert )` | Set the From email address for alert emails specifically. Unfiltered (empty string), alert emails carry no From header at all and use whatever `wp_mail()` defaults to — WordPress core's own default (`wordpress@{site domain}`) or whatever an SMTP plugin overrides that to for all mail on the site. |
-| `gform_validationalerts_email_from_name` | `( '', $alert )` | Set the From display name for alert emails. Only takes effect when a From email address is also set, via the filter above. |
-| `gform_validationalerts_webhook_payload` | `( $payload, $url, $alert )` | Customize the JSON payload, e.g. reshape it for Discord, Slack, Google Chat, or Teams ([examples](docs/webhook-formatting.md)). |
-| `gform_validationalerts_webhook_args` | `( $args, $url, $payload )` | Customize `wp_remote_post()` args: auth headers, timeout, or a non-JSON body such as ntfy's ([examples](docs/webhook-formatting.md)). |
+| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `failed_fields`, `submitted_values`. |
+| **$form** | array | The current form. |
+| **$context** | string | The submission context: `form-submit` or `api-submit`. |
 
-Action:
+#### Example
 
-| Hook | Signature | Purpose |
+Redact a sensitive field's value before it's ever queued, throttled, or sent:
+
+```php
+add_filter( 'gform_validationalerts_event', function ( $event, $form, $context ) {
+	foreach ( $event['submitted_values'] as &$value ) {
+		if ( 'Password' === $value['label'] ) {
+			$value['value'] = '••••••••';
+		}
+	}
+	return $event;
+}, 10, 3 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `class-gf-validationalerts.php`.
+
+### `gform_validationalerts_skip_alert`
+
+#### Description
+
+Return `true` to suppress a specific alert entirely, before it's throttled or dispatched to any channel.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_skip_alert', 'your_function_name', 10, 3 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
 |---|---|---|
-| `gform_validationalerts_after_alert` | `( $alert, $destinations )` | Fires after each dispatch — chain to Slack, logging services, etc. For webhook destinations this fires from a WP-Cron callback, not during the original request (see below). |
+| **$skip** | bool | Whether to skip this alert. Default `false`. |
+| **$event** | array | The event record. |
+| **$form** | array | The current form. |
+
+#### Example
+
+Silence a high-traffic form's alerts overnight:
+
+```php
+add_filter( 'gform_validationalerts_skip_alert', function ( $skip, $event, $form ) {
+	if ( 42 === (int) $form['id'] ) {
+		$hour = (int) current_time( 'G' );
+		return ( $hour >= 0 && $hour < 6 ) ? true : $skip;
+	}
+	return $skip;
+}, 10, 3 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `class-gf-validationalerts.php`.
+
+### `gform_validationalerts_email_subject`
+
+#### Description
+
+Customizes the alert email's subject line.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_subject', 'your_function_name', 10, 2 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$subject** | string | The email subject. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+```php
+add_filter( 'gform_validationalerts_email_subject', function ( $subject, $alert ) {
+	return '[Example Site] ' . $subject;
+}, 10, 2 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-alert-dispatcher.php`.
+
+### `gform_validationalerts_email_body`
+
+#### Description
+
+Customizes the alert email's HTML body.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_body', 'your_function_name', 10, 2 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$body** | string | The HTML email body. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+```php
+add_filter( 'gform_validationalerts_email_body', function ( $body, $alert ) {
+	return $body . '<p style="font-size:12px;color:#666;">Sent by Validation Alerts.</p>';
+}, 10, 2 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-alert-dispatcher.php`.
+
+### `gform_validationalerts_email_from`
+
+#### Description
+
+Sets the From email address for alert emails specifically. Left unfiltered (the default, an empty string), alert emails carry no From header at all and use whatever `wp_mail()` defaults to — WordPress core's own default (`wordpress@{site domain}`) or whatever an SMTP plugin overrides that to for all mail on the site.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_from', 'your_function_name', 10, 2 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$from_email** | string | The From email address. Empty string by default. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+```php
+add_filter( 'gform_validationalerts_email_from', function ( $from_email, $alert ) {
+	return 'alerts@example.com';
+}, 10, 2 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-alert-dispatcher.php`.
+
+### `gform_validationalerts_email_from_name`
+
+#### Description
+
+Sets the From display name for alert emails. Only takes effect when a From email address is also set, via `gform_validationalerts_email_from` above.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_from_name', 'your_function_name', 10, 2 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$from_name** | string | The From display name. Empty string by default. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+```php
+add_filter( 'gform_validationalerts_email_from_name', function ( $from_name, $alert ) {
+	return 'Validation Alerts';
+}, 10, 2 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-alert-dispatcher.php`.
+
+### `gform_validationalerts_webhook_payload`
+
+#### Description
+
+Customizes the JSON payload before it's sent, e.g. reshaping it for Discord, Slack, Google Chat, or Microsoft Teams, which all reject the plugin's default payload shape. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for the full set of examples per service.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_webhook_payload', 'your_function_name', 10, 3 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$payload** | array | The alert payload (see [Webhook payload](#webhook-payload)). |
+| **$url** | string | The webhook URL. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+Reshape the payload for a Discord webhook, which otherwise rejects it with a `400`:
+
+```php
+add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url ) {
+	if ( false === strpos( $url, 'discord.com/api/webhooks/' ) ) {
+		return $payload;
+	}
+
+	$title = $payload['form']['title'] . ' (#' . $payload['form']['id'] . ')';
+
+	if ( 'validation_digest' === $payload['event'] ) {
+		return array( 'content' => sprintf( '**Validation digest: %s** — %d failures', $title, $payload['total_failures'] ) );
+	}
+
+	$lines = array( '**Validation failure: ' . $title . '**' );
+	foreach ( $payload['failed_fields'] as $field ) {
+		$lines[] = '- ' . $field['label'] . ': ' . $field['message'];
+	}
+
+	return array( 'content' => mb_substr( implode( "\n", $lines ), 0, 2000 ) ); // Discord's content limit.
+}, 10, 2 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-alert-dispatcher.php`.
+
+### `gform_validationalerts_webhook_args`
+
+#### Description
+
+Customizes the `wp_remote_post()` arguments used to send the webhook — auth headers, timeout, or a non-JSON body such as ntfy's. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for the full set of examples per service.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_webhook_args', 'your_function_name', 10, 3 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$args** | array | The `wp_remote_post()` arguments. |
+| **$url** | string | The webhook URL. |
+| **$payload** | array | The alert payload (already JSON-encoded into the body unless changed here). |
+
+#### Example
+
+Post to ntfy, which takes the message as a plain-text body with options in headers:
+
+```php
+add_filter( 'gform_validationalerts_webhook_args', function ( $args, $url, $payload ) {
+	if ( false === strpos( $url, 'ntfy.sh/' ) ) {
+		return $args;
+	}
+
+	if ( 'validation_digest' === $payload['event'] ) {
+		$args['body'] = sprintf( '%s: %d failures', $payload['form']['title'], $payload['total_failures'] );
+	} else {
+		$args['body'] = $payload['form']['title'] . ': ' . implode( '; ', array_column( $payload['failed_fields'], 'label' ) );
+	}
+
+	$args['headers'] = array(
+		'Content-Type' => 'text/plain',
+		'Title'        => 'Validation alert',
+	);
+
+	return $args;
+}, 10, 3 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-alert-dispatcher.php`.
+
+### `gform_validationalerts_after_alert`
+
+#### Description
+
+Fires after each dispatch attempt — chain to Slack, logging services, etc. Since email and webhook channels are throttled independently, this fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent. For webhook destinations this fires from a WP-Cron callback, not during the original request — see [Known limitations](#known-limitations) below.
+
+#### Usage
+
+```php
+add_action( 'gform_validationalerts_after_alert', 'your_function_name', 10, 2 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+| **$destinations** | array | The resolved alert destinations actually sent to this call — `email_to` or `webhook_url`, never both. |
+
+#### Example
+
+```php
+add_action( 'gform_validationalerts_after_alert', function ( $alert, $destinations ) {
+	if ( empty( $destinations['webhook_url'] ) ) {
+		return;
+	}
+	error_log( 'Validation Alerts: webhook dispatched to ' . $destinations['webhook_url'] );
+}, 10, 2 );
+```
+
+#### Since
+
+This action was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This action is located in `includes/class-alert-dispatcher.php`.
 
 ## Known limitations
 
