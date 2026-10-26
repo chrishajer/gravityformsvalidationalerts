@@ -1088,6 +1088,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		if ( $submitted_values_visibility['visible'] ) {
 			$digest_blocked_name = $submitted_values_visibility['blocked_label'];
+			$digest_carrier_name = $submitted_values_visibility['carrier_label'];
 			$value_fields        = array();
 
 			$value_fields[] = array(
@@ -1120,9 +1121,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 					'html'       => sprintf(
 						'<div class="gform-alert gform-alert--notice" role="status"><span class="gform-alert__message">%s</span></div>',
 						sprintf(
-							/* translators: 1: "Email Alert Frequency" or "Webhook Alert Frequency", 2: opening link tag to the global settings page, 3: closing link tag. */
-							esc_html__( '%1$s is currently set to Digest. Submitted values are never included in digest-mode alerts, so they will not reach that channel no matter which fields are selected below — only the other, non-digest channel. %2$sChange this on the Validation Alerts settings page.%3$s', 'gravityformsvalidationalerts' ),
+							/* translators: 1: "Email Alert Frequency" or "Webhook Alert Frequency", 2: "Email" or "Webhook" (the other channel), 3: opening link tag to the global settings page, 4: closing link tag. */
+							esc_html__( '%1$s is currently set to Digest. Submitted values are never included in digest-mode alerts, so they will not reach that channel no matter which fields are selected below. Only the %2$s channel will receive the submitted values. %3$sChange this on the Validation Alerts settings page.%4$s', 'gravityformsvalidationalerts' ),
 							$digest_blocked_name,
+							$digest_carrier_name,
 							'<a href="' . $settings_url . '">',
 							'</a>'
 						)
@@ -1264,6 +1266,9 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 *                                 when it alone is set to Digest while the other channel
 	 *                                 can still carry values. Only ever one at a time here:
 	 *                                 if both were blocked, $visible would already be false.
+	 *     @type string $carrier_label Empty unless $blocked_label is set, in which case it
+	 *                                 names the other channel ("Email" / "Webhook") — the
+	 *                                 only one of the two that can carry submitted values.
 	 * }
 	 */
 	private function get_submitted_values_visibility() {
@@ -1275,16 +1280,20 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$webhook_can_carry = $webhook_enabled && ! $webhook_is_digest;
 		$visible           = $email_can_carry || $webhook_can_carry;
 		$blocked_label     = '';
+		$carrier_label     = '';
 
 		if ( $visible && $email_enabled && $email_is_digest ) {
 			$blocked_label = esc_html__( 'Email Alert Frequency', 'gravityformsvalidationalerts' );
+			$carrier_label = esc_html__( 'Webhook', 'gravityformsvalidationalerts' );
 		} elseif ( $visible && $webhook_enabled && $webhook_is_digest ) {
 			$blocked_label = esc_html__( 'Webhook Alert Frequency', 'gravityformsvalidationalerts' );
+			$carrier_label = esc_html__( 'Email', 'gravityformsvalidationalerts' );
 		}
 
 		return array(
 			'visible'       => $visible,
 			'blocked_label' => $blocked_label,
+			'carrier_label' => $carrier_label,
 		);
 	}
 

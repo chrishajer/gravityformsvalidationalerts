@@ -345,7 +345,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	/**
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @return array[] Each row: plugin settings, expected visible, expected blocked_label substring ('' for none).
+	 * @return array[] Each row: plugin settings, expected visible, expected blocked_label,
+	 *                 expected carrier_label (all '' when not applicable).
 	 */
 	public function submitted_values_visibility_cases() {
 		return array(
@@ -353,31 +354,37 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 				array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
 				false,
 				'',
+				'',
 			),
 			'both enabled, neither digest'                 => array(
 				array( 'email_enabled' => '1', 'webhook_enabled' => '1', 'email_throttle_mode' => 'rate_limit', 'webhook_throttle_mode' => 'immediate' ),
 				true,
+				'',
 				'',
 			),
 			'email digest, webhook disabled (none can carry)' => array(
 				array( 'email_enabled' => '1', 'webhook_enabled' => '0', 'email_throttle_mode' => 'digest' ),
 				false,
 				'',
+				'',
 			),
 			'both channels digest (none can carry)'        => array(
 				array( 'email_enabled' => '1', 'webhook_enabled' => '1', 'email_throttle_mode' => 'digest', 'webhook_throttle_mode' => 'digest' ),
 				false,
+				'',
 				'',
 			),
 			'email digest, webhook not digest (partial)'   => array(
 				array( 'email_enabled' => '1', 'webhook_enabled' => '1', 'email_throttle_mode' => 'digest', 'webhook_throttle_mode' => 'rate_limit' ),
 				true,
 				'Email Alert Frequency',
+				'Webhook',
 			),
 			'webhook digest, email not digest (partial)'   => array(
 				array( 'email_enabled' => '1', 'webhook_enabled' => '1', 'email_throttle_mode' => 'rate_limit', 'webhook_throttle_mode' => 'digest' ),
 				true,
 				'Webhook Alert Frequency',
+				'Email',
 			),
 		);
 	}
@@ -387,7 +394,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 * enabled channel can ever carry submitted values (disabled, Digest mode, or a mix),
 	 * since showing the field checklist in that case would be misleading rather than just
 	 * under-explained. When exactly one enabled channel is blocked by Digest mode and the
-	 * other can still carry values, the section stays visible and names the blocked channel.
+	 * other can still carry values, the section stays visible, names the blocked channel,
+	 * and names the other channel as the one that will still receive values.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -396,8 +404,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 * @param array  $settings          Plugin settings to store before checking.
 	 * @param bool   $expected_visible  Expected 'visible' value.
 	 * @param string $expected_blocked  Expected 'blocked_label' value ('' for none).
+	 * @param string $expected_carrier  Expected 'carrier_label' value ('' for none).
 	 */
-	public function test_submitted_values_visibility( $settings, $expected_visible, $expected_blocked ) {
+	public function test_submitted_values_visibility( $settings, $expected_visible, $expected_blocked, $expected_carrier ) {
 		// update_plugin_settings() (not a raw update_option()) is required here: GFAddOn
 		// caches get_plugin_settings() in a static array per slug, so a bare update_option()
 		// after the first read in this test run would be invisible to get_plugin_setting().
@@ -410,6 +419,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertSame( $expected_visible, $result['visible'] );
 		$this->assertSame( $expected_blocked, $result['blocked_label'] );
+		$this->assertSame( $expected_carrier, $result['carrier_label'] );
 	}
 
 	/**
