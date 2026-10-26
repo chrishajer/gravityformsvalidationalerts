@@ -4,6 +4,10 @@ Sends an alert by email and/or webhook whenever a form submission — including 
 
 **This is a Gravity Forms Labs project.** It is provided as-is and is not covered by official Gravity Forms support.
 
+## Labs listing
+
+Sends an email or webhook alert whenever a Gravity Forms submission fails validation, so you can see what's tripping people up instead of silently losing the lead. Set a default destination for every form, override it per form, and choose how often alerts fire — every failure, rate-limited, or a periodic digest.
+
 ## Requirements
 
 - WordPress 6.5+
@@ -152,3 +156,54 @@ Action:
 - The listener runs on `gform_validation` at priority 999 and returns the result unchanged (read-only), so it cannot interfere with other plugins' validation. However, a filter hooked even later (e.g. `PHP_INT_MAX`) could change `is_valid` after the alert decision is made.
 - Digest delivery depends on WP-Cron; on very low-traffic sites, digests can arrive late unless a real cron job triggers `wp-cron.php`.
 - Two scenarios are skipped on purpose, not as a gap: `api-validate` context submissions (a validation-only probe, e.g. a REST `/validate` call — no visitor was actually blocked) and entry-detail-edit revalidation in wp-admin (an admin action, not a visitor hitting a wall).
+
+## Documentation
+
+This section is a short usage guide for enabling alerts and configuring where they go. Requirements and known limitations are covered above.
+
+### Turn on alerts
+
+1. Install and activate **Gravity Forms Validation Alerts Add-On**.
+2. Open **Forms → Settings → Validation Alerts**.
+3. Turn on **Email Alerts**, **Webhook Alerts**, or both.
+4. Leave **Enable Validation Alerts by default** on (the default) so every form alerts unless you turn it off individually, or turn it off here and enable alerts only on specific forms instead.
+
+### Set up email alerts
+
+1. On **Forms → Settings → Validation Alerts**, turn on **Email Alerts**.
+2. Enter one or more addresses in **Default Email Recipient(s)**, separated by commas. This defaults to the site admin email.
+3. Alert emails use your site's own outgoing mail settings for the From address and name — the same as any other email WordPress sends.
+
+### Set up webhook alerts
+
+1. On **Forms → Settings → Validation Alerts**, turn on **Webhook Alerts**.
+2. Enter a **Default Webhook URL** — this must be `https://`. Leave it blank if you'd rather set a URL per form instead; forms without their own URL then send no webhook alerts.
+3. Each alert posts a JSON payload describing the form, the page, and which fields failed (see [Webhook payload](#webhook-payload) above for the exact shape, and [docs/webhook-formatting.md](docs/webhook-formatting.md) for Discord, Slack, Google Chat, Teams, and ntfy examples).
+
+### Override per form
+
+1. Open a specific form's **Settings → Validation Alerts** tab.
+2. Use **Enable validation alerts for this form** to turn alerts on or off for just this form, regardless of the global default.
+3. Turn on **Override default email recipient(s)** or **Override default webhook URL** to send this form's alerts somewhere different from the global destination.
+
+### Choose how often alerts fire
+
+1. On **Forms → Settings → Validation Alerts**, set **Email Alert Frequency** and **Webhook Alert Frequency** independently — one channel can fire on every failure while the other is digested.
+2. **Every failure** sends one alert per failed submission. **Rate limit** (the default) sends one alert immediately, then suppresses repeats per form during a cooldown you choose. **Digest** queues failures and sends a periodic per-form summary instead.
+
+### Include submitted values (optional)
+
+1. Open a form's **Settings → Validation Alerts** tab and turn on **Include submitted values for selected fields**.
+2. Check the specific fields whose values should be included when that form's validation fails.
+3. **Submitted values may contain personal information.** They're sent in plain text to the email recipients and webhook destination — only select fields you're certain are safe to include.
+
+### Send a test alert
+
+1. On either **Forms → Settings → Validation Alerts** (global) or a form's own **Settings → Validation Alerts** tab (per-form override), use the **Send Test Email** or **Send Test Webhook** button next to the destination you've entered.
+2. The test runs immediately — not throttled, queued, or retried — and reports success or failure right on the page, with a link to the Validation Alerts log if something goes wrong.
+
+### After a submission fails validation
+
+1. A real visitor's failed submission triggers an alert using whatever destinations and frequency setting apply to that form.
+2. The alert names the form, which page the failure happened on, and which fields failed and why — plus any submitted values you opted into.
+3. No entry or form data changes because of this add-on; it only observes the failure and sends the alert.
