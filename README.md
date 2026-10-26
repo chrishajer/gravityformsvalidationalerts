@@ -356,6 +356,201 @@ This filter was added in Validation Alerts version 0.1.0-alpha.1.
 
 This filter is located in `includes/class-alert-dispatcher.php`.
 
+### `gform_validationalerts_email_template_vars`
+
+#### Description
+
+Adjusts the data handed to the alert email template before it renders — the content-customization path for the bundled "Modern" template, or any custom template loaded via `gform_validationalerts_email_template_path`.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_template_vars', 'your_function_name', 10, 2 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$vars** | array | The data that will be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `labels`, `colors`, `site_url`, `source_url`, `context`, and more depending on `single` vs `digest`. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+Add a custom prefix to the heading shown at the top of the email:
+
+```php
+add_filter( 'gform_validationalerts_email_template_vars', function ( $vars, $alert ) {
+	$vars['heading'] = '[URGENT] ' . $vars['heading'];
+	return $vars;
+}, 10, 2 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-alert-dispatcher.php`.
+
+### `gform_validationalerts_email_rendered_body`
+
+#### Description
+
+Overrides the fully rendered alert email HTML outright, after the template file has already run. Distinct from `gform_validationalerts_email_body` above, which fires later in `Alert_Dispatcher::send_email()` and can also affect the subject — this filter is scoped to the renderer's own output, before that.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_rendered_body', 'your_function_name', 10, 4 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$html** | string | The rendered HTML body. |
+| **$template_name** | string | `single` or `digest`. |
+| **$vars** | array | The data handed to the template. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+Replace the digest email body entirely with a minimal custom one:
+
+```php
+add_filter( 'gform_validationalerts_email_rendered_body', function ( $html, $template_name, $vars, $alert ) {
+	if ( 'digest' !== $template_name ) {
+		return $html;
+	}
+	return '<p>' . count( $alert['events'] ) . ' failures — see the Gravity Forms entries list for details.</p>';
+}, 10, 4 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-email-renderer.php`.
+
+### `gform_validationalerts_email_template_path`
+
+#### Description
+
+Returns an absolute path to a custom alert email template file, bypassing the active theme's override and the bundled "Modern" template entirely. The returned path is validated to resolve inside `wp-content` before use; an invalid path, or one outside `wp-content`, is ignored and resolution falls back to the theme/bundled chain instead of being included as-is.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_template_path', 'your_function_name', 10, 3 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$path** | string | Empty by default. |
+| **$template_name** | string | `single` or `digest`. |
+| **$vars** | array | The data that will be handed to the template. |
+
+#### Example
+
+Load a custom template from a plugin's own `templates/` directory instead of a theme override:
+
+```php
+add_filter( 'gform_validationalerts_email_template_path', function ( $path, $template_name ) {
+	return WP_PLUGIN_DIR . '/my-plugin/gfva-templates/' . $template_name . '.php';
+}, 10, 3 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-email-renderer.php`.
+
+### `gform_validationalerts_email_colors`
+
+#### Description
+
+Overrides the color palette used by the bundled "Modern" email template. The defaults match Gravity Forms' own Orbital theme tokens. Returned values are sanitized to valid hex colors before use (they're echoed into inline `style=""` attributes); an invalid value for any key falls back to that key's default instead of being used as-is.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_colors', 'your_function_name', 10, 2 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$colors** | array | The color palette: `primary`, `primary_contrast`, `secondary`, `secondary_contrast`, `danger`, `danger_contrast`, `success`, `success_contrast`, `text`, `text_heading`, `border`, `background`. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+Match the email's accent color to a brand color instead of Gravity Forms' default blue:
+
+```php
+add_filter( 'gform_validationalerts_email_colors', function ( $colors, $alert ) {
+	$colors['primary'] = '#1a7f37';
+	return $colors;
+}, 10, 2 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-alert-dispatcher.php`.
+
+### `gform_validationalerts_email_text_body`
+
+#### Description
+
+Overrides the plain-text alternative part of the alert email (set as the PHPMailer `AltBody`), which exists so the message is sent as genuine `multipart/alternative` rather than HTML-only — the latter trips SpamAssassin's `MIME_HTML_ONLY` rule and leaves plain-text mail clients with nothing to render.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_text_body', 'your_function_name', 10, 4 );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$text** | string | The plain-text body. |
+| **$template_name** | string | `single` or `digest`. |
+| **$vars** | array | The data used to build the text body. |
+| **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
+
+#### Example
+
+Append a plain-text footer line:
+
+```php
+add_filter( 'gform_validationalerts_email_text_body', function ( $text, $template_name, $vars, $alert ) {
+	return $text . "\n\n--\nSent by Validation Alerts.";
+}, 10, 4 );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `includes/class-email-renderer.php`.
+
 ### `gform_validationalerts_webhook_payload`
 
 #### Description
