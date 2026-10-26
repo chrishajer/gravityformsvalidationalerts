@@ -1084,10 +1084,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 			'fields'     => $webhook_fields,
 		);
 
-		// Submitted values only ever reach an email recipient or a webhook, so this whole
-		// section is pointless (and omitted) unless at least one channel is enabled globally.
-		if ( $this->get_plugin_setting( 'email_enabled' ) || $this->get_plugin_setting( 'webhook_enabled' ) ) {
-			$value_fields = array();
+		$submitted_values_visibility = $this->get_submitted_values_visibility();
+
+		if ( $submitted_values_visibility['visible'] ) {
+			$digest_blocked_name = $submitted_values_visibility['blocked_label'];
+			$value_fields        = array();
 
 			$value_fields[] = array(
 				'name'          => 'include_values',
@@ -1108,6 +1109,28 @@ class GF_Validation_Alerts extends \GFAddOn {
 					),
 				),
 			);
+
+			// Only ever one blocked channel here: if both were digest (or digest/disabled),
+			// $email_can_carry and $webhook_can_carry would both be false and this whole
+			// section would already be omitted above.
+			if ( '' !== $digest_blocked_name ) {
+				$value_fields[] = array(
+					'name'       => 'digest_mode_notice',
+					'type'       => 'html',
+					'html'       => '<div class="alert warning" role="alert">' . sprintf(
+						/* translators: %s: "Email Alert Frequency" or "Webhook Alert Frequency". */
+						esc_html__( '%s is currently set to Digest. Submitted values are never included in digest-mode alerts, so they will not reach that channel no matter which fields are selected below — only the other, non-digest channel.', 'gravityformsvalidationalerts' ),
+						$digest_blocked_name
+					) . ' <a href="' . $settings_url . '">' . esc_html__( 'Change this on the Validation Alerts settings page.', 'gravityformsvalidationalerts' ) . '</a></div>',
+					'dependency' => array(
+						'live'   => true,
+						'fields' => array(
+							array( 'field' => 'enabled' ),
+							array( 'field' => 'include_values' ),
+						),
+					),
+				);
+			}
 			$value_fields[] = array(
 				'name'       => 'value_fields',
 				'label'      => esc_html__( 'Fields to include values for:', 'gravityformsvalidationalerts' ),
@@ -1214,6 +1237,50 @@ class GF_Validation_Alerts extends \GFAddOn {
 				} );
 			} )();
 		</script>';
+	}
+
+	/**
+	 * Determines whether the per-form "Submitted Values" section has any point in showing
+	 * at all, and if so, whether one of the two channels is blocked from ever carrying
+	 * submitted values because its global Frequency is set to Digest
+	 * (Throttle::enqueue() always strips submitted_values before queuing a digest event,
+	 * regardless of which fields are selected here).
+	 *
+	 * The section is hidden entirely when neither enabled channel can ever carry values
+	 * (both disabled, both on Digest, or one of each) — showing the field checklist in
+	 * that case would be actively misleading, not just unhelpfully unexplained.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array {
+	 *     @type bool   $visible       Whether the section should render at all.
+	 *     @type string $blocked_label Empty, or the one channel's Frequency field label
+	 *                                 ("Email Alert Frequency" / "Webhook Alert Frequency")
+	 *                                 when it alone is set to Digest while the other channel
+	 *                                 can still carry values. Only ever one at a time here:
+	 *                                 if both were blocked, $visible would already be false.
+	 * }
+	 */
+	private function get_submitted_values_visibility() {
+		$email_enabled     = (bool) $this->get_plugin_setting( 'email_enabled' );
+		$webhook_enabled   = (bool) $this->get_plugin_setting( 'webhook_enabled' );
+		$email_is_digest   = 'digest' === $this->get_plugin_setting( 'email_throttle_mode' );
+		$webhook_is_digest = 'digest' === $this->get_plugin_setting( 'webhook_throttle_mode' );
+		$email_can_carry   = $email_enabled && ! $email_is_digest;
+		$webhook_can_carry = $webhook_enabled && ! $webhook_is_digest;
+		$visible           = $email_can_carry || $webhook_can_carry;
+		$blocked_label     = '';
+
+		if ( $visible && $email_enabled && $email_is_digest ) {
+			$blocked_label = esc_html__( 'Email Alert Frequency', 'gravityformsvalidationalerts' );
+		} elseif ( $visible && $webhook_enabled && $webhook_is_digest ) {
+			$blocked_label = esc_html__( 'Webhook Alert Frequency', 'gravityformsvalidationalerts' );
+		}
+
+		return array(
+			'visible'       => $visible,
+			'blocked_label' => $blocked_label,
+		);
 	}
 
 	/**
