@@ -1,0 +1,83 @@
+<?php
+/**
+ * Modern template: digest validation-failure alert.
+ *
+ * Only $vars is in scope (see Email_Renderer::include_template()). $vars
+ * holds raw values from Alert_Dispatcher::get_digest_email_body() — this
+ * file escapes each one at the point it's echoed, except: 'intro_html'
+ * (already a safe, pre-built HTML fragment mixing markup with escaped data),
+ * 'labels' (static, translator-controlled strings from __()/esc_html__()),
+ * and 'colors' (sanitized to valid hex by Alert_Dispatcher::get_email_colors()).
+ *
+ * @since 0.1.0-alpha.1
+ * @package Gravity_Forms\Gravity_Forms_Validation_Alerts
+ */
+
+defined( 'ABSPATH' ) || die();
+
+/** @var array $vars Provided by Email_Renderer::include_template(). */
+$c = $vars['colors'];
+$l = $vars['labels'];
+?>
+<!DOCTYPE html>
+<html lang="<?php echo $vars['lang']; ?>">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title><?php echo esc_html( $vars['heading'] ); ?></title>
+</head>
+<body style="margin:0;padding:0;background-color:<?php echo $c['background']; ?>;font-family:Helvetica,Arial,sans-serif;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:<?php echo $c['background']; ?>;">
+<tr>
+<td align="center" style="padding:24px 16px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:<?php echo $c['secondary']; ?>;border-radius:8px;overflow:hidden;">
+<tr>
+<td style="background-color:<?php echo $c['primary']; ?>;padding:20px 24px;">
+<h1 style="margin:0;font-size:20px;line-height:1.3;color:<?php echo $c['primary_contrast']; ?>;font-weight:normal;"><?php echo esc_html( $vars['heading'] ); ?></h1>
+</td>
+</tr>
+<tr>
+<td style="padding:24px;">
+<p style="margin:0 0 4px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
+<p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><strong><?php echo $l['period_label']; ?></strong> <?php echo esc_html( $vars['period_start'] ); ?> <?php echo $l['period_to']; ?> <?php echo esc_html( $vars['period_end'] ); ?></p>
+
+<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
+<caption style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><?php echo $l['field']; ?>/<?php echo $l['failures']; ?>/<?php echo $l['most_recent_message']; ?></caption>
+<tr>
+<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>
+<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failures']; ?></th>
+<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['most_recent_message']; ?></th>
+</tr>
+<?php foreach ( $vars['fields'] as $field ) : ?>
+<tr>
+<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['label'] ); ?></td>
+<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo (int) $field['count']; ?></td>
+<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['last_message'] ); ?></td>
+</tr>
+<?php endforeach; ?>
+</table>
+
+<?php if ( ! empty( $l['overflow_notice'] ) ) : ?>
+<p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['overflow_notice']; ?></p>
+<?php endif; ?>
+
+<table role="presentation" cellpadding="0" cellspacing="0">
+<tr>
+<td style="background-color:<?php echo $c['primary']; ?>;border-radius:4px;">
+<a href="<?php echo esc_url( $vars['edit_url'] ); ?>" style="display:inline-block;padding:10px 20px;font-size:14px;font-weight:normal;color:<?php echo $c['primary_contrast']; ?>;text-decoration:none;"><?php echo $l['edit_form']; ?></a>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+<tr>
+<td style="padding:16px 24px;border-top:1px solid <?php echo $c['border']; ?>;">
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['site_name'] ); ?></p>
+</td>
+</tr>
+</table>
+</td>
+</tr>
+</table>
+</body>
+</html>

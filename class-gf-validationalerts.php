@@ -14,6 +14,7 @@ defined( 'ABSPATH' ) || die();
 
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-alert-dispatcher.php';
 require_once plugin_dir_path( __FILE__ ) . 'includes/class-throttle.php';
+require_once plugin_dir_path( __FILE__ ) . 'includes/class-email-renderer.php';
 
 /**
  * Primary class for the Gravity Forms Validation Alerts Add-On.
@@ -151,6 +152,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 	private $throttle = null;
 
 	/**
+	 * Email renderer instance.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var Email_Renderer|null
+	 */
+	private $email_renderer = null;
+
+	/**
 	 * Returns the singleton instance.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -214,6 +223,21 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		return $this->throttle;
+	}
+
+	/**
+	 * Returns the alert email renderer, instantiating it on first use.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return Email_Renderer
+	 */
+	public function email_renderer() {
+		if ( null === $this->email_renderer ) {
+			$this->email_renderer = new Email_Renderer( $this );
+		}
+
+		return $this->email_renderer;
 	}
 
 	/**

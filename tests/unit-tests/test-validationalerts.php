@@ -404,6 +404,352 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array A sample event record and matching alert context.
+	 */
+	private function sample_single_event() {
+		$event = array(
+			'form_id'          => 12,
+			'form_title'       => 'Contact',
+			'page'             => 1,
+			'context'          => 'form-submit',
+			'time'             => time(),
+			'failed_fields'    => array(
+				array( 'id' => 3, 'label' => 'Email', 'message' => 'Please enter a valid email address.' ),
+			),
+			'submitted_values' => array(),
+		);
+
+		return array( $event, array( 'type' => 'single', 'event' => $event, 'suppressed' => 0 ) );
+	}
+
+	/**
+	 * Builds the HTML + text bodies for the sample single event via
+	 * Alert_Dispatcher::get_single_email_body(), accessed through reflection
+	 * since it's private.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $event      The event record.
+	 * @param int   $suppressed Number of suppressed alerts.
+	 * @param array $alert      The alert context.
+	 *
+	 * @return array { @type string $html @type string $text }
+	 */
+	private function build_single_email_body( $event, $suppressed, $alert ) {
+		$method = new ReflectionMethod( $this->addon->dispatcher(), 'get_single_email_body' );
+		$method->setAccessible( true );
+
+		return $method->invoke( $this->addon->dispatcher(), $event, $suppressed, $alert );
+	}
+
+	/**
+	 * Builds the HTML + text bodies for a sample digest via
+	 * Alert_Dispatcher::get_digest_email_body(), accessed through reflection
+	 * since it's private.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array { @type string $html @type string $text }
+	 */
+	private function build_digest_email_body() {
+		list( $event, ) = $this->sample_single_event();
+		$events         = array( $event );
+		$fields         = array(
+			array( 'id' => 3, 'label' => 'Email', 'count' => 1, 'last_message' => 'Please enter a valid email address.' ),
+		);
+		$period         = array( $event['time'] - 3600, $event['time'] );
+		$alert          = array( 'type' => 'digest', 'events' => $events, 'fields' => $fields, 'period' => $period, 'overflow' => 0 );
+
+		$method = new ReflectionMethod( $this->addon->dispatcher(), 'get_digest_email_body' );
+		$method->setAccessible( true );
+
+		return $method->invoke( $this->addon->dispatcher(), $event, $events, $fields, $period, 0, $alert );
+	}
+
+	/**
+	 * The "Modern" template should render a well-formed HTML email plus a
+	 * plain-text alternative containing the same key facts.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_body_renders_html_and_text() {
+		list( $event, $alert ) = $this->sample_single_event();
+		$body                  = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringContainsString( '<!DOCTYPE html>', $body['html'] );
+		$this->assertStringContainsString( 'Contact', $body['html'] );
+		$this->assertStringContainsString( 'Email', $body['html'] );
+		$this->assertStringContainsString( 'Contact', $body['text'] );
+		$this->assertStringContainsString( 'Email', $body['text'] );
+		$this->assertStringNotContainsString( '<!DOCTYPE', $body['text'] );
+	}
+
+	/**
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_digest_email_body_renders_html_and_text() {
+		$body = $this->build_digest_email_body();
+
+		$this->assertStringContainsString( '<!DOCTYPE html>', $body['html'] );
+		$this->assertStringContainsString( 'Contact', $body['html'] );
+		$this->assertStringContainsString( 'Contact', $body['text'] );
+	}
+
+	/**
+	 * A field label/message or submitted value containing markup must come out
+	 * HTML-entity-escaped in the rendered HTML body — this is the regression
+	 * guard for Alert_Dispatcher building $vars with raw values and the Modern
+	 * template escaping them at output time.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_html_escapes_hostile_field_values() {
+		list( $event, $alert ) = $this->sample_single_event();
+
+		$event['failed_fields']    = array(
+			array( 'id' => 3, 'label' => '<script>alert(1)</script>', 'message' => 'Say "hi" & bye' ),
+		);
+		$event['submitted_values'] = array(
+			array( 'id' => 1, 'label' => 'Name', 'value' => '<script>alert(2)</script>' ),
+		);
+
+		$body = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringNotContainsString( '<script>', $body['html'] );
+		$this->assertStringContainsString( '&lt;script&gt;', $body['html'] );
+	}
+
+	/**
+	 * gform_validationalerts_email_template_vars should be able to adjust the
+	 * data handed to the template before it renders.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_template_vars_filter_can_adjust_data() {
+		list( $event, $alert ) = $this->sample_single_event();
+
+		$filter = function ( $vars ) {
+			$vars['heading'] = 'Custom heading from filter';
+			return $vars;
+		};
+
+		add_filter( 'gform_validationalerts_email_template_vars', $filter );
+		$body = $this->build_single_email_body( $event, 0, $alert );
+		remove_filter( 'gform_validationalerts_email_template_vars', $filter );
+
+		$this->assertStringContainsString( 'Custom heading from filter', $body['html'] );
+	}
+
+	/**
+	 * gform_validationalerts_email_rendered_body should be able to override the
+	 * rendered HTML outright, distinct from the existing gform_validationalerts_email_body.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_rendered_body_filter_can_override_output() {
+		list( $event, $alert ) = $this->sample_single_event();
+
+		$filter = function () {
+			return '<p>totally custom body</p>';
+		};
+
+		add_filter( 'gform_validationalerts_email_rendered_body', $filter );
+		$body = $this->build_single_email_body( $event, 0, $alert );
+		remove_filter( 'gform_validationalerts_email_rendered_body', $filter );
+
+		$this->assertSame( '<p>totally custom body</p>', $body['html'] );
+	}
+
+	/**
+	 * gform_validationalerts_email_text_body should be able to override the
+	 * plain-text alternative part.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_text_body_filter_can_override_output() {
+		list( $event, $alert ) = $this->sample_single_event();
+
+		$filter = function () {
+			return 'totally custom text';
+		};
+
+		add_filter( 'gform_validationalerts_email_text_body', $filter );
+		$body = $this->build_single_email_body( $event, 0, $alert );
+		remove_filter( 'gform_validationalerts_email_text_body', $filter );
+
+		$this->assertSame( 'totally custom text', $body['text'] );
+	}
+
+	/**
+	 * gform_validationalerts_email_colors should be able to override the
+	 * template's color palette with a valid hex value.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_colors_filter_overrides_palette() {
+		list( $event, $alert ) = $this->sample_single_event();
+
+		$filter = function ( $colors ) {
+			$colors['primary'] = '#010101';
+			return $colors;
+		};
+
+		add_filter( 'gform_validationalerts_email_colors', $filter );
+		$body = $this->build_single_email_body( $event, 0, $alert );
+		remove_filter( 'gform_validationalerts_email_colors', $filter );
+
+		$this->assertStringContainsString( '#010101', $body['html'] );
+	}
+
+	/**
+	 * A gform_validationalerts_email_colors filter returning something that
+	 * isn't a valid hex color must fall back to the default for that key, since
+	 * the value is echoed directly into an inline style="" attribute.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_colors_filter_invalid_value_falls_back_to_default() {
+		list( $event, $alert ) = $this->sample_single_event();
+
+		$filter = function ( $colors ) {
+			$colors['primary'] = 'red; background-image:url(javascript:alert(1))';
+			return $colors;
+		};
+
+		add_filter( 'gform_validationalerts_email_colors', $filter );
+		$body = $this->build_single_email_body( $event, 0, $alert );
+		remove_filter( 'gform_validationalerts_email_colors', $filter );
+
+		$this->assertStringNotContainsString( 'javascript:', $body['html'] );
+		$this->assertStringContainsString( '#204ce5', $body['html'] );
+	}
+
+	/**
+	 * A theme file at wp-content/themes/{theme}/gravityformsvalidationalerts/templates/modern/single.php
+	 * should be used in preference to the bundled template.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_theme_override_template_is_preferred_over_bundled() {
+		$dir = get_stylesheet_directory() . '/gravityformsvalidationalerts/templates/modern';
+
+		if ( ! is_dir( $dir ) && ! mkdir( $dir, 0777, true ) && ! is_dir( $dir ) ) {
+			$this->fail( 'Could not create test theme directory: ' . $dir );
+		}
+
+		file_put_contents( $dir . '/single.php', '<?php echo "theme override marker"; ?>' );
+
+		list( $event, $alert ) = $this->sample_single_event();
+		$body                  = $this->build_single_email_body( $event, 0, $alert );
+
+		unlink( $dir . '/single.php' );
+
+		$this->assertSame( 'theme override marker', $body['html'] );
+	}
+
+	/**
+	 * gform_validationalerts_email_template_path should load a custom file when
+	 * it resolves inside wp-content.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_template_path_filter_loads_custom_file_inside_wp_content() {
+		$custom_path = WP_CONTENT_DIR . '/gfva-test-custom-single.php';
+		file_put_contents( $custom_path, '<?php echo "custom path marker"; ?>' );
+
+		$filter = function () use ( $custom_path ) {
+			return $custom_path;
+		};
+
+		add_filter( 'gform_validationalerts_email_template_path', $filter );
+		list( $event, $alert ) = $this->sample_single_event();
+		$body                  = $this->build_single_email_body( $event, 0, $alert );
+		remove_filter( 'gform_validationalerts_email_template_path', $filter );
+
+		unlink( $custom_path );
+
+		$this->assertSame( 'custom path marker', $body['html'] );
+	}
+
+	/**
+	 * gform_validationalerts_email_template_path must not be used if it resolves
+	 * outside wp-content (e.g. a path-traversal attempt) — the renderer should
+	 * fall back to the bundled template instead of including it.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_template_path_filter_rejects_path_outside_wp_content() {
+		$filter = function () {
+			return '/etc/passwd';
+		};
+
+		add_filter( 'gform_validationalerts_email_template_path', $filter );
+		list( $event, $alert ) = $this->sample_single_event();
+		$body                  = $this->build_single_email_body( $event, 0, $alert );
+		remove_filter( 'gform_validationalerts_email_template_path', $filter );
+
+		$this->assertStringContainsString( '<!DOCTYPE html>', $body['html'] );
+	}
+
+	/**
+	 * The existing gform_validationalerts_email_subject/_body/_from/_from_name
+	 * filters must keep firing unchanged now that the body is built via
+	 * Email_Renderer instead of inline string concatenation.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_existing_email_filters_still_fire() {
+		$subject_filter = function ( $subject ) {
+			return $subject . ' [filtered]';
+		};
+		$body_filter    = function ( $body ) {
+			return $body . '<!-- filtered -->';
+		};
+
+		reset_phpmailer_instance();
+
+		add_filter( 'gform_validationalerts_email_subject', $subject_filter );
+		add_filter( 'gform_validationalerts_email_body', $body_filter );
+
+		$result = $this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+
+		remove_filter( 'gform_validationalerts_email_subject', $subject_filter );
+		remove_filter( 'gform_validationalerts_email_body', $body_filter );
+
+		$mailer = tests_retrieve_phpmailer_instance();
+		$sent   = $mailer->get_sent( 0 );
+
+		$this->assertSame( 'success', $result['status'] );
+		$this->assertStringContainsString( '[filtered]', $sent->subject );
+		$this->assertStringContainsString( 'filtered -->', $sent->body );
+	}
+
+	/**
+	 * A sent alert email must be a genuine multipart/alternative message (an
+	 * HTML part plus a plain-text AltBody), not HTML-only — HTML-only trips
+	 * SpamAssassin's MIME_HTML_ONLY rule and leaves plain-text clients with
+	 * nothing to render.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_is_multipart_alternative() {
+		reset_phpmailer_instance();
+
+		$result = $this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+
+		$mailer = tests_retrieve_phpmailer_instance();
+		$sent   = $mailer->get_sent( 0 );
+
+		$this->assertSame( 'success', $result['status'] );
+		$this->assertNotFalse( $sent );
+		$this->assertStringContainsString( 'multipart/alternative', $sent->header . $sent->body );
+		$this->assertStringContainsString( 'text/plain', $sent->body );
+		$this->assertStringContainsString( 'text/html', $sent->body );
+	}
+
+	/**
 	 * Short-circuits wp_remote_post() with a canned 200 response.
 	 *
 	 * @since 0.1.0-alpha.1

@@ -82,7 +82,7 @@ class Alert_Dispatcher {
 				get_bloginfo( 'name' )
 			);
 
-			$sent = $this->send_email( $destination, $subject, $this->get_single_email_body( $event, 0 ), $alert );
+			$sent = $this->send_email( $destination, $subject, $this->get_single_email_body( $event, 0, $alert ), $alert );
 
 			if ( $sent ) {
 				return array( 'status' => 'success' );
@@ -147,7 +147,7 @@ class Alert_Dispatcher {
 				$event['form_id']
 			);
 
-			$this->send_email( $destinations['email_to'], $subject, $this->get_single_email_body( $event, $suppressed ), $alert );
+			$this->send_email( $destinations['email_to'], $subject, $this->get_single_email_body( $event, $suppressed, $alert ), $alert );
 
 			/**
 			 * Fires after an alert has been dispatched to the configured destinations.
@@ -222,7 +222,7 @@ class Alert_Dispatcher {
 				$first['form_title']
 			);
 
-			$this->send_email( $destinations['email_to'], $subject, $this->get_digest_email_body( $first, $events, $fields, $period, $overflow ), $alert );
+			$this->send_email( $destinations['email_to'], $subject, $this->get_digest_email_body( $first, $events, $fields, $period, $overflow, $alert ), $alert );
 
 			/** This action is documented in includes/class-alert-dispatcher.php */
 			do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
@@ -284,73 +284,91 @@ class Alert_Dispatcher {
 	}
 
 	/**
-	 * Builds the HTML email body for a single failure alert.
+	 * Builds the HTML + plain-text email bodies for a single failure alert,
+	 * via the "Modern" template (see Email_Renderer).
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
 	 * @param array $event      The alert event record.
 	 * @param int   $suppressed Number of alerts suppressed since the last one.
+	 * @param array $alert      The alert context: type (single|digest) plus event data.
 	 *
-	 * @return string
+	 * @return array {
+	 *     @type string $html The HTML email body.
+	 *     @type string $text The plain-text alternative body.
+	 * }
 	 */
-	private function get_single_email_body( $event, $suppressed ) {
+	private function get_single_email_body( $event, $suppressed, $alert ) {
 		$entries_url = admin_url( 'admin.php?page=gf_entries&id=' . $event['form_id'] );
 
-		$body = '<p>' . sprintf(
-			/* translators: 1: linked form title and ID. */
-			__( 'A submission of %1$s failed validation.', 'gravityformsvalidationalerts' ),
-			'<a href="' . esc_url( $entries_url ) . '">' . esc_html( $event['form_title'] ) . ' ID #' . (int) $event['form_id'] . '</a>'
-		) . '</p>';
-		$body .= '<p>';
-		$body .= esc_html__( 'Time:', 'gravityformsvalidationalerts' ) . ' ' . esc_html( wp_date( 'Y-m-d H:i:s T', $event['time'] ) ) . '<br>';
-		$body .= esc_html__( 'Page:', 'gravityformsvalidationalerts' ) . ' ' . (int) $event['page'] . '<br>';
-		$body .= esc_html__( 'Context:', 'gravityformsvalidationalerts' ) . ' ' . esc_html( $event['context'] );
-		$body .= '</p>';
+		$suppressed_notice = $suppressed > 0 ? sprintf(
+			/* translators: %d: number of suppressed alerts. */
+			esc_html( _n( '%d alert for this form was suppressed since the last alert.', '%d alerts for this form were suppressed since the last alert.', $suppressed, 'gravityformsvalidationalerts' ) ),
+			$suppressed
+		) : '';
 
-		$body .= '<table border="1" cellpadding="6" cellspacing="0"><tr>';
-		$body .= '<th>' . esc_html__( 'Field', 'gravityformsvalidationalerts' ) . '</th>';
-		$body .= '<th>' . esc_html__( 'Message', 'gravityformsvalidationalerts' ) . '</th>';
-		$body .= '</tr>';
+		$vars = array(
+			'alert'            => $alert,
+			'lang'             => esc_attr( get_bloginfo( 'language' ) ),
+			'site_name'        => get_bloginfo( 'name' ),
+			'heading'          => sprintf(
+				/* translators: %s: form title. */
+				__( 'Validation failure: %s', 'gravityformsvalidationalerts' ),
+				$event['form_title']
+			),
+			'intro_html'       => sprintf(
+				/* translators: 1: linked form title and ID. */
+				__( 'A submission of %1$s failed validation.', 'gravityformsvalidationalerts' ),
+				'<a href="' . esc_url( $entries_url ) . '">' . esc_html( $event['form_title'] ) . ' ID #' . (int) $event['form_id'] . '</a>'
+			),
+			'intro_text'       => sprintf(
+				/* translators: 1: form title and ID. */
+				__( 'A submission of %1$s failed validation.', 'gravityformsvalidationalerts' ),
+				$event['form_title'] . ' ID #' . (int) $event['form_id']
+			),
+			'meta'             => array(
+				'time'    => wp_date( 'Y-m-d H:i:s T', $event['time'] ),
+				'page'    => (int) $event['page'],
+				'context' => $event['context'],
+			),
+			'failed_fields'    => $event['failed_fields'],
+			'submitted_values' => $event['submitted_values'],
+			'entries_url'      => $entries_url,
+			'labels'           => array(
+				'time_label'        => esc_html__( 'Time:', 'gravityformsvalidationalerts' ),
+				'page_label'        => esc_html__( 'Page:', 'gravityformsvalidationalerts' ),
+				'context_label'     => esc_html__( 'Context:', 'gravityformsvalidationalerts' ),
+				'field'             => esc_html__( 'Field', 'gravityformsvalidationalerts' ),
+				'message'           => esc_html__( 'Message', 'gravityformsvalidationalerts' ),
+				'value'             => esc_html__( 'Value', 'gravityformsvalidationalerts' ),
+				'submitted_values'  => esc_html__( 'Submitted values (collected before validation failed):', 'gravityformsvalidationalerts' ),
+				'suppressed_notice' => $suppressed_notice,
+				'view_entries'      => esc_html__( 'View this entry in Gravity Forms', 'gravityformsvalidationalerts' ),
+			),
+			'colors'           => $this->get_email_colors( $alert ),
+		);
 
-		foreach ( $event['failed_fields'] as $failed ) {
-			$body .= '<tr>';
-			$body .= '<td>' . esc_html( $failed['label'] ) . ' (ID ' . esc_html( $failed['id'] ) . ')</td>';
-			$body .= '<td>' . esc_html( $failed['message'] ) . '</td>';
-			$body .= '</tr>';
-		}
+		/**
+		 * Filters the data handed to the alert email template before rendering.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param array $vars  The template data (see Email_Renderer::render()).
+		 * @param array $alert The alert context: type (single|digest) plus event data.
+		 */
+		$vars = apply_filters( 'gform_validationalerts_email_template_vars', $vars, $alert );
 
-		$body .= '</table>';
+		$renderer = $this->addon->email_renderer();
 
-		if ( ! empty( $event['submitted_values'] ) ) {
-			$body .= '<p>' . esc_html__( 'Submitted values (collected before validation failed):', 'gravityformsvalidationalerts' ) . '</p>';
-			$body .= '<table border="1" cellpadding="6" cellspacing="0"><tr>';
-			$body .= '<th>' . esc_html__( 'Field', 'gravityformsvalidationalerts' ) . '</th>';
-			$body .= '<th>' . esc_html__( 'Value', 'gravityformsvalidationalerts' ) . '</th>';
-			$body .= '</tr>';
-
-			foreach ( $event['submitted_values'] as $submitted ) {
-				$body .= '<tr>';
-				$body .= '<td>' . esc_html( $submitted['label'] ) . ' (ID ' . esc_html( $submitted['id'] ) . ')</td>';
-				$body .= '<td>' . esc_html( $submitted['value'] ) . '</td>';
-				$body .= '</tr>';
-			}
-
-			$body .= '</table>';
-		}
-
-		if ( $suppressed > 0 ) {
-			$body .= '<p>' . sprintf(
-				/* translators: %d: number of suppressed alerts. */
-				esc_html( _n( '%d alert for this form was suppressed since the last alert.', '%d alerts for this form were suppressed since the last alert.', $suppressed, 'gravityformsvalidationalerts' ) ),
-				$suppressed
-			) . '</p>';
-		}
-
-		return $body;
+		return array(
+			'html' => $renderer->render( 'single', $vars ),
+			'text' => $renderer->render_text( 'single', $vars ),
+		);
 	}
 
 	/**
-	 * Builds the HTML email body for a digest alert.
+	 * Builds the HTML + plain-text email bodies for a digest alert, via the
+	 * "Modern" template (see Email_Renderer).
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -359,51 +377,112 @@ class Alert_Dispatcher {
 	 * @param array $fields   Per-field failure tallies from aggregate_fields().
 	 * @param array $period   Start and end timestamps of the digest period.
 	 * @param int   $overflow This form's failures dropped because the queue was full.
+	 * @param array $alert    The alert context: type (single|digest) plus event data.
 	 *
-	 * @return string
+	 * @return array {
+	 *     @type string $html The HTML email body.
+	 *     @type string $text The plain-text alternative body.
+	 * }
 	 */
-	private function get_digest_email_body( $first, $events, $fields, $period, $overflow ) {
+	private function get_digest_email_body( $first, $events, $fields, $period, $overflow, $alert ) {
 		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $first['form_id'] );
 
-		$body = '<p>' . sprintf(
-			/* translators: 1: number of failures, 2: linked form title, 3: form ID. */
-			_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', count( $events ), 'gravityformsvalidationalerts' ),
-			count( $events ),
-			'<a href="' . esc_url( $edit_url ) . '">' . esc_html( $first['form_title'] ) . '</a>',
-			$first['form_id']
-		) . '</p>';
-		$body .= '<p>' . sprintf(
-			/* translators: 1: period start, 2: period end. */
-			esc_html__( 'Period: %1$s to %2$s', 'gravityformsvalidationalerts' ),
-			esc_html( wp_date( 'Y-m-d H:i:s T', $period[0] ) ),
-			esc_html( wp_date( 'Y-m-d H:i:s T', $period[1] ) )
-		) . '</p>';
+		$overflow_notice = $overflow > 0 ? sprintf(
+			/* translators: %d: number of unrecorded failures. */
+			esc_html( _n( '%d additional failure for this form was not recorded because the digest queue was full.', '%d additional failures for this form were not recorded because the digest queue was full.', $overflow, 'gravityformsvalidationalerts' ) ),
+			$overflow
+		) : '';
 
-		$body .= '<table border="1" cellpadding="6" cellspacing="0"><tr>';
-		$body .= '<th>' . esc_html__( 'Field', 'gravityformsvalidationalerts' ) . '</th>';
-		$body .= '<th>' . esc_html__( 'Failures', 'gravityformsvalidationalerts' ) . '</th>';
-		$body .= '<th>' . esc_html__( 'Most Recent Message', 'gravityformsvalidationalerts' ) . '</th>';
-		$body .= '</tr>';
+		$vars = array(
+			'alert'        => $alert,
+			'lang'         => esc_attr( get_bloginfo( 'language' ) ),
+			'site_name'    => get_bloginfo( 'name' ),
+			'heading'      => sprintf(
+				/* translators: %s: form title. */
+				__( 'Validation digest: %s', 'gravityformsvalidationalerts' ),
+				$first['form_title']
+			),
+			'intro_html'   => sprintf(
+				/* translators: 1: number of failures, 2: linked form title, 3: form ID. */
+				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', count( $events ), 'gravityformsvalidationalerts' ),
+				count( $events ),
+				'<a href="' . esc_url( $edit_url ) . '">' . esc_html( $first['form_title'] ) . '</a>',
+				(int) $first['form_id']
+			),
+			'intro_text'   => sprintf(
+				/* translators: 1: number of failures, 2: form title, 3: form ID. */
+				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', count( $events ), 'gravityformsvalidationalerts' ),
+				count( $events ),
+				$first['form_title'],
+				(int) $first['form_id']
+			),
+			'period_start' => wp_date( 'Y-m-d H:i:s T', $period[0] ),
+			'period_end'   => wp_date( 'Y-m-d H:i:s T', $period[1] ),
+			'fields'       => $fields,
+			'edit_url'     => $edit_url,
+			'labels'       => array(
+				'period_label'        => esc_html__( 'Period:', 'gravityformsvalidationalerts' ),
+				'period_to'           => esc_html__( 'to', 'gravityformsvalidationalerts' ),
+				'field'               => esc_html__( 'Field', 'gravityformsvalidationalerts' ),
+				'failures'            => esc_html__( 'Failures', 'gravityformsvalidationalerts' ),
+				'most_recent_message' => esc_html__( 'Most Recent Message', 'gravityformsvalidationalerts' ),
+				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
+				'overflow_notice'     => $overflow_notice,
+			),
+			'colors'       => $this->get_email_colors( $alert ),
+		);
 
-		foreach ( $fields as $field ) {
-			$body .= '<tr>';
-			$body .= '<td>' . esc_html( $field['label'] ) . ' (ID ' . esc_html( $field['id'] ) . ')</td>';
-			$body .= '<td>' . (int) $field['count'] . '</td>';
-			$body .= '<td>' . esc_html( $field['last_message'] ) . '</td>';
-			$body .= '</tr>';
+		/** This filter is documented in includes/class-alert-dispatcher.php */
+		$vars = apply_filters( 'gform_validationalerts_email_template_vars', $vars, $alert );
+
+		$renderer = $this->addon->email_renderer();
+
+		return array(
+			'html' => $renderer->render( 'digest', $vars ),
+			'text' => $renderer->render_text( 'digest', $vars ),
+		);
+	}
+
+	/**
+	 * Returns the color palette for alert email templates: Email_Renderer's
+	 * defaults (matching Gravity Forms' own Orbital theme tokens), filtered,
+	 * then sanitized back to valid hex colors — the palette is echoed directly
+	 * into inline style="" attributes, so a filter returning something other
+	 * than a color (e.g. "red; background:url(javascript:..)") is dropped back
+	 * to the default for that key rather than used as-is.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $alert The alert context: type (single|digest) plus event data.
+	 *
+	 * @return array
+	 */
+	private function get_email_colors( $alert ) {
+		$defaults = $this->addon->email_renderer()->default_colors();
+
+		/**
+		 * Filters the color palette used by the bundled alert email template.
+		 *
+		 * @since 0.1.0-alpha.1
+		 *
+		 * @param array $colors The color palette: primary, primary_contrast, secondary,
+		 *                      secondary_contrast, danger, danger_contrast, success,
+		 *                      success_contrast, text, text_heading, border, background.
+		 * @param array $alert  The alert context: type (single|digest) plus event data.
+		 */
+		$colors = apply_filters( 'gform_validationalerts_email_colors', $defaults, $alert );
+
+		if ( ! is_array( $colors ) ) {
+			return $defaults;
 		}
 
-		$body .= '</table>';
-
-		if ( $overflow > 0 ) {
-			$body .= '<p>' . sprintf(
-				/* translators: %d: number of unrecorded failures. */
-				esc_html( _n( '%d additional failure for this form was not recorded because the digest queue was full.', '%d additional failures for this form were not recorded because the digest queue was full.', $overflow, 'gravityformsvalidationalerts' ) ),
-				$overflow
-			) . '</p>';
+		foreach ( $defaults as $key => $default ) {
+			if ( empty( $colors[ $key ] ) || ! sanitize_hex_color( $colors[ $key ] ) ) {
+				$colors[ $key ] = $default;
+			}
 		}
 
-		return $body;
+		return $colors;
 	}
 
 	/**
@@ -411,9 +490,9 @@ class Alert_Dispatcher {
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @param array  $to      The recipient email addresses.
+	 * @param array $to      The recipient email addresses.
 	 * @param string $subject The email subject.
-	 * @param string $body    The HTML email body.
+	 * @param array  $body    { @type string $html The HTML body. @type string $text The plain-text alternative. }
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
 	 *
 	 * @return bool Whether wp_mail() reported success.
@@ -437,7 +516,8 @@ class Alert_Dispatcher {
 		 * @param string $body  The HTML email body.
 		 * @param array  $alert The alert context: type (single|digest) plus event data.
 		 */
-		$body = apply_filters( 'gform_validationalerts_email_body', $body, $alert );
+		$html = apply_filters( 'gform_validationalerts_email_body', $body['html'], $alert );
+		$text = $body['text'];
 
 		$headers = array( 'Content-Type: text/html; charset=UTF-8' );
 
@@ -476,7 +556,18 @@ class Alert_Dispatcher {
 				: sprintf( 'From: %s', $from_email );
 		}
 
-		$sent = wp_mail( $to, $subject, $body, $headers );
+		// Sets a plain-text AltBody so the message is genuinely multipart/alternative
+		// (wp_mail()/PHPMailer default to HTML-only otherwise, which trips
+		// SpamAssassin's MIME_HTML_ONLY rule and leaves plain-text clients with
+		// nothing to render). Scoped narrowly to this one wp_mail() call, not left
+		// attached for the rest of the request.
+		$set_alt_body = static function ( $phpmailer ) use ( $text ) {
+			$phpmailer->AltBody = $text;
+		};
+
+		add_action( 'phpmailer_init', $set_alt_body );
+		$sent = wp_mail( $to, $subject, $html, $headers );
+		remove_action( 'phpmailer_init', $set_alt_body );
 
 		$this->addon->log_debug( 'Alert_Dispatcher::send_email()' . sprintf( ': wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
 
