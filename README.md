@@ -113,6 +113,7 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 - The digest queue holds up to 100 events per form between sends, so one busy form can't crowd out others; further failures are counted per form and reported as `overflow` in that form's next digest (only when greater than 0).
 - Alert activity is written to the Gravity Forms log (Forms → Settings → Logging → Validation Alerts).
 - If a webhook URL (global default or form override) looks like Discord, Slack, ntfy, Google Chat, or Microsoft Teams, both the plugin settings page and the form's Validation Alerts tab show a notice naming the filter needed to reshape the payload for that service — see `docs/webhook-formatting.md` for ready-to-use examples. The plugin always sends its own JSON payload otherwise; these services reject it unless a `gform_validationalerts_webhook_payload`/`gform_validationalerts_webhook_args` filter reshapes it first.
+- A failed "Send Test" points at the Validation Alerts log, which records the endpoint's response but not the payload that was sent. For a webhook URL that isn't one of the recognized services above, the failure message also names the reshaping filters, since there's no other on-screen hint for a custom endpoint; a recognized service skips this (the notice above already covers it).
 
 ### Enabling and disabling alerts
 

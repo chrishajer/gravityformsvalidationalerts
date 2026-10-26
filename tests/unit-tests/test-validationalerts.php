@@ -367,6 +367,43 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_log_guidance_adds_filter_pointer_for_unmatched_webhook_url() {
+		$method = new ReflectionMethod( $this->addon, 'get_log_guidance_html' );
+		$method->setAccessible( true );
+
+		$html = $method->invoke( $this->addon, 'https://example.com/my-own-endpoint' );
+
+		$this->assertStringContainsString( 'gform_validationalerts_webhook_payload', $html );
+		$this->assertStringContainsString( 'gform_validationalerts_webhook_args', $html );
+	}
+
+	/**
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_log_guidance_omits_filter_pointer_for_known_service_url() {
+		$method = new ReflectionMethod( $this->addon, 'get_log_guidance_html' );
+		$method->setAccessible( true );
+
+		$html = $method->invoke( $this->addon, 'https://discord.com/api/webhooks/1/2' );
+
+		$this->assertStringNotContainsString( 'gform_validationalerts_webhook_payload', $html );
+	}
+
+	/**
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_log_guidance_omits_filter_pointer_for_email_test() {
+		$method = new ReflectionMethod( $this->addon, 'get_log_guidance_html' );
+		$method->setAccessible( true );
+
+		$html = $method->invoke( $this->addon, null );
+
+		$this->assertStringNotContainsString( 'gform_validationalerts_webhook_payload', $html );
+	}
+
+	/**
 	 * Short-circuits wp_remote_post() with a canned 200 response.
 	 *
 	 * @since 0.1.0-alpha.1

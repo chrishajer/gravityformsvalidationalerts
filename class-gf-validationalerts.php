@@ -776,7 +776,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		wp_send_json_error(
 			array(
-				'message' => $message . ' ' . $this->get_log_guidance_html(),
+				'message' => $message . ' ' . $this->get_log_guidance_html( 'webhook' === $channel ? $url : null ),
 			)
 		);
 	}
@@ -787,26 +787,48 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * Never tells someone to "check the log" without saying where, or points at Logging
 	 * settings that wouldn't actually have anything in them.
 	 *
+	 * For a webhook failure against a URL that didn't match a known chat/notification
+	 * service, also points at the reshaping filters: the log only records the endpoint's
+	 * response, never the payload sent, so someone whose own endpoint rejects the default
+	 * JSON has no other way to find the fix. Skipped for a known service (Discord, Slack,
+	 * etc.) since get_webhook_service_notice_markup() already shows that same pointer
+	 * inline on the settings page — repeating it here would be redundant.
+	 *
 	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string|null $webhook_url The webhook URL that was tested, or null for an email test.
 	 *
 	 * @return string HTML.
 	 */
-	private function get_log_guidance_html() {
+	private function get_log_guidance_html( $webhook_url = null ) {
 		$logging_url = admin_url( 'admin.php?page=gf_settings&subview=gravityformslogging' );
 
 		if ( ! class_exists( '\GFLogging' ) || ! \GFLogging::is_enabled( $this->get_slug() ) ) {
-			return sprintf(
+			$html = sprintf(
 				/* translators: %s: link text "Logging settings". */
 				esc_html__( 'Logging for Validation Alerts is currently off, so no further detail was recorded for this attempt. Turn it on under %s to see the full response next time.', 'gravityformsvalidationalerts' ),
 				'<a href="' . esc_url( $logging_url ) . '">' . esc_html__( 'Logging settings', 'gravityformsvalidationalerts' ) . '</a>'
 			);
+		} else {
+			$html = sprintf(
+				/* translators: %s: link text "Logging settings". */
+				esc_html__( 'See the Validation Alerts log under %s for the full response — note that it records the endpoint\'s response, not the payload that was sent.', 'gravityformsvalidationalerts' ),
+				'<a href="' . esc_url( $logging_url ) . '">' . esc_html__( 'Logging settings', 'gravityformsvalidationalerts' ) . '</a>'
+			);
 		}
 
-		return sprintf(
-			/* translators: %s: link text "Logging settings". */
-			esc_html__( 'See the Validation Alerts log under %s for the full response.', 'gravityformsvalidationalerts' ),
-			'<a href="' . esc_url( $logging_url ) . '">' . esc_html__( 'Logging settings', 'gravityformsvalidationalerts' ) . '</a>'
-		);
+		if ( null !== $webhook_url && '' === $this->detect_known_webhook_service( $webhook_url ) ) {
+			$html .= ' ' . sprintf(
+				// Translators: 1. Filter name "gform_validationalerts_webhook_payload", 2. Filter name "gform_validationalerts_webhook_args", 3. Opening link tag to the filter documentation, 4. Closing link tag.
+				esc_html__( 'If the endpoint expects something other than this plugin\'s default JSON payload, reshape it with the %1$s or %2$s filter — see %3$sthe filter documentation%4$s for examples.', 'gravityformsvalidationalerts' ),
+				'<code>gform_validationalerts_webhook_payload</code>',
+				'<code>gform_validationalerts_webhook_args</code>',
+				'<a href="' . esc_url( $this->get_filter_docs_url() ) . '" target="_blank" rel="noopener noreferrer">',
+				'</a>'
+			);
+		}
+
+		return $html;
 	}
 
 	/**
@@ -1454,16 +1476,25 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
+	 * Best-guess link to the filter documentation. labs.gravity.com doesn't have a
+	 * published page for this add-on yet, and no Labs add-on's live page currently
+	 * documents filter usage in any depth — the README's own "Developer hooks" section
+	 * (which this anchor targets) is what's actually ready today. Update this once the
+	 * real page and anchor exist.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return string
+	 */
+	private function get_filter_docs_url() {
+		return 'https://labs.gravity.com/downloads/validation-alerts/#developer-hooks';
+	}
+
+	/**
 	 * Renders a notice pointing to the right reshaping filter when a webhook URL field's
 	 * current value matches a known chat/notification service, so someone whose test
 	 * alert fails (or whose message arrives malformed, e.g. ntfy accepting raw JSON as a
 	 * plain-text body) finds the fix without reading logs.
-	 *
-	 * Best-guess documentation link: labs.gravity.com doesn't have a published page for
-	 * this add-on yet, and no Labs add-on's live page currently documents filter usage in
-	 * any depth — the README's own "Developer hooks" section (which this anchor targets)
-	 * is what's actually ready today. Update the URL below once the real page and anchor
-	 * exist.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -1479,7 +1510,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		$service  = $this->get_known_webhook_services()[ $slug ];
-		$docs_url = 'https://labs.gravity.com/downloads/validation-alerts/#developer-hooks';
+		$docs_url = $this->get_filter_docs_url();
 
 		return '<div class="alert warning" role="alert">' . sprintf(
 			// Translators: 1. Service name (e.g. "Discord"), 2. Filter name, 3. Opening link tag to the filter documentation, 4. Closing link tag.
