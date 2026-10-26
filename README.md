@@ -112,6 +112,7 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 - Immediate- and rate-limit-mode webhook alerts are dispatched via WP-Cron, not synchronously during submission (see "Known limitations" below for retry/timing details); digest mode was already off the request path entirely.
 - The digest queue holds up to 100 events per form between sends, so one busy form can't crowd out others; further failures are counted per form and reported as `overflow` in that form's next digest (only when greater than 0).
 - Alert activity is written to the Gravity Forms log (Forms → Settings → Logging → Validation Alerts).
+- If a webhook URL (global default or form override) looks like Discord, Slack, ntfy, Google Chat, or Microsoft Teams, both the plugin settings page and the form's Validation Alerts tab show a notice naming the filter needed to reshape the payload for that service — see `docs/webhook-formatting.md` for ready-to-use examples. The plugin always sends its own JSON payload otherwise; these services reject it unless a `gform_validationalerts_webhook_payload`/`gform_validationalerts_webhook_args` filter reshapes it first.
 
 ### Enabling and disabling alerts
 

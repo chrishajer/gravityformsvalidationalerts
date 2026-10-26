@@ -308,6 +308,65 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array[] Each row: webhook URL, expected detected service slug ('' for none).
+	 */
+	public function known_webhook_service_urls() {
+		return array(
+			'discord'                 => array( 'https://discord.com/api/webhooks/123/abc', 'discord' ),
+			'discord subdomain'       => array( 'https://ptb.discord.com/api/webhooks/123/abc', 'discord' ),
+			'slack'                   => array( 'https://hooks.slack.com/services/T0/B0/xyz', 'slack' ),
+			'ntfy'                    => array( 'https://ntfy.sh/my-topic', 'ntfy' ),
+			'google chat'             => array( 'https://chat.googleapis.com/v1/spaces/AAA/messages', 'google_chat' ),
+			'teams workflow'          => array( 'https://prod-01.westus.logic.azure.com/workflows/abc123', 'teams' ),
+			'teams wrong path'        => array( 'https://prod-01.westus.logic.azure.com/other/abc123', '' ),
+			'lookalike host suffix'   => array( 'https://evil-discord.com.attacker.net/webhooks/1', '' ),
+			'generic webhook'         => array( 'https://example.com/webhooks/validation-alerts', '' ),
+			'blank'                   => array( '', '' ),
+		);
+	}
+
+	/**
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @dataProvider known_webhook_service_urls
+	 *
+	 * @param string $url      Webhook URL under test.
+	 * @param string $expected Expected service slug.
+	 */
+	public function test_detect_known_webhook_service( $url, $expected ) {
+		$method = new ReflectionMethod( $this->addon, 'detect_known_webhook_service' );
+		$method->setAccessible( true );
+
+		$this->assertSame( $expected, $method->invoke( $this->addon, $url ) );
+	}
+
+	/**
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_service_notice_names_the_filter_and_links_to_docs() {
+		$method = new ReflectionMethod( $this->addon, 'get_webhook_service_notice_markup' );
+		$method->setAccessible( true );
+
+		$html = $method->invoke( $this->addon, 'https://discord.com/api/webhooks/123/abc' );
+
+		$this->assertStringContainsString( 'Discord', $html );
+		$this->assertStringContainsString( 'gform_validationalerts_webhook_payload', $html );
+		$this->assertStringContainsString( 'href="https://labs.gravity.com/downloads/validation-alerts/#developer-hooks"', $html );
+	}
+
+	/**
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_service_notice_is_blank_for_unknown_url() {
+		$method = new ReflectionMethod( $this->addon, 'get_webhook_service_notice_markup' );
+		$method->setAccessible( true );
+
+		$this->assertSame( '', $method->invoke( $this->addon, 'https://example.com/webhooks/validation-alerts' ) );
+	}
+
+	/**
 	 * Short-circuits wp_remote_post() with a canned 200 response.
 	 *
 	 * @since 0.1.0-alpha.1

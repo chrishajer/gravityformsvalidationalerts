@@ -488,6 +488,17 @@ class GF_Validation_Alerts extends \GFAddOn {
 						),
 					),
 					array(
+						'name'       => 'webhook_service_hint',
+						'type'       => 'html',
+						'html'       => $this->get_webhook_service_notice_markup( $this->get_plugin_setting( 'webhook_url' ) ),
+						'dependency' => array(
+							'live'   => true,
+							'fields' => array(
+								array( 'field' => 'webhook_enabled' ),
+							),
+						),
+					),
+					array(
 						'name'       => 'send_test_webhook_tools',
 						'type'       => 'html',
 						'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
@@ -826,6 +837,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$default_enabled  = $this->get_plugin_setting( 'default_enabled' );
 		$default_value    = ( $default_enabled === null ) ? '1' : $default_enabled;
 		$settings_url     = esc_url( admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ) );
+		$form_settings    = $this->get_form_settings( $form );
 		$enabled_only_dep = array(
 			'live'   => true,
 			'fields' => array(
@@ -948,6 +960,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency'          => $enabled_only_dep,
 			);
 			$webhook_fields[] = array(
+				'name'       => 'webhook_service_hint',
+				'type'       => 'html',
+				'html'       => $this->get_webhook_service_notice_markup( rgar( $form_settings, 'webhook_url' ) ),
+				'dependency' => $enabled_only_dep,
+			);
+			$webhook_fields[] = array(
 				'name'       => 'send_test_webhook_tools',
 				'type'       => 'html',
 				'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
@@ -969,6 +987,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
 				'validation_callback' => array( $this, 'validate_webhook_url_required' ),
 				'dependency'          => array(
+					'live'   => true,
+					'fields' => array(
+						array( 'field' => 'enabled' ),
+						array( 'field' => 'override_webhook' ),
+					),
+				),
+			);
+			$webhook_fields[] = array(
+				'name'       => 'webhook_service_hint',
+				'type'       => 'html',
+				'html'       => $this->get_webhook_service_notice_markup( rgar( $form_settings, 'webhook_url' ) ),
+				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
 						array( 'field' => 'enabled' ),
@@ -1345,6 +1375,120 @@ class GF_Validation_Alerts extends \GFAddOn {
 		 * @param string $value    The webhook URL.
 		 */
 		return (bool) apply_filters( 'gform_validationalerts_is_valid_webhook_url', $is_valid, $value );
+	}
+
+	/**
+	 * Chat/notification services whose webhooks reject this plugin's default JSON payload
+	 * unless reshaped by a filter (see docs/webhook-formatting.md). Keyed by a stable
+	 * internal slug, not the translated label, so detection stays correct regardless of
+	 * the current locale.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array<string, array{label: string, filter: string, host: string}>
+	 */
+	private function get_known_webhook_services() {
+		return array(
+			'discord'     => array(
+				'label'  => __( 'Discord', 'gravityformsvalidationalerts' ),
+				'filter' => 'gform_validationalerts_webhook_payload',
+				'host'   => 'discord.com',
+			),
+			'slack'       => array(
+				'label'  => __( 'Slack', 'gravityformsvalidationalerts' ),
+				'filter' => 'gform_validationalerts_webhook_payload',
+				'host'   => 'hooks.slack.com',
+			),
+			'ntfy'        => array(
+				'label'  => __( 'ntfy', 'gravityformsvalidationalerts' ),
+				'filter' => 'gform_validationalerts_webhook_args',
+				'host'   => 'ntfy.sh',
+			),
+			'google_chat' => array(
+				'label'  => __( 'Google Chat', 'gravityformsvalidationalerts' ),
+				'filter' => 'gform_validationalerts_webhook_payload',
+				'host'   => 'chat.googleapis.com',
+			),
+			'teams'       => array(
+				'label'  => __( 'Microsoft Teams', 'gravityformsvalidationalerts' ),
+				'filter' => 'gform_validationalerts_webhook_payload',
+				'host'   => 'logic.azure.com',
+			),
+		);
+	}
+
+	/**
+	 * Detects whether a webhook URL points at a known chat/notification service that
+	 * rejects this plugin's default JSON payload unless reshaped by a filter.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $url Webhook URL (global default or per-form override).
+	 *
+	 * @return string Service slug (a key from get_known_webhook_services()), or '' if the
+	 *                URL doesn't match a known service.
+	 */
+	private function detect_known_webhook_service( $url ) {
+		$host = strtolower( (string) wp_parse_url( $url, PHP_URL_HOST ) );
+
+		if ( '' === $host ) {
+			return '';
+		}
+
+		foreach ( $this->get_known_webhook_services() as $slug => $service ) {
+			if ( 'teams' === $slug ) {
+				// Teams Workflows webhooks live on a region-specific logic.azure.com host; path is the stable signal.
+				$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+				if ( false !== strpos( $host, $service['host'] ) && false !== strpos( $path, '/workflows/' ) ) {
+					return $slug;
+				}
+				continue;
+			}
+
+			if ( $host === $service['host'] || '.' . $service['host'] === substr( $host, -strlen( '.' . $service['host'] ) ) ) {
+				return $slug;
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * Renders a notice pointing to the right reshaping filter when a webhook URL field's
+	 * current value matches a known chat/notification service, so someone whose test
+	 * alert fails (or whose message arrives malformed, e.g. ntfy accepting raw JSON as a
+	 * plain-text body) finds the fix without reading logs.
+	 *
+	 * Best-guess documentation link: labs.gravity.com doesn't have a published page for
+	 * this add-on yet, and no Labs add-on's live page currently documents filter usage in
+	 * any depth — the README's own "Developer hooks" section (which this anchor targets)
+	 * is what's actually ready today. Update the URL below once the real page and anchor
+	 * exist.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $url The webhook URL field's current saved value.
+	 *
+	 * @return string Notice markup, or '' if the URL doesn't match a known service.
+	 */
+	private function get_webhook_service_notice_markup( $url ) {
+		$slug = $this->detect_known_webhook_service( $url );
+
+		if ( '' === $slug ) {
+			return '';
+		}
+
+		$service  = $this->get_known_webhook_services()[ $slug ];
+		$docs_url = 'https://labs.gravity.com/downloads/validation-alerts/#developer-hooks';
+
+		return '<div class="alert warning" role="alert">' . sprintf(
+			// Translators: 1. Service name (e.g. "Discord"), 2. Filter name, 3. Opening link tag to the filter documentation, 4. Closing link tag.
+			esc_html__( '%1$s expects its own message format and will reject this plugin\'s default JSON payload. Use the %2$s filter to reshape it — see %3$sthe filter documentation%4$s for ready-to-use examples.', 'gravityformsvalidationalerts' ),
+			esc_html( $service['label'] ),
+			'<code>' . esc_html( $service['filter'] ) . '</code>',
+			sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer">', esc_url( $docs_url ) ),
+			'</a>'
+		) . '</div>';
 	}
 
 	// # VALIDATION LISTENER -------------------------------------------------------------------------------------------
