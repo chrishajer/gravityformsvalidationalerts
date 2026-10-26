@@ -812,7 +812,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		} else {
 			$html = sprintf(
 				/* translators: %s: link text "Logging settings". */
-				esc_html__( 'See the Validation Alerts log under %s for the full response — note that it records the endpoint\'s response, not the payload that was sent.', 'gravityformsvalidationalerts' ),
+				esc_html__( 'See the Validation Alerts log under %s for the full response.', 'gravityformsvalidationalerts' ),
 				'<a href="' . esc_url( $logging_url ) . '">' . esc_html__( 'Logging settings', 'gravityformsvalidationalerts' ) . '</a>'
 			);
 		}

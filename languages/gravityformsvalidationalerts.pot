@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-26T14:17:06+00:00\n"
+"POT-Creation-Date: 2026-10-26T14:18:52+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -236,7 +236,7 @@ msgstr ""
 #. translators: %s: link text "Logging settings".
 #: class-gf-validationalerts.php:815
 #, php-format
-msgid "See the Validation Alerts log under %s for the full response — note that it records the endpoint's response, not the payload that was sent."
+msgid "See the Validation Alerts log under %s for the full response."
 msgstr ""
 
 #. Translators: 1. Filter name "gform_validationalerts_webhook_payload", 2. Filter name "gform_validationalerts_webhook_args", 3. Opening link tag to the filter documentation, 4. Closing link tag.
