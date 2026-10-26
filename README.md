@@ -129,26 +129,12 @@ Filters (each receives an `$alert` context array where noted — `type` is `sing
 |---|---|---|
 | `gform_validationalerts_event` | `( $event, $form, $context )` | Modify the event record (add/remove fields, redact values) before throttling. |
 | `gform_validationalerts_skip_alert` | `( false, $event, $form )` | Return `true` to suppress the alert entirely. |
-| `gform_validationalerts_destinations` | `( $destinations, $form )` | Modify the resolved email recipients / webhook URL per form. |
 | `gform_validationalerts_email_subject` | `( $subject, $alert )` | Customize the alert email subject. |
 | `gform_validationalerts_email_body` | `( $body, $alert )` | Customize the alert email HTML body. |
 | `gform_validationalerts_email_from` | `( '', $alert )` | Set the From email address for alert emails specifically. Unfiltered (empty string), alert emails carry no From header at all and use whatever `wp_mail()` defaults to — WordPress core's own default (`wordpress@{site domain}`) or whatever an SMTP plugin overrides that to for all mail on the site. |
 | `gform_validationalerts_email_from_name` | `( '', $alert )` | Set the From display name for alert emails. Only takes effect when a From email address is also set, via the filter above. |
 | `gform_validationalerts_webhook_payload` | `( $payload, $url, $alert )` | Customize the JSON payload, e.g. reshape it for Discord, Slack, Google Chat, or Teams ([examples](docs/webhook-formatting.md)). |
 | `gform_validationalerts_webhook_args` | `( $args, $url, $payload )` | Customize `wp_remote_post()` args: auth headers, timeout, or a non-JSON body such as ntfy's ([examples](docs/webhook-formatting.md)). |
-| `gform_validationalerts_email_rate_limit_cooldown_choices` | `( $choices )` | Add/override the Cooldown dropdown options on the Email Alert Frequency settings. Values are cooldown lengths in seconds. |
-| `gform_validationalerts_webhook_rate_limit_cooldown_choices` | `( $choices )` | Add/override the Cooldown dropdown options on the Webhook Alert Frequency settings. Values are cooldown lengths in seconds. |
-| `gform_validationalerts_email_digest_interval_choices` | `( $choices )` | Add/override the Digest Interval dropdown options on the Email Alert Frequency settings. Values must be a valid WP-Cron schedule name (a WP core schedule, the plugin's own `gfva_fifteen_minutes`, or one registered via your own `cron_schedules` filter). |
-| `gform_validationalerts_webhook_digest_interval_choices` | `( $choices )` | Add/override the Digest Interval dropdown options on the Webhook Alert Frequency settings. Values must be a valid WP-Cron schedule name (a WP core schedule, the plugin's own `gfva_fifteen_minutes`, or one registered via your own `cron_schedules` filter). |
-| `gform_validationalerts_is_valid_email_recipient` | `( $is_valid, $entry )` | Runs on each comma-separated entry of an email recipient setting (settings-page validation and destination resolution both use this). Return `true` to accept a custom format beyond a plain email address. |
-| `gform_validationalerts_is_valid_webhook_url` | `( $is_valid, $value )` | Filters whether a webhook URL setting is considered valid, on top of the built-in `GFCommon::is_valid_url()` + `https` scheme check. Applies to both settings screens and is re-checked at send time, so returning `true` here is how to allow a plain `http://` endpoint (e.g. local testing). |
-| `gform_validationalerts_show_labs_notice` | `( true )` | Return `false` to hide the "not covered by official support" Labs alert at the top of the plugin settings page. |
-
-The Labs alert can't be dismissed, matching other Labs add-ons. To hide it, add this to your site (e.g. via the Code Snippets plugin):
-
-```php
-add_filter( 'gform_validationalerts_show_labs_notice', '__return_false' );
-```
 
 Action:
 
