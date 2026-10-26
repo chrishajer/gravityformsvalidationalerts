@@ -32,5 +32,11 @@
   submits, and no validation alert fires. Added to README "Known
   limitations".
 
+- Before this repo moves to the `gravityforms` GitHub org: change
+  `composer.json`'s `authors` entry from `"Chris Hajer"` to `"Gravity Forms"`
+  (homepage `https://gravityforms.com`) to match the org convention. The
+  plugin header (`validationalerts.php`) already says `Author: Gravity
+  Forms` / `Author URI: https://gravityforms.com` and needs no change.
+
 See `docs/decisions.md` for design decisions that were considered and
 rejected (with reasoning), so they aren't re-proposed from scratch.
