@@ -1616,6 +1616,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		$destinations = $this->resolve_destinations( $settings, $form );
 
+		if ( $this->get_plugin_setting( 'webhook_enabled' ) && empty( $destinations['webhook_url'] ) ) {
+			$this->log_debug( 'GF_Validation_Alerts::maybe_alert()' . sprintf( ': Webhook alert not sent. Webhook alerts are enabled, but form #%d has no webhook URL and there is no global default.', rgar( $form, 'id' ) ) );
+		}
+
 		if ( empty( $destinations['email_to'] ) && empty( $destinations['webhook_url'] ) ) {
 			$this->log_debug( 'GF_Validation_Alerts::maybe_alert(): no alert destinations configured; skipping alert.' );
 
