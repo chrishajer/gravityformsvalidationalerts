@@ -38,5 +38,20 @@
   plugin header (`validationalerts.php`) already says `Author: Gravity
   Forms` / `Author URI: https://gravityforms.com` and needs no change.
 
+- Wire up the Gravity API update server/license product record for this
+  add-on (per the Labs handover checklist found in other add-ons' `LABS.md`
+  scaffold files, e.g. `gravityformsbasecamp`: "Coordinate with Nick on
+  Gravity API license verification and the update server product record").
+  Until this exists, WordPress has no way to detect or deliver new versions,
+  so the plugin falls back to the plain "Visit plugin site" link (from the
+  static `Plugin URI:` header) instead of "View details", and the native
+  "Enable auto-updates" toggle on the Plugins page is clickable but inert.
+- Once the update server above exists, add a "View details" modal: every
+  other Gravity Forms Labs add-on gets this link instead of "Visit plugin
+  site" once wired to the update server, which supplies the `plugins_api`
+  response (Description/Installation/FAQ/Changelog sections, likely built
+  from a `readme.txt`-equivalent at release time, not shipped in the plugin
+  zip itself).
+
 See `docs/decisions.md` for design decisions that were considered and
 rejected (with reasoning), so they aren't re-proposed from scratch.
