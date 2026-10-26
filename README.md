@@ -147,7 +147,7 @@ add_filter( 'gform_validationalerts_event', 'your_function_name', 10, 3 );
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `failed_fields`, `submitted_values`. |
+| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `source_url`, `failed_fields`, `submitted_values`. |
 | **$form** | array | The current form. |
 | **$context** | string | The submission context: `form-submit` or `api-submit`. |
 

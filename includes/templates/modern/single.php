@@ -43,7 +43,6 @@ $l = $vars['labels'];
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;line-height:1.6;color:<?php echo $c['text']; ?>;">
 <tr><td style="padding:2px 0;"><strong><?php echo $l['time_label']; ?></strong> <?php echo esc_html( $vars['meta']['time'] ); ?></td></tr>
 <tr><td style="padding:2px 0;"><strong><?php echo $l['page_label']; ?></strong> <?php echo (int) $vars['meta']['page']; ?></td></tr>
-<tr><td style="padding:2px 0;"><strong><?php echo $l['context_label']; ?></strong> <?php echo esc_html( $vars['meta']['context'] ); ?></td></tr>
 </table>
 
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
@@ -92,7 +91,13 @@ $l = $vars['labels'];
 </tr>
 <tr>
 <td style="padding:16px 24px;border-top:1px solid <?php echo $c['border']; ?>;">
-<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['site_name'] ); ?></p>
+<?php if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) : ?>
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['source_url_label']; ?> <a href="<?php echo esc_url( $vars['source_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['source_url'] ); ?></a></p>
+<?php elseif ( 'api-submit' === $vars['context'] ) : ?>
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['submitted_via_api']; ?></p>
+<?php else : ?>
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><a href="<?php echo esc_url( $vars['site_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['site_url'] ); ?></a></p>
+<?php endif; ?>
 </td>
 </tr>
 </table>

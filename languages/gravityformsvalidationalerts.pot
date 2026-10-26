@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-26T20:24:30+00:00\n"
+"POT-Creation-Date: 2026-10-26T20:59:21+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -145,7 +145,7 @@ msgstr ""
 
 #: class-gf-validationalerts.php:460
 #: class-gf-validationalerts.php:634
-#: class-gf-validationalerts.php:1811
+#: class-gf-validationalerts.php:1818
 msgid "Every 15 minutes"
 msgstr ""
 
@@ -392,7 +392,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of suppressed alerts.
-#: includes/class-alert-dispatcher.php:307
+#: includes/class-alert-dispatcher.php:306
 #, php-format
 msgid "%d alert for this form was suppressed since the last alert."
 msgid_plural "%d alerts for this form were suppressed since the last alert."
@@ -400,15 +400,15 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: form title.
-#: includes/class-alert-dispatcher.php:317
+#: includes/class-alert-dispatcher.php:318
 #, php-format
 msgid "Validation failure: %s"
 msgstr ""
 
 #. translators: 1: linked form title and ID.
 #. translators: 1: form title and ID.
-#: includes/class-alert-dispatcher.php:322
-#: includes/class-alert-dispatcher.php:327
+#: includes/class-alert-dispatcher.php:323
+#: includes/class-alert-dispatcher.php:328
 #, php-format
 msgid "A submission of %1$s failed validation."
 msgstr ""
@@ -422,28 +422,32 @@ msgid "Page:"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:341
-msgid "Context:"
-msgstr ""
-
-#: includes/class-alert-dispatcher.php:342
-#: includes/class-alert-dispatcher.php:428
+#: includes/class-alert-dispatcher.php:432
 msgid "Field"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:343
+#: includes/class-alert-dispatcher.php:342
 msgid "Message"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:344
+#: includes/class-alert-dispatcher.php:343
 msgid "Value"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:345
+#: includes/class-alert-dispatcher.php:344
 msgid "Submitted values (collected before validation failed):"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:347
+#: includes/class-alert-dispatcher.php:346
 msgid "View this entry in Gravity Forms"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:347
+msgid "Submitted from:"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:348
+msgid "Submitted via the Gravity Forms API."
 msgstr ""
 
 #. translators: %d: number of unrecorded failures.
@@ -455,37 +459,45 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: form title.
-#: includes/class-alert-dispatcher.php:404
+#: includes/class-alert-dispatcher.php:408
 #, php-format
 msgid "Validation digest: %s"
 msgstr ""
 
 #. translators: 1: number of failures, 2: linked form title, 3: form ID.
 #. translators: 1: number of failures, 2: form title, 3: form ID.
-#: includes/class-alert-dispatcher.php:409
-#: includes/class-alert-dispatcher.php:416
+#: includes/class-alert-dispatcher.php:413
+#: includes/class-alert-dispatcher.php:420
 #, php-format
 msgid "%1$d submission of %2$s (form #%3$d) failed validation."
 msgid_plural "%1$d submissions of %2$s (form #%3$d) failed validation."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-alert-dispatcher.php:426
+#: includes/class-alert-dispatcher.php:430
 msgid "Period:"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:427
+#: includes/class-alert-dispatcher.php:431
 msgid "to"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:429
+#: includes/class-alert-dispatcher.php:433
 msgid "Failures"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:430
+#: includes/class-alert-dispatcher.php:434
 msgid "Most Recent Message"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:431
+#: includes/class-alert-dispatcher.php:435
 msgid "Edit this form in Gravity Forms"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:437
+msgid "Last submitted from:"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:438
+msgid "Most recently submitted via the Gravity Forms API."
 msgstr ""

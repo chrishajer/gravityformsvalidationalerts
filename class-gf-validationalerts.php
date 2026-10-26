@@ -1617,7 +1617,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		 * @since 0.1.0-alpha.1
 		 *
 		 * @param array  $event   The event record: form_id, form_title, page, context, time,
-		 *                        failed_fields, submitted_values.
+		 *                        source_url, failed_fields, submitted_values.
 		 * @param array  $form    The current form.
 		 * @param string $context The submission context: form-submit or api-submit.
 		 */
@@ -1699,12 +1699,19 @@ class GF_Validation_Alerts extends \GFAddOn {
 			);
 		}
 
+		// Only a 'form-submit' context (a visitor on a page with the embedded form) has a
+		// meaningful source page. 'api-submit' (GF_API::submit_form(), REST API, etc.) has no
+		// browser page at all; GFFormsModel::get_current_page_url() would return the API
+		// endpoint itself in that case, which isn't a "submitted from" page and would mislead.
+		$source_url = 'form-submit' === $context ? \GFFormsModel::get_current_page_url() : '';
+
 		return array(
 			'form_id'          => (int) rgar( $form, 'id' ),
 			'form_title'       => (string) rgar( $form, 'title' ),
 			'page'             => (int) rgar( $validation_result, 'failed_validation_page' ),
 			'context'          => $context,
 			'time'             => time(),
+			'source_url'       => $source_url,
 			'failed_fields'    => $failed_fields,
 			'submitted_values' => $submitted_values,
 		);

@@ -310,7 +310,9 @@ class Alert_Dispatcher {
 		$vars = array(
 			'alert'            => $alert,
 			'lang'             => esc_attr( get_bloginfo( 'language' ) ),
-			'site_name'        => get_bloginfo( 'name' ),
+			'site_url'         => home_url( '/' ),
+			'source_url'       => isset( $event['source_url'] ) ? $event['source_url'] : '',
+			'context'          => $event['context'],
 			'heading'          => sprintf(
 				/* translators: %s: form title. */
 				__( 'Validation failure: %s', 'gravityformsvalidationalerts' ),
@@ -327,9 +329,8 @@ class Alert_Dispatcher {
 				$event['form_title'] . ' ID #' . (int) $event['form_id']
 			),
 			'meta'             => array(
-				'time'    => wp_date( 'Y-m-d H:i:s T', $event['time'] ),
-				'page'    => (int) $event['page'],
-				'context' => $event['context'],
+				'time' => wp_date( 'Y-m-d H:i:s T', $event['time'] ),
+				'page' => (int) $event['page'],
 			),
 			'failed_fields'    => $event['failed_fields'],
 			'submitted_values' => $event['submitted_values'],
@@ -337,13 +338,14 @@ class Alert_Dispatcher {
 			'labels'           => array(
 				'time_label'        => esc_html__( 'Time:', 'gravityformsvalidationalerts' ),
 				'page_label'        => esc_html__( 'Page:', 'gravityformsvalidationalerts' ),
-				'context_label'     => esc_html__( 'Context:', 'gravityformsvalidationalerts' ),
 				'field'             => esc_html__( 'Field', 'gravityformsvalidationalerts' ),
 				'message'           => esc_html__( 'Message', 'gravityformsvalidationalerts' ),
 				'value'             => esc_html__( 'Value', 'gravityformsvalidationalerts' ),
 				'submitted_values'  => esc_html__( 'Submitted values (collected before validation failed):', 'gravityformsvalidationalerts' ),
 				'suppressed_notice' => $suppressed_notice,
 				'view_entries'      => esc_html__( 'View this entry in Gravity Forms', 'gravityformsvalidationalerts' ),
+				'source_url_label'  => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
+				'submitted_via_api' => esc_html__( 'Submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
 			),
 			'colors'           => $this->get_email_colors( $alert ),
 		);
@@ -393,10 +395,14 @@ class Alert_Dispatcher {
 			$overflow
 		) : '';
 
+		$last = end( $events );
+
 		$vars = array(
 			'alert'        => $alert,
 			'lang'         => esc_attr( get_bloginfo( 'language' ) ),
-			'site_name'    => get_bloginfo( 'name' ),
+			'site_url'     => home_url( '/' ),
+			'source_url'   => isset( $last['source_url'] ) ? $last['source_url'] : '',
+			'context'      => $last['context'],
 			'heading'      => sprintf(
 				/* translators: %s: form title. */
 				__( 'Validation digest: %s', 'gravityformsvalidationalerts' ),
@@ -428,6 +434,8 @@ class Alert_Dispatcher {
 				'most_recent_message' => esc_html__( 'Most Recent Message', 'gravityformsvalidationalerts' ),
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'overflow_notice'     => $overflow_notice,
+				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
+				'submitted_via_api'   => esc_html__( 'Most recently submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
 			),
 			'colors'       => $this->get_email_colors( $alert ),
 		);

@@ -72,7 +72,13 @@ $l = $vars['labels'];
 </tr>
 <tr>
 <td style="padding:16px 24px;border-top:1px solid <?php echo $c['border']; ?>;">
-<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['site_name'] ); ?></p>
+<?php if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) : ?>
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['source_url_label']; ?> <a href="<?php echo esc_url( $vars['source_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['source_url'] ); ?></a></p>
+<?php elseif ( 'api-submit' === $vars['context'] ) : ?>
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['submitted_via_api']; ?></p>
+<?php else : ?>
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><a href="<?php echo esc_url( $vars['site_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['site_url'] ); ?></a></p>
+<?php endif; ?>
 </td>
 </tr>
 </table>

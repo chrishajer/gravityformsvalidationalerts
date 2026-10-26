@@ -256,7 +256,6 @@ class Email_Renderer {
 		$lines[] = '';
 		$lines[] = $vars['labels']['time_label'] . ' ' . $vars['meta']['time'];
 		$lines[] = $vars['labels']['page_label'] . ' ' . $vars['meta']['page'];
-		$lines[] = $vars['labels']['context_label'] . ' ' . $vars['meta']['context'];
 		$lines[] = '';
 
 		foreach ( $vars['failed_fields'] as $field ) {
@@ -278,6 +277,7 @@ class Email_Renderer {
 
 		$lines[] = '';
 		$lines[] = $vars['labels']['view_entries'] . ': ' . $vars['entries_url'];
+		$lines[] = $this->source_footer_line( $vars );
 
 		return implode( "\n", $lines );
 	}
@@ -307,7 +307,31 @@ class Email_Renderer {
 
 		$lines[] = '';
 		$lines[] = $vars['labels']['edit_form'] . ': ' . $vars['edit_url'];
+		$lines[] = $this->source_footer_line( $vars );
 
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Builds the single "where this came from" footer line shared by the single
+	 * and digest plain-text bodies: the source page for a form-submit event, an
+	 * API-submission notice for api-submit, or the site URL as a generic fallback.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $vars Data built by Alert_Dispatcher::get_single_email_body()/get_digest_email_body().
+	 *
+	 * @return string
+	 */
+	private function source_footer_line( $vars ) {
+		if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) {
+			return $vars['labels']['source_url_label'] . ' ' . $vars['source_url'];
+		}
+
+		if ( 'api-submit' === $vars['context'] ) {
+			return $vars['labels']['submitted_via_api'];
+		}
+
+		return $vars['site_url'];
 	}
 }

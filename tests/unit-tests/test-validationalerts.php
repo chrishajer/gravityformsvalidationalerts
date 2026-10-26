@@ -498,6 +498,75 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The footer should show the site's own URL, not the bare site name, and
+	 * should include the page URL the form was submitted from when the event
+	 * record has one.
+	 *
+	/**
+	 * When a form-submit event has a source_url, the footer shows "Submitted
+	 * from: {url}" only — not the bare site URL too, since that would be
+	 * redundant (the source page is on the same site in the normal case).
+	 *
+	 * Note: home_url() itself is deliberately NOT asserted absent from the
+	 * whole HTML body here, since it's legitimately a substring of the "View
+	 * this entry" admin_url() link elsewhere in the body; the check instead
+	 * targets the footer's own site-URL-as-link-text line specifically.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_footer_shows_source_url_only() {
+		list( $event, $alert ) = $this->sample_single_event();
+		$event['source_url']   = 'https://example.com/contact-us/';
+
+		$body = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringContainsString( 'https://example.com/contact-us/', $body['html'] );
+		$this->assertStringContainsString( 'https://example.com/contact-us/', $body['text'] );
+		$this->assertStringNotContainsString( '>' . esc_html( home_url( '/' ) ) . '<', $body['html'] );
+	}
+
+	/**
+	 * The footer falls back to the bare site URL, with no "Submitted from"
+	 * line, when a form-submit event has no source_url (e.g. the synthetic
+	 * "Send Test" event).
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_footer_falls_back_to_site_url_when_source_url_absent() {
+		list( $event, $alert ) = $this->sample_single_event();
+		unset( $event['source_url'] );
+
+		$body = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringContainsString( home_url( '/' ), $body['html'] );
+		$this->assertStringNotContainsString( 'Submitted from', $body['html'] );
+	}
+
+	/**
+	 * An api-submit event (REST API, GF_API::submit_form(), etc.) has no
+	 * meaningful source page — get_current_page_url() would just return the
+	 * API endpoint itself — so the footer shows a generic API-submission
+	 * notice instead of a misleading "Submitted from" link.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_footer_shows_api_notice_for_api_submit() {
+		list( $event, $alert ) = $this->sample_single_event();
+		$event['context']      = 'api-submit';
+		// A real api-submit event never has a source_url (class-gf-validationalerts.php's
+		// build_event() only sets it for form-submit), but assert the footer ignores one
+		// even if a filter added it, since there's still no real page it came from.
+		$event['source_url']   = 'https://example.com/should-be-ignored/';
+
+		$body = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringContainsString( 'Submitted via the Gravity Forms API.', $body['html'] );
+		$this->assertStringContainsString( 'Submitted via the Gravity Forms API.', $body['text'] );
+		$this->assertStringNotContainsString( 'https://example.com/should-be-ignored/', $body['html'] );
+		$this->assertStringNotContainsString( 'Submitted from', $body['html'] );
+	}
+
+	/**
 	 * A field label/message or submitted value containing markup must come out
 	 * HTML-entity-escaped in the rendered HTML body — this is the regression
 	 * guard for Alert_Dispatcher building $vars with raw values and the Modern
