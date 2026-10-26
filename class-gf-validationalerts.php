@@ -820,7 +820,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		if ( null !== $webhook_url && '' === $this->detect_known_webhook_service( $webhook_url ) ) {
 			$html .= ' ' . sprintf(
 				// Translators: 1. Filter name "gform_validationalerts_webhook_payload", 2. Filter name "gform_validationalerts_webhook_args", 3. Opening link tag to the filter documentation, 4. Closing link tag.
-				esc_html__( 'If the endpoint expects something other than this plugin\'s default JSON payload, reshape it with the %1$s or %2$s filter — see %3$sthe filter documentation%4$s for examples.', 'gravityformsvalidationalerts' ),
+				esc_html__( 'If the endpoint expects something other than this plugin\'s default JSON payload, reshape it with the %1$s or %2$s filter. See %3$sthe filter documentation%4$s for examples.', 'gravityformsvalidationalerts' ),
 				'<code>gform_validationalerts_webhook_payload</code>',
 				'<code>gform_validationalerts_webhook_args</code>',
 				'<a href="' . esc_url( $this->get_filter_docs_url() ) . '" target="_blank" rel="noopener noreferrer">',
