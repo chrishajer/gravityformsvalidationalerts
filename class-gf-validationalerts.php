@@ -371,6 +371,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'label'         => esc_html__( 'Cooldown', 'gravityformsvalidationalerts' ),
 						'type'          => 'select',
 						'default_value' => '300',
+						/**
+						 * Filters the Cooldown dropdown choices on the Email Alert Frequency settings.
+						 *
+						 * @since 0.1.0-alpha.1
+						 *
+						 * @param array $choices Array of settings-field choices ( label, value ); value
+						 *                       is a cooldown length in seconds.
+						 */
 						'choices'       => apply_filters(
 							'gform_validationalerts_email_rate_limit_cooldown_choices',
 							array(
@@ -411,6 +419,16 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'label'         => esc_html__( 'Digest Interval', 'gravityformsvalidationalerts' ),
 						'type'          => 'select',
 						'default_value' => 'hourly',
+						/**
+						 * Filters the Digest Interval dropdown choices on the Email Alert Frequency settings.
+						 *
+						 * @since 0.1.0-alpha.1
+						 *
+						 * @param array $choices Array of settings-field choices ( label, value ); value
+						 *                       must be a valid WP-Cron schedule name (a WP core schedule,
+						 *                       this plugin's own gfva_fifteen_minutes, or one registered
+						 *                       via a cron_schedules filter).
+						 */
 						'choices'       => apply_filters(
 							'gform_validationalerts_email_digest_interval_choices',
 							array(
@@ -516,6 +534,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'label'         => esc_html__( 'Cooldown', 'gravityformsvalidationalerts' ),
 						'type'          => 'select',
 						'default_value' => '300',
+						/**
+						 * Filters the Cooldown dropdown choices on the Webhook Alert Frequency settings.
+						 *
+						 * @since 0.1.0-alpha.1
+						 *
+						 * @param array $choices Array of settings-field choices ( label, value ); value
+						 *                       is a cooldown length in seconds.
+						 */
 						'choices'       => apply_filters(
 							'gform_validationalerts_webhook_rate_limit_cooldown_choices',
 							array(
@@ -556,6 +582,16 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'label'         => esc_html__( 'Digest Interval', 'gravityformsvalidationalerts' ),
 						'type'          => 'select',
 						'default_value' => 'hourly',
+						/**
+						 * Filters the Digest Interval dropdown choices on the Webhook Alert Frequency settings.
+						 *
+						 * @since 0.1.0-alpha.1
+						 *
+						 * @param array $choices Array of settings-field choices ( label, value ); value
+						 *                       must be a valid WP-Cron schedule name (a WP core schedule,
+						 *                       this plugin's own gfva_fifteen_minutes, or one registered
+						 *                       via a cron_schedules filter).
+						 */
 						'choices'       => apply_filters(
 							'gform_validationalerts_webhook_digest_interval_choices',
 							array(
@@ -1381,7 +1417,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 		 *
 		 * @since 0.1.0-alpha.1
 		 *
-		 * @param array  $event   The event record: form_id, form_title, page, context, time, failed_fields.
+		 * @param array  $event   The event record: form_id, form_title, page, context, time,
+		 *                        failed_fields, submitted_values.
 		 * @param array  $form    The current form.
 		 * @param string $context The submission context: form-submit or api-submit.
 		 */
