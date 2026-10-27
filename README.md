@@ -108,7 +108,7 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 ## Behavior notes
 
 - Alerts fire on normal, AJAX, and REST API submissions. The REST validation-only endpoint (`/gf/v2/forms/[FORM_ID]/submissions/validation`, or `/submissions?_validate_only=1`) never triggers alerts, since it never saves an entry.
-- Multi-page forms alert on every failed page submission by design; use rate-limit or digest mode to control volume on busy forms.
+- Multi-page forms alert on every failed page submission by design.
 - Spam-check rejections (honeypot, submit-speed) do not trigger alerts — only genuine field validation failures.
 - Immediate- and rate-limit-mode webhook alerts are dispatched via WP-Cron, not synchronously during submission (see "Known limitations" below for retry/timing details); digest mode was already off the request path entirely.
 - The digest queue holds up to 100 events per form between sends, so one busy form can't crowd out others; further failures are counted per form and reported as `overflow` in that form's next digest (only when greater than 0).
