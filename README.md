@@ -790,7 +790,7 @@ This section is a short usage guide for enabling alerts and configuring where th
 
 1. Open a form's **Settings → Validation Alerts** tab and turn on **Include submitted values for selected fields**.
 2. Check the specific fields whose values should be included when that form's validation fails.
-3. **Submitted values may contain personal information.** They're sent in plain text to the email recipients and webhook destination — only select fields you're certain are safe to include.
+3. **Submitted values may contain personal information.** They're sent in plain text to the email recipients and webhook destination. Only select fields you're certain are safe to include.
 
 ### Send a test alert
 
