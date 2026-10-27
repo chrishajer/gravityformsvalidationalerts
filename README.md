@@ -710,7 +710,7 @@ Confirm, in order:
 - **Email Alerts** and/or **Webhook Alerts** are turned on globally (Forms → Settings → Validation Alerts). These channel toggles override everything else; if a channel is off globally, nothing sends on it for any form.
 - This form's own **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** toggle (Form Settings → Validation Alerts) is on for the channel you expect.
 - A destination is actually configured: either a global default (**Default Email Recipient(s)** / **Default Webhook URL**) or this form's override.
-- The Gravity Forms log for Validation Alerts — `maybe_alert()` logs the specific reason an alert was skipped (no destinations configured, webhook enabled but no URL, etc.).
+- The Gravity Forms log for Validation Alerts: `maybe_alert()` logs the specific reason an alert was skipped (no destinations configured, webhook enabled but no URL, etc.).
 
 ### The Settings menu, or this add-on's own settings page, is missing
 
@@ -729,8 +729,8 @@ Spam-check rejections that mark an entry as spam **without failing validation** 
 ### Webhook alerts are delayed, or never arrive
 
 - All webhook delivery, in every frequency mode, goes through WP-Cron, never synchronously during the original request. Immediate and rate-limit mode schedule a one-off cron event at the moment of failure (typically a sub-minute delay); digest mode was already cron-driven for its periodic send. If real cron isn't being triggered on your host (very low-traffic sites, or `DISABLE_WP_CRON` without a replacement cron job hitting `wp-cron.php`), delivery can be delayed well beyond that.
-- A transient failure (a `5xx` response, or a network/timeout error) is retried up to 3 more times (4 attempts total), with backoff at 1, 5, then 15 minutes. A `429` response is retried using the endpoint's own `Retry-After` header when present. Any other `4xx` (including `404` — the URL itself is gone) is treated as permanent and isn't retried.
-- `gform_validationalerts_after_alert` for a webhook fires once overall — after success, after a permanent failure, or after retries are exhausted — never after an in-progress retry.
+- A transient failure (a `5xx` response, or a network/timeout error) is retried up to 3 more times (4 attempts total), with backoff at 1, 5, then 15 minutes. A `429` response is retried using the endpoint's own `Retry-After` header when present. Any other `4xx` (including `404` "Not Found" for a missing endpoint) is treated as permanent and isn't retried.
+- `gform_validationalerts_after_alert` for a webhook fires once overall: after success, after a permanent failure, or after retries are exhausted — never after an in-progress retry.
 
 ### A webhook POST fails, or the destination rejects it (e.g. Discord returns 400)
 
