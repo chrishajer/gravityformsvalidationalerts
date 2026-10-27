@@ -358,7 +358,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Adjusts the data handed to the alert email template before it renders — the content-customization path for the bundled "Modern" template, or any custom template loaded via `gform_validationalerts_email_template_path`.
+Adjusts the data handed to the alert email template before it renders: the content-customization path for the bundled "Modern" template, or any custom template loaded via `gform_validationalerts_email_template_path`.
 
 #### Usage
 
