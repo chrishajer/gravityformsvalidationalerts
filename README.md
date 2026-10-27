@@ -107,7 +107,7 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 
 ## Behavior notes
 
-- Alerts fire on normal, AJAX, and REST API submissions. The REST validation-only endpoint (`/validate`) never triggers alerts.
+- Alerts fire on normal, AJAX, and REST API submissions. The REST validation-only endpoint (`/gf/v2/forms/[FORM_ID]/submissions/validation`, or `/submissions?_validate_only=1`) never triggers alerts, since it never saves an entry.
 - Multi-page forms alert on every failed page submission by design; use rate-limit or digest mode to control volume on busy forms.
 - Spam-check rejections (honeypot, submit-speed) do not trigger alerts — only genuine field validation failures.
 - Immediate- and rate-limit-mode webhook alerts are dispatched via WP-Cron, not synchronously during submission (see "Known limitations" below for retry/timing details); digest mode was already off the request path entirely.
@@ -705,7 +705,7 @@ This action is located in `includes/class-alert-dispatcher.php`.
 - If another plugin fails a submission via the `gform_validation` filter without flagging a specific field, the alert is sent with an empty field list.
 - The listener runs on `gform_validation` at priority 999 and returns the result unchanged (read-only), so it cannot interfere with other plugins' validation. However, a filter hooked even later (e.g. `PHP_INT_MAX`) could change `is_valid` after the alert decision is made.
 - Digest delivery depends on WP-Cron; on very low-traffic sites, digests can arrive late unless a real cron job triggers `wp-cron.php`.
-- Two scenarios are skipped on purpose, not as a gap: `api-validate` context submissions (a validation-only probe, e.g. a REST `/validate` call — no visitor was actually blocked) and entry-detail-edit revalidation in wp-admin (an admin action, not a visitor hitting a wall).
+- Two scenarios are skipped on purpose, not as a gap: `api-validate` context submissions (a validation-only probe, e.g. a REST `/submissions/validation` call, which doesn't save an entry — no visitor was actually blocked) and entry-detail-edit revalidation in wp-admin (an admin action, not a visitor hitting a wall).
 
 ## Documentation
 
