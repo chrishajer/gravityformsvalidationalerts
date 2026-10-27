@@ -396,7 +396,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Overrides the fully rendered alert email HTML outright, after the template file has already run. Distinct from `gform_validationalerts_email_body` above, which fires later in `Alert_Dispatcher::send_email()` and can also affect the subject — this filter is scoped to the renderer's own output, before that.
+Overrides the fully rendered alert email HTML outright, after the template file has already run. Distinct from `gform_validationalerts_email_body` above, which fires later in `Alert_Dispatcher::send_email()` and can also affect the subject. This filter is scoped to the renderer's own output, before that.
 
 #### Usage
 
