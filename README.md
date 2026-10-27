@@ -127,7 +127,7 @@ A form's own `enabled` setting (#1) and the channel toggles (#3) are independent
 
 All strings use the `gravityformsvalidationalerts` text domain; the GFAddOn framework loads it from `/languages` automatically.
 
-Add this code in the `functions.php` file of a custom (child) theme, a site-specific plugin, an mu-plugin, or with a code snippets plugin — not directly in this add-on's own files, since those are overwritten on update.
+These filters can be used in the `functions.php` file of the active theme/child theme, a custom functions plugin, a custom add-on, or with a code snippets plugin.
 
 ### `gform_validationalerts_event`
 
