@@ -109,7 +109,7 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 
 - Alerts fire on normal, AJAX, and REST API submissions. The REST validation-only endpoint (`/gf/v2/forms/[FORM_ID]/submissions/validation`, or `/submissions?_validate_only=1`) never triggers alerts, since it never saves an entry.
 - Multi-page forms alert on every failed page submission by design.
-- Spam-check rejections (honeypot, submit-speed) do not trigger alerts. Only field validation failures that return a validation error will trigger an alert.
+- Spam-check rejections that mark an entry as spam without failing validation (Advanced Honeypot, Akismet, Submission Speed Check, Zero Spam) do not trigger alerts. Only field validation failures that return a validation error will trigger an alert.
 - Immediate- and rate-limit-mode webhook alerts are dispatched via WP-Cron, not synchronously during submission (see "Known limitations" below for retry/timing details); digest mode was already off the request path entirely.
 - The digest queue holds up to 100 events per form between sends, so one busy form can't crowd out others; further failures are counted per form and reported as `overflow` in that form's next digest (only when greater than 0).
 - Alert activity is written to the Gravity Forms log (Forms → Settings → Logging → Validation Alerts).
