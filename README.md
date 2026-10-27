@@ -110,14 +110,8 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 
 ## Behavior notes
 
-- Alerts fire on normal, AJAX, and REST API submissions. The REST validation-only endpoint (`/gf/v2/forms/[FORM_ID]/submissions/validation`, or `/submissions?_validate_only=1`) never triggers alerts, since it never saves an entry.
-- Multi-page forms alert on every failed page submission by design.
-- Spam-check rejections that mark an entry as spam without failing validation (Advanced Honeypot, Akismet, Submission Speed Check, Zero Spam) do not trigger alerts. Only field validation failures that return a validation error will trigger an alert.
-- All **webhook** alerts, in every frequency mode, are dispatched via WP-Cron, never synchronously during submission (see "Known limitations" below for retry/timing details).
-- The digest queue holds up to 100 events per form between sends, so one busy form can't crowd out others; further failures are counted per form and reported as `overflow` in that form's next digest (only when greater than 0).
-- Alert activity is written to the Gravity Forms log (Forms → Settings → Logging → Validation Alerts).
-- If a webhook URL (global default or form override) looks like Discord, Slack, ntfy, Google Chat, or Microsoft Teams, both the plugin settings page and the form's Validation Alerts tab show a notice naming the filter needed to reshape the payload for that service — see `docs/webhook-formatting.md` for ready-to-use examples. The plugin always sends its own JSON payload otherwise; these services reject it unless a `gform_validationalerts_webhook_payload`/`gform_validationalerts_webhook_args` filter reshapes it first.
-- A failed "Send Test" points at the Validation Alerts log, which records the endpoint's response but not the payload that was sent. For a webhook URL that isn't one of the recognized services above, the failure message also names the reshaping filters, since there's no other on-screen hint for a custom endpoint; a recognized service skips this (the notice above already covers it).
+- Alerts fire on normal, AJAX, and REST API submissions.
+- All **webhook** alerts, in every frequency mode, are dispatched via WP-Cron, never synchronously during submission (see [Troubleshooting](#troubleshooting) below for retry/timing details).
 
 ### Enabling and disabling alerts
 
@@ -665,7 +659,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Fires after each dispatch attempt — chain to Slack, logging services, etc. Since email and webhook channels are throttled independently, this fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent. For webhook destinations this fires from a WP-Cron callback, not during the original request — see [Known limitations](#known-limitations) below.
+Fires after each dispatch attempt — chain to Slack, logging services, etc. Since email and webhook channels are throttled independently, this fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent. For webhook destinations this fires from a WP-Cron callback, not during the original request — see [Troubleshooting](#troubleshooting) below.
 
 #### Usage
 
@@ -701,18 +695,67 @@ This action is located in `includes/class-alert-dispatcher.php`.
 
 ## Known limitations
 
-- **Client-side-only validation failures are invisible to this add-on.** It only runs on the server-side `gform_validation` filter; if a submission is blocked in the browser and never sent to the server, there's nothing for it to hook into. This includes HTML5 `required`/`pattern` attribute failures and Gravity Forms' own front-end validation. It also includes the Stripe, PayPal Checkout, and Square add-ons' card fields: missing or invalid required card details (e.g. cardholder name, card number, expiration date, security code, ZIP code) is caught client-side by the processor's own embedded card element, the form never submits, and no alert is possible.
 - Since email and webhook channels are throttled independently, `gform_validationalerts_after_alert` fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent (`email_to` or `webhook_url`, not both).
-- Immediate- and rate-limit-mode webhook alerts are posted from a WP-Cron event scheduled at the moment of the validation failure, not inline during `gform_validation`, so a slow or unreachable webhook endpoint can't delay the visitor's response. This means there's a brief (typically sub-minute, cron-schedule-dependent) delay between the failure and the webhook POST, and `gform_validationalerts_after_alert` for a webhook destination fires from that later cron request, not the original one. Email alerts in these two modes are still sent inline. Digest-mode alerts for both channels go through the same webhook dispatch path (and so get the same retry behavior below), but were already cron-driven for the POST itself.
-- A webhook delivery that fails transiently (a `5xx` response, or a network/timeout error) is retried up to 3 more times (4 attempts total) with backoff (1, 5, then 15 minutes). A `429` response is retried using the endpoint's own `Retry-After` value when present, falling back to the same backoff otherwise. Any other `4xx` response (including `404`, meaning the webhook URL itself is gone) is treated as permanent and isn't retried. `gform_validationalerts_after_alert` fires once per webhook event overall — after success, after a permanent failure, or after retries are exhausted — never after an in-progress retry.
-- If another plugin fails a submission via the `gform_validation` filter without flagging a specific field, the alert is sent with an empty field list.
 - The listener runs on `gform_validation` at priority 999 and returns the result unchanged (read-only), so it cannot interfere with other plugins' validation. However, a filter hooked even later (e.g. `PHP_INT_MAX`) could change `is_valid` after the alert decision is made.
-- Digest delivery depends on WP-Cron; on very low-traffic sites, digests can arrive late unless a real cron job triggers `wp-cron.php`.
-- Two scenarios are skipped on purpose, not as a gap: `api-validate` context submissions (a validation-only probe, e.g. a REST `/submissions/validation` call, which doesn't save an entry — no visitor was actually blocked) and entry-detail-edit revalidation in wp-admin (an admin action, not a visitor hitting a wall).
+
+## Troubleshooting
+
+Alert activity, including the specific reason an alert was skipped, is written to the Gravity Forms log (**Forms → Settings → Logging → Validation Alerts**) — check there first for any of the symptoms below.
+
+### No alerts are sent at all
+
+Confirm, in order:
+
+- This form's own **Enable validation alerts for this form** toggle (Form Settings → Validation Alerts) has been explicitly saved on, or has never been saved and the global **Enable Validation Alerts by default** is on. See [Enabling and disabling alerts](#enabling-and-disabling-alerts) for exactly how these interact.
+- **Email Alerts** and/or **Webhook Alerts** are turned on globally (Forms → Settings → Validation Alerts) — these channel toggles override everything else; if a channel is off globally, nothing sends on it for any form.
+- This form's own **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** toggle (Form Settings → Validation Alerts) is on for the channel you expect.
+- A destination is actually configured: either a global default (**Default Email Recipient(s)** / **Default Webhook URL**) or this form's override.
+- The Gravity Forms log for Validation Alerts — `maybe_alert()` logs the specific reason an alert was skipped (no destinations configured, webhook enabled but no URL, etc.).
+
+### The Settings menu, or this add-on's own settings page, is missing
+
+This is almost always a role/capability management plugin (e.g. **Members**, **User Role Editor**) that has removed one of this add-on's two capabilities — `gravityforms_validationalerts` (settings page and per-form settings) or `gravityforms_validationalerts_uninstall` — from that user's role, including from Administrator. Gravity Forms core normally grants these automatically; a role/capability plugin can still strip them. Re-add both capabilities to the role in question, or check with an account that still has unrestricted Administrator capabilities.
+
+### A submission clearly failed, but no alert arrived
+
+- **Client-side-only validation never reaches this add-on.** It only runs on the server-side `gform_validation` filter; if a submission is blocked in the browser and never sent to the server, there's nothing to hook into. This includes HTML5 `required`/`pattern` failures, Gravity Forms' own front-end validation, and the Stripe, PayPal Checkout, and Square add-ons' card fields (a missing or invalid card number, expiration, security code, or ZIP is caught by the processor's own embedded element before the form ever submits).
+- The REST validation-only endpoint (`/gf/v2/forms/[FORM_ID]/submissions/validation`, or `/submissions?_validate_only=1`) never triggers alerts, since it never saves an entry.
+- Two other cases are skipped on purpose, not bugs: an `api-validate` context submission (a validation-only probe that doesn't save an entry), and revalidating an entry while editing it in wp-admin (an admin action, not a visitor hitting a wall).
+
+### Spam was blocked, but no alert arrived
+
+Spam-check rejections that mark an entry as spam **without failing validation** (Advanced Honeypot, Akismet, Submission Speed Check, Zero Spam) do not trigger alerts by design — only a genuine field validation failure does. Other spam solutions (reCAPTCHA, Cloudflare Turnstile, the legacy Captcha field) fail validation in the normal way and do trigger an alert.
+
+### Webhook alerts are delayed, or never arrive
+
+- All webhook delivery, in every frequency mode, goes through WP-Cron, never synchronously during the original request. Immediate and rate-limit mode schedule a one-off cron event at the moment of failure (typically a sub-minute delay); digest mode was already cron-driven for its periodic send. If real cron isn't being triggered on your host (very low-traffic sites, or `DISABLE_WP_CRON` without a replacement cron job hitting `wp-cron.php`), delivery can be delayed well beyond that.
+- A transient failure (a `5xx` response, or a network/timeout error) is retried up to 3 more times (4 attempts total), with backoff at 1, 5, then 15 minutes. A `429` response is retried using the endpoint's own `Retry-After` header when present. Any other `4xx` (including `404` — the URL itself is gone) is treated as permanent and isn't retried.
+- `gform_validationalerts_after_alert` for a webhook fires once overall — after success, after a permanent failure, or after retries are exhausted — never after an in-progress retry.
+
+### A webhook POST fails, or the destination rejects it (e.g. Discord returns 400)
+
+If the webhook URL matches a known chat/notification service (Discord, Slack, ntfy, Google Chat, Microsoft Teams), the settings page and the form's Validation Alerts tab already show a notice naming the filter needed to reshape the payload — see [Formatting webhooks for chat and notification services](docs/webhook-formatting.md). These services reject the plugin's default JSON payload shape outright unless `gform_validationalerts_webhook_payload` / `gform_validationalerts_webhook_args` reshapes it first. For any other endpoint, a failed **Send Test** names the same reshaping filters in its error message, since the log only records the endpoint's response, never the payload that was sent.
+
+### Send Test succeeds, but a real alert doesn't send (or the reverse)
+
+**Send Test ignores every enable/channel toggle.** It only checks your capability and whatever value is currently typed into the field — not this form's `enabled` setting, not the per-form or global channel toggles. A test can succeed while this form's real alerts are fully turned off. To test the real path, trigger an actual failed submission (or temporarily turn the relevant toggle back on) instead of relying on Send Test alone.
+
+### A digest alert is missing recent failures, arrives late, or never arrives
+
+- Digest delivery depends on WP-Cron, same as above — on low-traffic sites without a real cron trigger, digests can arrive late.
+- The digest queue holds up to 100 events per form between sends; further failures beyond that are counted and reported as `overflow` in that form's next digest (only shown when greater than 0) rather than silently dropped without a trace.
+
+### An alert is missing the field that actually failed
+
+If another plugin fails the submission via the `gform_validation` filter without flagging a specific field, the alert is sent with an empty `failed_fields` list — there's no field-level detail for Validation Alerts to report in that case.
+
+### I get one alert per page on a multi-page form
+
+This is by design: multi-page forms alert on every failed page submission, not just the final one. Use [Email Alert Frequency / Webhook Alert Frequency](#plugin-settings-global-defaults) (rate limit or digest mode) to control volume on busy forms.
 
 ## Documentation
 
-This section is a short usage guide for enabling alerts and configuring where they go. Requirements and known limitations are covered above.
+This section is a short usage guide for enabling alerts and configuring where they go. Requirements, known limitations, and troubleshooting are covered above.
 
 ### Turn on alerts
 
