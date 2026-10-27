@@ -288,7 +288,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Sets the From email address for alert emails specifically. Left unfiltered (the default, an empty string), alert emails carry no From header at all and use whatever `wp_mail()` defaults to — WordPress core's own default (`wordpress@{site domain}`) or whatever an SMTP plugin overrides that to for all mail on the site.
+Sets the From email address for alert emails specifically. Left unfiltered (the default, an empty string), alert emails carry no From header at all and use whatever `wp_mail()` defaults to: WordPress core's own default (`wordpress@{site domain}`) or whatever an SMTP plugin overrides that to for all mail on the site.
 
 #### Usage
 
