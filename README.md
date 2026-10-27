@@ -720,7 +720,7 @@ Confirm, in order:
 
 ### Spam was blocked, but no alert arrived
 
-Spam-check rejections that mark an entry as spam **without failing validation** (Advanced Honeypot, Akismet, Submission Speed Check, Zero Spam) do not trigger alerts by design. Only a genuine field validation failure does. Other spam solutions (reCAPTCHA, Cloudflare Turnstile, the legacy Captcha field) fail validation in the normal way and do trigger an alert.
+Spam-check rejections that mark an entry as spam **without failing validation** (Advanced Honeypot, Akismet, Submission Speed Check, Zero Spam) do not trigger alerts by design. Only a genuine field validation failure does. Anti-spam solutions that are configured to return a validation error will trigger an alert.
 
 ### Webhook alerts are delayed, or never arrive
 
