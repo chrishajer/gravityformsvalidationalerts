@@ -1210,7 +1210,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$value_fields[] = array(
 				'name'       => 'value_fields_excluded_notice',
 				'type'       => 'html',
-				'html'       => '<p class="description">' . esc_html__( 'Password and Credit Card fields are never offered here, since their value is a secret with no legitimate reason to appear in an alert.', 'gravityformsvalidationalerts' ) . '</p>',
+				'html'       => '<p class="description">' . esc_html__( 'Password and Credit Card fields cannot be included.', 'gravityformsvalidationalerts' ) . '</p>',
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
