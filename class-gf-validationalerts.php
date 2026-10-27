@@ -1889,7 +1889,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * itself keeps raw card data out of the field value under PCI rules, there's no reason
 	 * to ever offer it here).
 	 *
-	 * @since 0.1.1-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @return string[]
 	 */
@@ -1902,7 +1902,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * per-field checklist and when actually collecting values, since a value_field_{id}
 	 * setting saved before this exclusion existed (or edited directly) must not re-enable it.
 	 *
-	 * @since 0.1.1-alpha.1
+	 * @since 0.1.0-alpha.1
 	 *
 	 * @param \GF_Field $field The field.
 	 *
