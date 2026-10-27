@@ -1,0 +1,16 @@
+# Single source of truth for what ships to a live site or a distribution zip.
+#
+# Both bin/deploy.sh and bin/build-zip.sh stage ONLY these paths before
+# rsyncing or zipping, via `rsync -a --files-from=this-file`. Adding a new
+# dev-only file (a config, a lockfile, a scratch note) anywhere in the repo
+# is safe by default: it ships nowhere until someone deliberately adds it
+# here. A directory listed here is copied recursively.
+
+validationalerts.php
+class-gf-validationalerts.php
+uninstall.php
+change_log.txt
+README.md
+includes
+languages/gravityformsvalidationalerts.pot
+docs/webhook-formatting.md
