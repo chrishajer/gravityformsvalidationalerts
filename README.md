@@ -606,7 +606,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Customizes the `wp_remote_post()` arguments used to send the webhook — auth headers, timeout, or a non-JSON body such as ntfy's. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for the full set of examples per service.
+Customizes the `wp_remote_post()` arguments used to send the webhook: auth headers, timeout, or a non-JSON body such as ntfy's. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for the full set of examples per service.
 
 #### Usage
 
