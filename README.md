@@ -795,7 +795,7 @@ This section is a short usage guide for enabling alerts and configuring where th
 ### Send a test alert
 
 1. On either **Forms → Settings → Validation Alerts** (global) or a form's own **Settings → Validation Alerts** tab (per-form override), use the **Send Test Email** or **Send Test Webhook** button next to the destination you've entered.
-2. The test runs immediately — not throttled, queued, or retried — and reports success or failure right on the page, with a link to the Validation Alerts log if something goes wrong.
+2. The test runs immediately, (not throttled, queued, or retried), and reports success or failure right on the page, with a link to the Validation Alerts log if something goes wrong.
 
 ### After a submission fails validation
 
