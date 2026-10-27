@@ -1208,6 +1208,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			);
 			$value_fields[] = array(
+				'name'       => 'value_fields_excluded_notice',
+				'type'       => 'html',
+				'html'       => '<p class="description">' . esc_html__( 'Password and Credit Card fields are never offered here, since their value is a secret with no legitimate reason to appear in an alert.', 'gravityformsvalidationalerts' ) . '</p>',
+				'dependency' => array(
+					'live'   => true,
+					'fields' => array(
+						array( 'field' => 'enabled' ),
+						array( 'field' => 'include_values' ),
+					),
+				),
+			);
+			$value_fields[] = array(
 				'name'       => 'value_fields_select_all_script',
 				'type'       => 'html',
 				'html'       => $this->get_select_all_value_fields_script(),
@@ -1355,6 +1367,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		foreach ( rgar( $form, 'fields', array() ) as $field ) {
 			if ( $field->displayOnly || in_array( $field->get_input_type(), array( 'page', 'section', 'html', 'captcha' ), true ) ) {
+				continue;
+			}
+
+			if ( $this->is_excluded_from_submitted_values( $field ) ) {
 				continue;
 			}
 
@@ -1801,7 +1817,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			// Submitted values are collected independently of validation status, so a
 			// visitor's already-entered contact fields (name, email, etc.) are captured
 			// even when only a different field on the form failed validation.
-			if ( $include_values && rgar( $settings, 'value_field_' . $field->id ) ) {
+			if ( $include_values && rgar( $settings, 'value_field_' . $field->id ) && ! $this->is_excluded_from_submitted_values( $field ) ) {
 				$raw_value = \GFFormsModel::get_field_value( $field );
 
 				if ( in_array( $field->get_input_type(), array( 'fileupload', 'post_image' ), true ) ) {
@@ -1864,6 +1880,36 @@ class GF_Validation_Alerts extends \GFAddOn {
 			'failed_fields'    => $failed_fields,
 			'submitted_values' => $submitted_values,
 		);
+	}
+
+	/**
+	 * Field input types that are never offered, and never included, in submitted values,
+	 * since their value is inherently a secret with no legitimate reason to appear in an
+	 * alert: a Password field's plaintext value, or a Credit Card field (even though GF
+	 * itself keeps raw card data out of the field value under PCI rules, there's no reason
+	 * to ever offer it here).
+	 *
+	 * @since 0.1.1-alpha.1
+	 *
+	 * @return string[]
+	 */
+	private function get_submitted_values_excluded_input_types() {
+		return array( 'password', 'creditcard' );
+	}
+
+	/**
+	 * Whether a field is one of the excluded types above. Checked both when building the
+	 * per-field checklist and when actually collecting values, since a value_field_{id}
+	 * setting saved before this exclusion existed (or edited directly) must not re-enable it.
+	 *
+	 * @since 0.1.1-alpha.1
+	 *
+	 * @param \GF_Field $field The field.
+	 *
+	 * @return bool
+	 */
+	private function is_excluded_from_submitted_values( $field ) {
+		return in_array( $field->get_input_type(), $this->get_submitted_values_excluded_input_types(), true );
 	}
 
 	/**
