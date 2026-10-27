@@ -514,7 +514,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Overrides the plain-text alternative part of the alert email (set as the PHPMailer `AltBody`), which exists so the message is sent as genuine `multipart/alternative` rather than HTML-only — the latter trips SpamAssassin's `MIME_HTML_ONLY` rule and leaves plain-text mail clients with nothing to render.
+Overrides the plain-text alternative part of the alert email (set as the PHPMailer `AltBody`), which exists so the message is sent as genuine `multipart/alternative` rather than HTML-only. The latter trips SpamAssassin's `MIME_HTML_ONLY` rule and leaves plain-text mail clients with nothing to render.
 
 #### Usage
 
