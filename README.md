@@ -672,7 +672,7 @@ add_action( 'gform_validationalerts_after_alert', 'your_function_name', 10, 2 );
 | Parameter | Type | Description |
 |---|---|---|
 | **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
-| **$destinations** | array | The resolved alert destinations actually sent to this call — `email_to` or `webhook_url`, never both. |
+| **$destinations** | array | The resolved alert destinations actually sent to this call: `email_to` or `webhook_url`, never both. |
 
 #### Example
 
