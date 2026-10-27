@@ -700,14 +700,14 @@ This action is located in `includes/class-alert-dispatcher.php`.
 
 ## Troubleshooting
 
-Alert activity, including the specific reason an alert was skipped, is written to the Gravity Forms log (**Forms → Settings → Logging → Validation Alerts**) — check there first for any of the symptoms below.
+Alert activity, including the specific reason an alert was skipped, is written to the Gravity Forms log (**Forms → Settings → Logging → Validation Alerts**). Check there first for any of the symptoms below.
 
 ### No alerts are sent at all
 
 Confirm, in order:
 
 - This form's own **Enable validation alerts for this form** toggle (Form Settings → Validation Alerts) has been explicitly saved on, or has never been saved and the global **Enable Validation Alerts by default** is on. See [Enabling and disabling alerts](#enabling-and-disabling-alerts) for exactly how these interact.
-- **Email Alerts** and/or **Webhook Alerts** are turned on globally (Forms → Settings → Validation Alerts) — these channel toggles override everything else; if a channel is off globally, nothing sends on it for any form.
+- **Email Alerts** and/or **Webhook Alerts** are turned on globally (Forms → Settings → Validation Alerts). These channel toggles override everything else; if a channel is off globally, nothing sends on it for any form.
 - This form's own **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** toggle (Form Settings → Validation Alerts) is on for the channel you expect.
 - A destination is actually configured: either a global default (**Default Email Recipient(s)** / **Default Webhook URL**) or this form's override.
 - The Gravity Forms log for Validation Alerts — `maybe_alert()` logs the specific reason an alert was skipped (no destinations configured, webhook enabled but no URL, etc.).
@@ -724,7 +724,7 @@ This is almost always a role/capability management plugin (e.g. **Members**, **U
 
 ### Spam was blocked, but no alert arrived
 
-Spam-check rejections that mark an entry as spam **without failing validation** (Advanced Honeypot, Akismet, Submission Speed Check, Zero Spam) do not trigger alerts by design — only a genuine field validation failure does. Other spam solutions (reCAPTCHA, Cloudflare Turnstile, the legacy Captcha field) fail validation in the normal way and do trigger an alert.
+Spam-check rejections that mark an entry as spam **without failing validation** (Advanced Honeypot, Akismet, Submission Speed Check, Zero Spam) do not trigger alerts by design. Only a genuine field validation failure does. Other spam solutions (reCAPTCHA, Cloudflare Turnstile, the legacy Captcha field) fail validation in the normal way and do trigger an alert.
 
 ### Webhook alerts are delayed, or never arrive
 
@@ -734,7 +734,7 @@ Spam-check rejections that mark an entry as spam **without failing validation** 
 
 ### A webhook POST fails, or the destination rejects it (e.g. Discord returns 400)
 
-If the webhook URL matches a known chat/notification service (Discord, Slack, ntfy, Google Chat, Microsoft Teams), the settings page and the form's Validation Alerts tab already show a notice naming the filter needed to reshape the payload — see [Formatting webhooks for chat and notification services](docs/webhook-formatting.md). These services reject the plugin's default JSON payload shape outright unless `gform_validationalerts_webhook_payload` / `gform_validationalerts_webhook_args` reshapes it first. For any other endpoint, a failed **Send Test** names the same reshaping filters in its error message, since the log only records the endpoint's response, never the payload that was sent.
+If the webhook URL matches a known chat/notification service (Discord, Slack, ntfy, Google Chat, Microsoft Teams), the settings page and the form's Validation Alerts tab already show a notice naming the filter needed to reshape the payload. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md). These services reject the plugin's default JSON payload shape outright unless `gform_validationalerts_webhook_payload` / `gform_validationalerts_webhook_args` reshapes it first. For any other endpoint, a failed **Send Test** names the same reshaping filters in its error message, since the log only records the endpoint's response, never the payload that was sent.
 
 ### Send Test succeeds, but a real alert doesn't send (or the reverse)
 
@@ -742,12 +742,12 @@ If the webhook URL matches a known chat/notification service (Discord, Slack, nt
 
 ### A digest alert is missing recent failures, arrives late, or never arrives
 
-- Digest delivery depends on WP-Cron, same as above — on low-traffic sites without a real cron trigger, digests can arrive late.
+- Digest delivery depends on WP-Cron, same as above. On low-traffic sites without a real cron trigger, digests can arrive late.
 - The digest queue holds up to 100 events per form between sends; further failures beyond that are counted and reported as `overflow` in that form's next digest (only shown when greater than 0) rather than silently dropped without a trace.
 
 ### An alert is missing the field that actually failed
 
-If another plugin fails the submission via the `gform_validation` filter without flagging a specific field, the alert is sent with an empty `failed_fields` list — there's no field-level detail for Validation Alerts to report in that case.
+If another plugin fails the submission via the `gform_validation` filter without flagging a specific field, the alert is sent with an empty `failed_fields` list. There's no field-level detail for Validation Alerts to report in that case.
 
 ### I get one alert per page on a multi-page form
 
