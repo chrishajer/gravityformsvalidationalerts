@@ -110,7 +110,7 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 
 ## Behavior notes
 
-- Alerts fire on regular form submissions, AJAX submissions, and REST API submissions
+- Alerts fire on regular form submissions, AJAX submissions, and REST API submissions.
 - All **webhook** alerts, in every frequency mode, are dispatched via WP-Cron, never synchronously during submission (see [Troubleshooting](#troubleshooting) below for retry/timing details).
 
 ### Enabling and disabling alerts
