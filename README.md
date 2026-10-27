@@ -780,7 +780,7 @@ This section is a short usage guide for enabling alerts and configuring where th
 
 ### Choose how often alerts fire
 
-1. On **Forms → Settings → Validation Alerts**, set **Email Alert Frequency** and **Webhook Alert Frequency** independently — one channel can fire on every failure while the other is digested.
+1. On **Forms → Settings → Validation Alerts**, set **Email Alert Frequency** and **Webhook Alert Frequency** independently. For example, one channel can fire on every failure while the other is digested.
 2. **Every failure** sends one alert per failed submission. **Rate limit** (the default) sends one alert immediately, then suppresses repeats per form during a cooldown you choose. **Digest** queues failures and sends a periodic per-form summary instead.
 
 ### Include submitted values (optional)
