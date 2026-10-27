@@ -712,10 +712,6 @@ Confirm, in order:
 - A destination is actually configured: either a global default (**Default Email Recipient(s)** / **Default Webhook URL**) or this form's override.
 - The Gravity Forms log for Validation Alerts: `maybe_alert()` logs the specific reason an alert was skipped (no destinations configured, webhook enabled but no URL, etc.).
 
-### The Settings menu, or this add-on's own settings page, is missing
-
-This is almost always a role/capability management plugin (e.g. **Members**, **User Role Editor**) that has removed one of this add-on's two capabilities — `gravityforms_validationalerts` (settings page and per-form settings) or `gravityforms_validationalerts_uninstall` — from that user's role, including from Administrator. Gravity Forms core normally grants these automatically; a role/capability plugin can still strip them. Re-add both capabilities to the role in question, or check with an account that still has unrestricted Administrator capabilities.
-
 ### A submission clearly failed, but no alert arrived
 
 - **Client-side-only validation never reaches this add-on.** It only runs on the server-side `gform_validation` filter; if a submission is blocked in the browser and never sent to the server, there's nothing to hook into. This includes HTML5 `required`/`pattern` failures, Gravity Forms' own front-end validation, and the Stripe, PayPal Checkout, and Square add-ons' card fields (a missing or invalid card number, expiration, security code, or ZIP is caught by the processor's own embedded element before the form ever submits).
