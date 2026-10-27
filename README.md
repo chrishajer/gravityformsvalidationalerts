@@ -1,6 +1,6 @@
 # Gravity Forms Validation Alerts Add-On
 
-Sends an alert by email and/or webhook whenever a form submission — including a multi-page "Next" click — fails Gravity Forms validation.
+Sends an alert by email and/or webhook whenever a form submission, including a multi-page "Next" click, fails Gravity Forms validation.
 
 **This is a Gravity Forms Labs project.** It is provided as-is and is not covered by official Gravity Forms support.
 
