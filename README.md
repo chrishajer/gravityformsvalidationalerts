@@ -18,7 +18,7 @@ Sends an email or webhook alert whenever a Gravity Forms submission fails valida
 
 1. Upload the `gravityformsvalidationalerts` folder to `wp-content/plugins/`.
 2. Activate **Gravity Forms Validation Alerts Add-On** on the Plugins page.
-3. Configure destinations under **Forms → Settings → Validation Alerts**, and turn on at least one of Email Alerts / Webhook Alerts.
+3. Configure destinations under **Forms → Settings → Validation Alerts**, and turn on either (or both) Email Alerts and Webhook Alerts.
 4. Use **Enable Validation Alerts by default** on that same page to control whether new/unconfigured forms have alerts on or off; override this per form under **Form Settings → Validation Alerts**.
 
 ## Configuration
