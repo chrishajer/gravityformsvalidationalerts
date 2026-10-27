@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-26T22:21:37+00:00\n"
+"POT-Creation-Date: 2026-10-27T04:42:58+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -364,7 +364,7 @@ msgstr ""
 #. Translators: 1. Service name (e.g. "Discord"), 2. Filter name, 3. Opening link tag to the filter documentation, 4. Closing link tag.
 #: class-gf-validationalerts.php:1622
 #, php-format
-msgid "%1$s expects its own message format and will reject this plugin's default JSON payload. Use the %2$s filter to reshape it — see %3$sthe filter documentation%4$s for ready-to-use examples."
+msgid "%1$s expects its own message format and will reject this plugin's default JSON payload. Use the %2$s filter to reshape it. See %3$sthe filter documentation%4$s for ready-to-use examples."
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:58

@@ -1619,7 +1619,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		return '<div class="alert warning" role="alert">' . sprintf(
 			// Translators: 1. Service name (e.g. "Discord"), 2. Filter name, 3. Opening link tag to the filter documentation, 4. Closing link tag.
-			esc_html__( '%1$s expects its own message format and will reject this plugin\'s default JSON payload. Use the %2$s filter to reshape it — see %3$sthe filter documentation%4$s for ready-to-use examples.', 'gravityformsvalidationalerts' ),
+			esc_html__( '%1$s expects its own message format and will reject this plugin\'s default JSON payload. Use the %2$s filter to reshape it. See %3$sthe filter documentation%4$s for ready-to-use examples.', 'gravityformsvalidationalerts' ),
 			esc_html( $service['label'] ),
 			'<code>' . esc_html( $service['filter'] ) . '</code>',
 			sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer">', esc_url( $docs_url ) ),
