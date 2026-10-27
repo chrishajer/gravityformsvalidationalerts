@@ -422,7 +422,7 @@ add_filter( 'gform_validationalerts_email_rendered_body', function ( $html, $tem
 	if ( 'digest' !== $template_name ) {
 		return $html;
 	}
-	return '<p>' . count( $alert['events'] ) . ' failures — see the Gravity Forms entries list for details.</p>';
+	return '<p>' . count( $alert['events'] ) . ' failures. See the Gravity Forms entries list for details.</p>';
 }, 10, 4 );
 ```
 
