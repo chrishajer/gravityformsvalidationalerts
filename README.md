@@ -800,5 +800,5 @@ This section is a short usage guide for enabling alerts and configuring where th
 ### After a submission fails validation
 
 1. A real visitor's failed submission triggers an alert using whatever destinations and frequency setting apply to that form.
-2. The alert names the form, which page the failure happened on, and which fields failed and why — plus any submitted values you opted into.
+2. The alert names the form, which page the failure happened on, and which fields failed and why, plus any submitted values you opted into.
 3. No entry or form data changes because of this add-on; it only observes the failure and sends the alert.
