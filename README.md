@@ -133,7 +133,7 @@ Add this code in the `functions.php` file of a custom (child) theme, a site-spec
 
 #### Description
 
-Modifies the event record — add or remove fields, redact submitted values — before throttling decides whether/when to send an alert.
+Modifies the event record: you can add or remove fields, or redact submitted values, before throttling decides whether or when to send an alert.
 
 #### Usage
 
