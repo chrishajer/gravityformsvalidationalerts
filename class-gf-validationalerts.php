@@ -926,11 +926,24 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// enabled globally; otherwise a form-level override would silently do nothing.
 		if ( $this->get_plugin_setting( 'email_enabled' ) ) {
 			$email_fields[] = array(
+				'name'          => 'email_channel_enabled',
+				'label'         => esc_html__( 'Enable Email Alerts for this form', 'gravityformsvalidationalerts' ),
+				'type'          => 'toggle',
+				'default_value' => '1',
+				'dependency'    => $enabled_only_dep,
+			);
+			$email_fields[] = array(
 				'name'          => 'override_email',
 				'label'         => esc_html__( 'Override default email recipient(s)', 'gravityformsvalidationalerts' ),
 				'type'          => 'toggle',
 				'default_value' => '0',
-				'dependency'    => $enabled_only_dep,
+				'dependency'    => array(
+					'live'   => true,
+					'fields' => array(
+						array( 'field' => 'enabled' ),
+						array( 'field' => 'email_channel_enabled' ),
+					),
+				),
 			);
 			$email_fields[] = array(
 				'name'                => 'email_to',
@@ -945,6 +958,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					'live'   => true,
 					'fields' => array(
 						array( 'field' => 'enabled' ),
+						array( 'field' => 'email_channel_enabled' ),
 						array( 'field' => 'override_email' ),
 					),
 				),
@@ -957,6 +971,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					'live'   => true,
 					'fields' => array(
 						array( 'field' => 'enabled' ),
+						array( 'field' => 'email_channel_enabled' ),
 						array( 'field' => 'override_email' ),
 					),
 				),
@@ -988,42 +1003,68 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// override in that case and a visible-but-inert field just misleads.
 		if ( $this->get_plugin_setting( 'webhook_enabled' ) && rgblank( $this->get_plugin_setting( 'webhook_url' ) ) ) {
 			// No global default webhook URL: there's nothing to fall back to, so this
-			// form's URL isn't an optional override anymore, it's the only source. Show
-			// it directly, always required, with no toggle to (silently) turn it off.
-			$webhook_fields[] = array(
+			// form's URL is the only source once the channel toggle below is on.
+			$webhook_fields[]    = array(
+				'name'          => 'webhook_channel_enabled',
+				'label'         => esc_html__( 'Enable Webhook Alerts for this form', 'gravityformsvalidationalerts' ),
+				'type'          => 'toggle',
+				'default_value' => '1',
+				'dependency'    => $enabled_only_dep,
+			);
+			$webhook_channel_dep = array(
+				'live'   => true,
+				'fields' => array(
+					array( 'field' => 'enabled' ),
+					array( 'field' => 'webhook_channel_enabled' ),
+				),
+			);
+			$webhook_fields[]    = array(
 				'name'       => 'webhook_required_notice',
 				'type'       => 'html',
 				'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'No default webhook URL is configured globally. A webhook URL is required for this form\'s webhook alerts to be sent.', 'gravityformsvalidationalerts' ) . '</div>',
-				'dependency' => $enabled_only_dep,
+				'dependency' => $webhook_channel_dep,
 			);
-			$webhook_fields[] = array(
+			$webhook_fields[]    = array(
 				'name'                => 'webhook_url',
 				'label'               => esc_html__( 'Webhook URL', 'gravityformsvalidationalerts' ),
 				'type'                => 'text',
 				'class'               => 'medium',
 				'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
 				'validation_callback' => array( $this, 'validate_webhook_url_required' ),
-				'dependency'          => $enabled_only_dep,
+				'dependency'          => $webhook_channel_dep,
 			);
-			$webhook_fields[] = array(
+			$webhook_fields[]    = array(
 				'name'       => 'webhook_service_hint',
 				'type'       => 'html',
 				'html'       => $this->get_webhook_service_notice_markup( rgar( $form_settings, 'webhook_url' ) ),
-				'dependency' => $enabled_only_dep,
+				'dependency' => $webhook_channel_dep,
 			);
-			$webhook_fields[] = array(
+			$webhook_fields[]    = array(
 				'name'       => 'send_test_webhook_tools',
 				'type'       => 'html',
 				'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
-				'dependency' => $enabled_only_dep,
+				'dependency' => $webhook_channel_dep,
 			);
 		} elseif ( $this->get_plugin_setting( 'webhook_enabled' ) ) {
+			$webhook_fields[] = array(
+				'name'          => 'webhook_channel_enabled',
+				'label'         => esc_html__( 'Enable Webhook Alerts for this form', 'gravityformsvalidationalerts' ),
+				'type'          => 'toggle',
+				'default_value' => '1',
+				'dependency'    => $enabled_only_dep,
+			);
 			$webhook_fields[] = array(
 				'name'          => 'override_webhook',
 				'label'         => esc_html__( 'Override default webhook URL', 'gravityformsvalidationalerts' ),
 				'type'          => 'toggle',
 				'default_value' => '0',
-				'dependency'    => $enabled_only_dep,
+				'dependency'    => array(
+					'live'   => true,
+					'fields' => array(
+						array( 'field' => 'enabled' ),
+						array( 'field' => 'webhook_channel_enabled' ),
+					),
+				),
 			);
 			$webhook_fields[] = array(
 				'name'                => 'webhook_url',
@@ -1036,6 +1077,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					'live'   => true,
 					'fields' => array(
 						array( 'field' => 'enabled' ),
+						array( 'field' => 'webhook_channel_enabled' ),
 						array( 'field' => 'override_webhook' ),
 					),
 				),
@@ -1048,6 +1090,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					'live'   => true,
 					'fields' => array(
 						array( 'field' => 'enabled' ),
+						array( 'field' => 'webhook_channel_enabled' ),
 						array( 'field' => 'override_webhook' ),
 					),
 				),
@@ -1060,6 +1103,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					'live'   => true,
 					'fields' => array(
 						array( 'field' => 'enabled' ),
+						array( 'field' => 'webhook_channel_enabled' ),
 						array( 'field' => 'override_webhook' ),
 					),
 				),
@@ -1837,7 +1881,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 			'webhook_url' => '',
 		);
 
-		if ( $this->get_plugin_setting( 'email_enabled' ) ) {
+		// A key absent entirely (form settings saved before this per-channel toggle
+		// existed) means enabled, matching the toggle's own default_value of '1'.
+		$email_channel_on   = '1' === (string) rgar( $form_settings, 'email_channel_enabled', '1' );
+		$webhook_channel_on = '1' === (string) rgar( $form_settings, 'webhook_channel_enabled', '1' );
+
+		if ( $this->get_plugin_setting( 'email_enabled' ) && $email_channel_on ) {
 			$email_to = (bool) rgar( $form_settings, 'override_email' ) ? rgar( $form_settings, 'email_to' ) : '';
 
 			if ( rgblank( $email_to ) ) {
@@ -1854,7 +1903,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			}
 		}
 
-		if ( $this->get_plugin_setting( 'webhook_enabled' ) ) {
+		if ( $this->get_plugin_setting( 'webhook_enabled' ) && $webhook_channel_on ) {
 			$global_webhook_url = $this->get_plugin_setting( 'webhook_url' );
 
 			if ( rgblank( $global_webhook_url ) ) {
