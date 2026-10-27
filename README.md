@@ -764,12 +764,12 @@ This section is a short usage guide for enabling alerts and configuring where th
 
 1. On **Forms → Settings → Validation Alerts**, turn on **Email Alerts**.
 2. Enter one or more addresses in **Default Email Recipient(s)**, separated by commas. This defaults to the site admin email.
-3. Alert emails use your site's own outgoing mail settings for the From address and name — the same as any other email WordPress sends.
+3. Alert emails use your site's own outgoing mail settings for the From address and name, the same as any other email WordPress sends.
 
 ### Set up webhook alerts
 
 1. On **Forms → Settings → Validation Alerts**, turn on **Webhook Alerts**.
-2. Enter a **Default Webhook URL** — this must be `https://`. Leave it blank if you'd rather set a URL per form instead; forms without their own URL then send no webhook alerts.
+2. Enter a **Default Webhook URL** beginning with `https://`. Leave it blank if you'd rather set a URL per form instead. Forms without their own URL will not send any webhook alerts.
 3. Each alert posts a JSON payload describing the form, the page, and which fields failed (see [Webhook payload](#webhook-payload) above for the exact shape, and [docs/webhook-formatting.md](docs/webhook-formatting.md) for Discord, Slack, Google Chat, Teams, and ntfy examples).
 
 ### Override per form
