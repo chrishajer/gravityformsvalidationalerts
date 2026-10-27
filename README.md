@@ -121,7 +121,7 @@ Three separate controls decide whether an alert actually gets sent, and they don
 2. **Global "Validation Alerts by Default"** (plugin settings page): this is only a *default*, not an override. It's used only for forms that have **no** explicit saved value from #1 (including every new form, until its own toggle is saved for the first time). Changing this global default has no effect on any form that's already been explicitly configured either way.
 3. **Global "Email Alerts" / "Webhook Alerts" channel toggles** (plugin settings page): unlike #2, these genuinely override everything. `resolve_destinations()` resolves an empty destination for a channel whenever its global toggle is off, regardless of a form's own `enabled` setting or its own per-form email/webhook override. Turning both off silences every form's alerts on that channel, including forms explicitly turned on in #1. This is the quickest way to stop all alerts site-wide without deactivating the plugin.
 
-A form's own `enabled` setting (#1) and the channel toggles (#3) are independent: a form can be individually enabled while a channel is globally off (in which case nothing sends on that channel for any form), or a form can be individually disabled while channels are globally on (in which case that one form stays silent while others still alert normally).
+A form's own `enabled` setting (#1) and the channel toggles (#3) are independent: a form can be individually enabled while a channel is globally off (in which case nothing sends on that channel for any form), or a form can be individually disabled while channels are globally on (in which case that one form stays silent while others still alert as expected).
 
 ## Developer hooks
 
