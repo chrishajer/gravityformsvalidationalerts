@@ -716,7 +716,7 @@ Confirm, in order:
 
 - **Client-side-only validation never reaches this add-on.** It only runs on the server-side `gform_validation` filter; if a submission is blocked in the browser and never sent to the server, there's nothing to hook into. This includes HTML5 `required`/`pattern` failures, Gravity Forms' own front-end validation, and the Stripe, PayPal Checkout, and Square add-ons' card fields (a missing or invalid card number, expiration, security code, or ZIP is caught by the processor's own embedded element before the form ever submits).
 - The REST validation-only endpoint (`/gf/v2/forms/[FORM_ID]/submissions/validation`, or `/submissions?_validate_only=1`) never triggers alerts, since it never saves an entry.
-- Two other cases are skipped on purpose, not bugs: an `api-validate` context submission (a validation-only probe that doesn't save an entry), and revalidating an entry while editing it in wp-admin (an admin action, not a visitor hitting a wall).
+- Two other cases are skipped on purpose, not bugs: an `api-validate` context submission (a validation-only probe that doesn't save an entry), and revalidating an entry while editing it in wp-admin.
 
 ### Spam was blocked, but no alert arrived
 
