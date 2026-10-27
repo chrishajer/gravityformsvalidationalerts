@@ -6,7 +6,7 @@ Sends an alert by email and/or webhook whenever a form submission, including a m
 
 ## Labs listing
 
-Sends an email or webhook alert whenever a Gravity Forms submission fails validation, so you can see what's tripping people up instead of silently losing the lead. Set a default destination for every form, override it per form, and choose how often alerts fire — every failure, rate-limited, or a periodic digest.
+Sends an email or webhook alert whenever a Gravity Forms submission fails validation, so you can see what's tripping people up instead of silently losing the lead. Set a default destination for every form, override it per form, and choose how often alerts fire: every failure, rate-limited, or a periodic digest.
 
 ## Requirements
 
