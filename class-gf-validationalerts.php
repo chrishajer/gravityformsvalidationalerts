@@ -1802,7 +1802,22 @@ class GF_Validation_Alerts extends \GFAddOn {
 			// visitor's already-entered contact fields (name, email, etc.) are captured
 			// even when only a different field on the form failed validation.
 			if ( $include_values && rgar( $settings, 'value_field_' . $field->id ) ) {
-				$value = $this->flatten_value( \GFFormsModel::get_field_value( $field ) );
+				$raw_value = \GFFormsModel::get_field_value( $field );
+
+				if ( 'fileupload' === $field->get_input_type() ) {
+					// File Upload's own get_value_entry_detail() builds a secure download URL
+					// keyed to a saved entry ID, which doesn't exist yet at validation time;
+					// use the raw submitted value (the temp upload URL(s) GF already assigned)
+					// instead of calling it.
+					$value = $this->flatten_value( $raw_value );
+				} else {
+					// Delegates to each field type's own entry-detail formatting (same code
+					// path GF itself uses for the entry detail page and {all_fields}), so
+					// multi-input/array-shaped values (address, name, list with columns,
+					// consent, etc.) render correctly without any field-type-specific code
+					// here.
+					$value = $this->flatten_value( $field->get_value_entry_detail( $raw_value, array(), false, 'text', 'screen' ) );
+				}
 
 				if ( '' !== $value ) {
 					$submitted_values[] = array(
