@@ -1804,19 +1804,28 @@ class GF_Validation_Alerts extends \GFAddOn {
 			if ( $include_values && rgar( $settings, 'value_field_' . $field->id ) ) {
 				$raw_value = \GFFormsModel::get_field_value( $field );
 
-				if ( 'fileupload' === $field->get_input_type() ) {
-					// File Upload's own get_value_entry_detail() builds a secure download URL
-					// keyed to a saved entry ID, which doesn't exist yet at validation time;
-					// use the raw submitted value (the temp upload URL(s) GF already assigned)
-					// instead of calling it.
+				if ( in_array( $field->get_input_type(), array( 'fileupload', 'post_image' ), true ) ) {
+					// File Upload's and Post Image's own get_value_entry_detail() each need a
+					// saved entry (a download URL keyed to the entry ID; a pipe-delimited
+					// string only assembled when the entry is saved) that doesn't exist yet
+					// at validation time. Post Image's version even throws a TypeError when
+					// handed the raw submission array instead of that string. Use the raw
+					// submitted value for both instead of calling it.
 					$value = $this->flatten_value( $raw_value );
 				} else {
 					// Delegates to each field type's own entry-detail formatting (same code
 					// path GF itself uses for the entry detail page and {all_fields}), so
 					// multi-input/array-shaped values (address, name, list with columns,
 					// consent, etc.) render correctly without any field-type-specific code
-					// here.
-					$value = $this->flatten_value( $field->get_value_entry_detail( $raw_value, array(), false, 'text', 'screen' ) );
+					// here. Guarded: a third-party field type could have the same
+					// submission-vs-entry-format mismatch just found in Post Image, and a
+					// thrown exception here must never break the rest of validation.
+					try {
+						$value = $this->flatten_value( $field->get_value_entry_detail( $raw_value, array(), false, 'text', 'screen' ) );
+					} catch ( \Throwable $e ) {
+						$this->log_debug( 'GF_Validation_Alerts::build_event()' . sprintf( ': get_value_entry_detail() failed for field #%d (type: %s): %s. Falling back to the raw submitted value.', $field->id, $field->get_input_type(), $e->getMessage() ) );
+						$value = $this->flatten_value( $raw_value );
+					}
 				}
 
 				if ( '' !== $value ) {
