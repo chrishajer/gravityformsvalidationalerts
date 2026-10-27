@@ -734,7 +734,7 @@ If the webhook URL matches a known chat/notification service (Discord, Slack, nt
 
 ### Send Test succeeds, but a real alert doesn't send (or the reverse)
 
-**Send Test ignores every enable/channel toggle.** It only checks your capability and whatever value is currently typed into the field — not this form's `enabled` setting, not the per-form or global channel toggles. A test can succeed while this form's real alerts are fully turned off. To test the real path, trigger an actual failed submission (or temporarily turn the relevant toggle back on) instead of relying on Send Test alone.
+**Send Test ignores every enable/channel toggle.** It only checks your capability and whatever value is currently typed into the field, not this form's `enabled` setting, and not the per-form or global channel toggles. A test can succeed while this form's real alerts are fully turned off. To test the real path, trigger an actual failed submission (or temporarily turn the relevant toggle back on) instead of relying on Send Test alone.
 
 ### A digest alert is missing recent failures, arrives late, or never arrives
 
