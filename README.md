@@ -459,7 +459,7 @@ add_filter( 'gform_validationalerts_email_template_path', 'your_function_name', 
 Load a custom template from a plugin's own `templates/` directory instead of a theme override:
 
 ```php
-add_filter( 'gform_validationalerts_email_template_path', function ( $path, $template_name ) {
+add_filter( 'gform_validationalerts_email_template_path', function ( $path, $template_name, $vars ) {
 	return WP_PLUGIN_DIR . '/my-plugin/gfva-templates/' . $template_name . '.php';
 }, 10, 3 );
 ```
@@ -574,7 +574,7 @@ add_filter( 'gform_validationalerts_webhook_payload', 'your_function_name', 10, 
 Reshape the payload for a Discord webhook, which otherwise rejects it with a `400`:
 
 ```php
-add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url ) {
+add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url, $alert ) {
 	if ( false === strpos( $url, 'discord.com/api/webhooks/' ) ) {
 		return $payload;
 	}
@@ -591,7 +591,7 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 	}
 
 	return array( 'content' => mb_substr( implode( "\n", $lines ), 0, 2000 ) ); // Discord's content limit.
-}, 10, 2 );
+}, 10, 3 );
 ```
 
 #### Since

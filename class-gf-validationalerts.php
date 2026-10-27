@@ -264,6 +264,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 		 * Filters whether the "not officially supported" Labs disclaimer is shown on this
 		 * add-on's plugin settings page.
 		 *
+		 * Deliberately not documented in README.md; internal implementation detail.
+		 *
 		 * @since 0.1.0-alpha.1
 		 *
 		 * @param bool $show_notice Whether to show the notice. Default true.
@@ -1527,6 +1529,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 		/**
 		 * Filters whether a single email-recipient entry is valid.
 		 *
+		 * Deliberately not documented in README.md; internal implementation detail.
+		 *
 		 * @since 0.1.0-alpha.1
 		 *
 		 * @param bool   $is_valid Whether the entry is valid.
@@ -1555,6 +1559,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		/**
 		 * Filters whether a webhook URL is considered valid.
+		 *
+		 * Deliberately not documented in README.md; internal implementation detail.
 		 *
 		 * @since 0.1.0-alpha.1
 		 *
@@ -1992,6 +1998,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		/**
 		 * Filters the resolved alert destinations for a form.
+		 *
+		 * Deliberately not documented in README.md; internal implementation detail.
 		 *
 		 * @since 0.1.0-alpha.1
 		 *
