@@ -659,7 +659,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Fires after each dispatch attempt — chain to Slack, logging services, etc. Since email and webhook channels are throttled independently, this fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent. For webhook destinations this fires from a WP-Cron callback, not during the original request — see [Troubleshooting](#troubleshooting) below.
+Fires after each dispatch attempt: chain to Slack, logging services, etc. Since email and webhook channels are throttled independently, this fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent. For webhook destinations this fires from a WP-Cron callback, not during the original request — see [Troubleshooting](#troubleshooting) below.
 
 #### Usage
 
