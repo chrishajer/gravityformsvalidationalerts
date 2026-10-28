@@ -758,6 +758,60 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
+	 * Builds the fields for a per-form channel toggle shown when that channel is off globally.
+	 *
+	 * The toggle is rendered disabled (so it can't be flipped on here, since the global
+	 * setting is the ceiling — see resolve_destinations()), but it still shows this form's
+	 * saved on/off state rather than disappearing. A second, separate `html` field carries a
+	 * hidden input with that same value so Save Settings doesn't wipe it out (a plain HTML
+	 * `disabled` input is never included in a form submission). This can't be done with the
+	 * toggle field's own `after_input` property: GF's Settings\Fields\Base declares it
+	 * `protected`, but Toggle::markup() reads it via the global `rgobj()` helper, which can
+	 * only see public properties — so `after_input` is a silent no-op on toggle fields in
+	 * this GF version, confirmed by tracing Fields::create() -> Base::__construct().
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $name             The field name: `email_channel_enabled` or `webhook_channel_enabled`.
+	 * @param string $label            The field label.
+	 * @param string $description      Explanation shown beneath the toggle for why it's inert.
+	 * @param array  $form_settings    This form's currently saved settings (for the real value).
+	 * @param array  $enabled_only_dep Dependency array requiring just the form-level `enabled` toggle.
+	 *
+	 * @return array[] Two field definitions: the disabled toggle, then the hidden-input carrier.
+	 */
+	private function get_disabled_channel_toggle_fields( $name, $label, $description, $form_settings, $enabled_only_dep ) {
+		// Not rgar( $form_settings, $name, '1' ): rgar() treats a stored '0' as empty and
+		// silently substitutes the default whenever one is passed, which would make an
+		// explicitly-saved "off" indistinguishable from "never saved" here.
+		$saved = isset( $form_settings[ $name ] ) ? (string) $form_settings[ $name ] : '1';
+		$value = '1' === $saved ? '1' : '0';
+		$html  = sprintf(
+			'<input type="hidden" name="_gform_setting_%1$s" value="%2$s" />',
+			esc_attr( $name ),
+			esc_attr( $value )
+		);
+
+		return array(
+			array(
+				'name'          => $name,
+				'label'         => $label,
+				'type'          => 'toggle',
+				'default_value' => '1',
+				'disabled'      => true,
+				'description'   => $description,
+				'dependency'    => $enabled_only_dep,
+			),
+			array(
+				'name'       => $name . '_preserved_value',
+				'type'       => 'html',
+				'html'       => $html,
+				'dependency' => $enabled_only_dep,
+			),
+		);
+	}
+
+	/**
 	 * AJAX handler for the settings page "Send Test" buttons. Tests the email or webhook
 	 * channel using whatever value is currently in that field, saved or not.
 	 *
@@ -984,11 +1038,21 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'type'       => 'html',
 				'html'       => '<div class="alert warning" role="alert">' . sprintf(
 					// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
-					esc_html__( 'Email alerts are turned off globally, so there is no email recipient to override here. Enable them on the %1$sdefault settings%2$s page first.', 'gravityformsvalidationalerts' ),
+					esc_html__( 'Email alerts are turned off globally. Enable them on the %1$sdefault settings%2$s page to turn this toggle on and configure a recipient.', 'gravityformsvalidationalerts' ),
 					sprintf( '<a href="%s">', $settings_url ),
 					'</a>'
 				) . '</div>',
 				'dependency' => $enabled_only_dep,
+			);
+			$email_fields   = array_merge(
+				$email_fields,
+				$this->get_disabled_channel_toggle_fields(
+					'email_channel_enabled',
+					esc_html__( 'Enable Email Alerts for this form', 'gravityformsvalidationalerts' ),
+					esc_html__( 'Shown for reference only; this form cannot enable email alerts while they are off globally.', 'gravityformsvalidationalerts' ),
+					$form_settings,
+					$enabled_only_dep
+				)
 			);
 		}
 
@@ -1116,11 +1180,21 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'type'       => 'html',
 				'html'       => '<div class="alert warning" role="alert">' . sprintf(
 					// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
-					esc_html__( 'Webhook alerts are turned off globally, so there is no webhook URL to override here. Enable them on the %1$sdefault settings%2$s page first.', 'gravityformsvalidationalerts' ),
+					esc_html__( 'Webhook alerts are turned off globally. Enable them on the %1$sdefault settings%2$s page to turn this toggle on and configure a URL.', 'gravityformsvalidationalerts' ),
 					sprintf( '<a href="%s">', $settings_url ),
 					'</a>'
 				) . '</div>',
 				'dependency' => $enabled_only_dep,
+			);
+			$webhook_fields   = array_merge(
+				$webhook_fields,
+				$this->get_disabled_channel_toggle_fields(
+					'webhook_channel_enabled',
+					esc_html__( 'Enable Webhook Alerts for this form', 'gravityformsvalidationalerts' ),
+					esc_html__( 'Shown for reference only; this form cannot enable webhook alerts while they are off globally.', 'gravityformsvalidationalerts' ),
+					$form_settings,
+					$enabled_only_dep
+				)
 			);
 		}
 
@@ -1958,9 +2032,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 		);
 
 		// A key absent entirely (form settings saved before this per-channel toggle
-		// existed) means enabled, matching the toggle's own default_value of '1'.
-		$email_channel_on   = '1' === (string) rgar( $form_settings, 'email_channel_enabled', '1' );
-		$webhook_channel_on = '1' === (string) rgar( $form_settings, 'webhook_channel_enabled', '1' );
+		// existed) means enabled, matching the toggle's own default_value of '1'. Not
+		// rgar( $form_settings, $name, '1' ): rgar() treats a stored '0' as empty and
+		// silently substitutes the default whenever one is passed, which would make an
+		// explicitly-saved "off" indistinguishable from "never saved" and defeat this
+		// toggle entirely.
+		$email_channel_on   = '1' === ( isset( $form_settings['email_channel_enabled'] ) ? (string) $form_settings['email_channel_enabled'] : '1' );
+		$webhook_channel_on = '1' === ( isset( $form_settings['webhook_channel_enabled'] ) ? (string) $form_settings['webhook_channel_enabled'] : '1' );
 
 		if ( $this->get_plugin_setting( 'email_enabled' ) && $email_channel_on ) {
 			$email_to = (bool) rgar( $form_settings, 'override_email' ) ? rgar( $form_settings, 'email_to' ) : '';

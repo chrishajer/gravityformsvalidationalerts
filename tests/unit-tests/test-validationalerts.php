@@ -151,6 +151,48 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Regression test for a real bug: rgar( $form_settings, $name, '1' ) treats a stored
+	 * string '0' as empty and silently substitutes the '1' default, which made an
+	 * explicitly-saved "off" per-form channel toggle indistinguishable from "never saved"
+	 * and meant resolve_destinations() always sent alerts regardless of the toggle. The fix
+	 * reads the raw array value directly instead of through rgar()'s default-substitution.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_resolve_destinations_honors_explicit_per_form_channel_off() {
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'   => '1',
+				'email_to'        => 'global@example.com',
+				'webhook_enabled' => '1',
+				'webhook_url'     => 'https://example.com/global-webhook',
+			)
+		);
+
+		$both_off = $this->addon->resolve_destinations(
+			array(
+				'email_channel_enabled'   => '0',
+				'webhook_channel_enabled' => '0',
+			)
+		);
+		$this->assertSame( array(), $both_off['email_to'], 'email_channel_enabled explicitly "0" must suppress email.' );
+		$this->assertSame( '', $both_off['webhook_url'], 'webhook_channel_enabled explicitly "0" must suppress the webhook.' );
+
+		$both_on = $this->addon->resolve_destinations(
+			array(
+				'email_channel_enabled'   => '1',
+				'webhook_channel_enabled' => '1',
+			)
+		);
+		$this->assertSame( array( 'global@example.com' ), $both_on['email_to'] );
+		$this->assertSame( 'https://example.com/global-webhook', $both_on['webhook_url'] );
+
+		$key_absent = $this->addon->resolve_destinations( array() );
+		$this->assertSame( array( 'global@example.com' ), $key_absent['email_to'], 'A form saved before this toggle existed must default to enabled.' );
+		$this->assertSame( 'https://example.com/global-webhook', $key_absent['webhook_url'] );
+	}
+
+	/**
 	 * Without the gform_validationalerts_email_from filter, Validation Alerts shouldn't pass
 	 * its own From header to wp_mail(), so wp_mail()'s own default (WordPress core's, or an
 	 * SMTP plugin's) is what ends up on the sent email, same as any other mail on the site.
