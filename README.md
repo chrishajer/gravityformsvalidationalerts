@@ -19,7 +19,7 @@ Validation errors occur. This plugin will alert you to them immediately, so you 
 - **No Duplicates.** Have you ever checked the box "No Duplicates" on a field, only to realize that meant that only one person could ever submit that selection? This setting works well in many cases, but if you inadvertently set it on a Product field, you've just made it so that only one person can ever purchase that product. Validation Alerts will quickly let you know when the "No Duplicates" setting is preventing submissions.
 - **Any time after a form goes live.** This applies to the initial publication of the form or any subsequent edits. Validation Alerts from multiple users over time may identify usability issues in your form, indicating a need to update it to reduce friction.
 
-Validation Alerts exists to fill the gap between "There was a problem with your submission" and waiting to hear from a customer or visitor days later that one of your forms is not working. If you've ever noticed a drop in submissions, but your analytics to the page don't show a similar drop, Validation Alerts can help you find out why.
+Validation Alerts exists to fill the gap between "There was a problem with your submission" and waiting to hear from a customer or visitor days later that one of your forms is not working. If you've ever noticed a drop in submissions, but your analytics for the page don't show a similar drop, Validation Alerts can help you find out why.
 
 ## Requirements
 
