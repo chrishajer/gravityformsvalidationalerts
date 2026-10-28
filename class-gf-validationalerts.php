@@ -303,7 +303,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$sections = array(
 			array(
 				'title'       => esc_html__( 'Validation Alerts by Default', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Use this setting to enable validation alerts across all forms by default. You can override this for individual forms on each form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Applies to new forms, and any form that hasn\'t had its own Validation Alerts setting saved yet. Saving a value on a form\'s own Validation Alerts tab locks that form to its own setting from then on, regardless of changes made here.', 'gravityformsvalidationalerts' ),
 				'fields'      => array(
 					array(
 						'name'          => 'default_enabled',
