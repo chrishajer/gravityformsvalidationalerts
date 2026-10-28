@@ -971,11 +971,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 								'value' => 'default',
 							),
 							array(
-								'label' => esc_html__( 'Always enabled for this form', 'gravityformsvalidationalerts' ),
+								'label' => esc_html__( 'Enabled for this form', 'gravityformsvalidationalerts' ),
 								'value' => '1',
 							),
 							array(
-								'label' => esc_html__( 'Always disabled for this form', 'gravityformsvalidationalerts' ),
+								'label' => esc_html__( 'Disabled for this form', 'gravityformsvalidationalerts' ),
 								'value' => '0',
 							),
 						),

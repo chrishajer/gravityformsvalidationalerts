@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-28T22:42:27+00:00\n"
+"POT-Creation-Date: 2026-10-28T23:01:41+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -270,11 +270,11 @@ msgid "Use the global default (currently: %s)"
 msgstr ""
 
 #: class-gf-validationalerts.php:974
-msgid "Always enabled for this form"
+msgid "Enabled for this form"
 msgstr ""
 
 #: class-gf-validationalerts.php:978
-msgid "Always disabled for this form"
+msgid "Disabled for this form"
 msgstr ""
 
 #: class-gf-validationalerts.php:998
