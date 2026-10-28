@@ -193,6 +193,33 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The per-form "enabled" setting is a tri-state radio ('1' / '0' / 'default'), with
+	 * '1'/'' also accepted for forms saved before it was a radio (when it was a toggle
+	 * storing only those two values). A form with no 'enabled' key at all (never saved)
+	 * must behave the same as 'default'.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_is_enabled_for_form_tri_state_values() {
+		$method = new ReflectionMethod( $this->addon, 'is_enabled_for_form' );
+		$method->setAccessible( true );
+
+		$this->addon->update_plugin_settings( array( 'default_enabled' => '1' ) );
+		$this->assertTrue( $method->invoke( $this->addon, array( 'enabled' => '1' ) ), '"1" must always resolve enabled.' );
+		$this->assertFalse( $method->invoke( $this->addon, array( 'enabled' => '0' ) ), '"0" must always resolve disabled.' );
+		$this->assertFalse( $method->invoke( $this->addon, array( 'enabled' => '' ) ), 'Legacy toggle-off ("") must resolve disabled.' );
+		$this->assertTrue( $method->invoke( $this->addon, array( 'enabled' => 'default' ) ), '"default" must resolve to the current global default.' );
+		$this->assertTrue( $method->invoke( $this->addon, array() ), 'A form with no "enabled" key must resolve the same as "default".' );
+		$this->assertTrue( $method->invoke( $this->addon, false ), 'A form with no saved settings at all must resolve the same as "default".' );
+
+		$this->addon->update_plugin_settings( array( 'default_enabled' => '0' ) );
+		$this->assertFalse( $method->invoke( $this->addon, array( 'enabled' => 'default' ) ), '"default" must track the global default when it changes.' );
+		$this->assertFalse( $method->invoke( $this->addon, array() ) );
+		$this->assertTrue( $method->invoke( $this->addon, array( 'enabled' => '1' ) ), '"1" must stay enabled regardless of the global default.' );
+		$this->assertFalse( $method->invoke( $this->addon, array( 'enabled' => '0' ) ), '"0" must stay disabled regardless of the global default.' );
+	}
+
+	/**
 	 * Without the gform_validationalerts_email_from filter, Validation Alerts shouldn't pass
 	 * its own From header to wp_mail(), so wp_mail()'s own default (WordPress core's, or an
 	 * SMTP plugin's) is what ends up on the sent email, same as any other mail on the site.

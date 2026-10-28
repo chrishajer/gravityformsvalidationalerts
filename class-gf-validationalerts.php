@@ -936,14 +936,22 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return array
 	 */
 	public function form_settings_fields( $form ) {
-		$default_enabled  = $this->get_plugin_setting( 'default_enabled' );
-		$default_value    = ( $default_enabled === null ) ? '1' : $default_enabled;
-		$settings_url     = esc_url( admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ) );
-		$form_settings    = $this->get_form_settings( $form );
-		$enabled_only_dep = array(
+		$default_enabled        = $this->get_plugin_setting( 'default_enabled' );
+		$global_default_enabled = ( $default_enabled === null ) ? true : (bool) $default_enabled;
+		$global_default_label   = $global_default_enabled
+			? esc_html__( 'On', 'gravityformsvalidationalerts' )
+			: esc_html__( 'Off', 'gravityformsvalidationalerts' );
+		$settings_url           = esc_url( admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ) );
+		$form_settings          = $this->get_form_settings( $form );
+
+		// Dependents should show whenever alerts actually resolve enabled for this form:
+		// either explicitly on, or left on "default" while the global default is currently
+		// on. The global default can't change on this page, so this is safe to compute once.
+		$enabled_dep_values = $global_default_enabled ? array( '1', 'default' ) : array( '1' );
+		$enabled_only_dep   = array(
 			'live'   => true,
 			'fields' => array(
-				array( 'field' => 'enabled' ),
+				array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 			),
 		);
 
@@ -953,20 +961,24 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'fields' => array(
 					array(
 						'name'          => 'enabled',
-						'label'         => esc_html__( 'Enable validation alerts for this form', 'gravityformsvalidationalerts' ),
-						'type'          => 'toggle',
-						'default_value' => $default_value,
-					),
-					array(
-						'name'       => 'default_settings_notice',
-						'type'       => 'html',
-						'html'       => sprintf(
-							// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
-							esc_html__( 'Uses the Validation Alerts %1$sdefault settings%2$s unless changed here.', 'gravityformsvalidationalerts' ),
-							sprintf( '<a href="%s">', $settings_url ),
-							'</a>'
+						'label'         => esc_html__( 'Enable Validation Alerts for this form', 'gravityformsvalidationalerts' ),
+						'type'          => 'radio',
+						'default_value' => 'default',
+						'choices'       => array(
+							array(
+								// Translators: %s is "On" or "Off", the global default's current value.
+								'label' => sprintf( esc_html__( 'Use the global default (currently: %s)', 'gravityformsvalidationalerts' ), $global_default_label ),
+								'value' => 'default',
+							),
+							array(
+								'label' => esc_html__( 'Always enabled for this form', 'gravityformsvalidationalerts' ),
+								'value' => '1',
+							),
+							array(
+								'label' => esc_html__( 'Always disabled for this form', 'gravityformsvalidationalerts' ),
+								'value' => '0',
+							),
 						),
-						'dependency' => $enabled_only_dep,
 					),
 				),
 			),
@@ -996,7 +1008,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency'    => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'email_channel_enabled' ),
 					),
 				),
@@ -1013,7 +1025,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency'          => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'email_channel_enabled' ),
 						array( 'field' => 'override_email' ),
 					),
@@ -1026,7 +1038,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'email_channel_enabled' ),
 						array( 'field' => 'override_email' ),
 					),
@@ -1080,7 +1092,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$webhook_channel_dep = array(
 				'live'   => true,
 				'fields' => array(
-					array( 'field' => 'enabled' ),
+					array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 					array( 'field' => 'webhook_channel_enabled' ),
 				),
 			);
@@ -1127,7 +1139,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency'    => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'webhook_channel_enabled' ),
 					),
 				),
@@ -1142,7 +1154,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency'          => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'webhook_channel_enabled' ),
 						array( 'field' => 'override_webhook' ),
 					),
@@ -1155,7 +1167,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'webhook_channel_enabled' ),
 						array( 'field' => 'override_webhook' ),
 					),
@@ -1168,7 +1180,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'webhook_channel_enabled' ),
 						array( 'field' => 'override_webhook' ),
 					),
@@ -1225,7 +1237,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'include_values' ),
 					),
 				),
@@ -1252,7 +1264,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					'dependency' => array(
 						'live'   => true,
 						'fields' => array(
-							array( 'field' => 'enabled' ),
+							array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 							array( 'field' => 'include_values' ),
 						),
 					),
@@ -1266,7 +1278,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'include_values' ),
 					),
 				),
@@ -1278,7 +1290,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'include_values' ),
 					),
 				),
@@ -1290,7 +1302,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'include_values' ),
 					),
 				),
@@ -1302,7 +1314,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
-						array( 'field' => 'enabled' ),
+						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
 						array( 'field' => 'include_values' ),
 					),
 				),
@@ -1772,8 +1784,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 	/**
 	 * Determines if validation alerts are enabled for a form.
 	 *
-	 * Checks the form-level toggle first. If the form has an explicit setting
-	 * saved, that value is used. Otherwise, falls back to the global default.
+	 * The form-level "enabled" setting is a tri-state radio: '1' (always on),
+	 * '0' (always off), or 'default' (inherit the global default). A form that
+	 * has never had this settings page saved has no 'enabled' key at all, which
+	 * is treated the same as 'default'. '1'/'' are also accepted for forms saved
+	 * before this setting became a radio, when it was a toggle storing only
+	 * those two values.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -1782,8 +1798,16 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return bool
 	 */
 	private function is_enabled_for_form( $form_settings ) {
-		if ( is_array( $form_settings ) && array_key_exists( 'enabled', $form_settings ) ) {
-			return (bool) $form_settings['enabled'];
+		$value = ( is_array( $form_settings ) && array_key_exists( 'enabled', $form_settings ) )
+			? $form_settings['enabled']
+			: 'default';
+
+		if ( '1' === $value ) {
+			return true;
+		}
+
+		if ( '0' === $value || '' === $value ) {
+			return false;
 		}
 
 		$default_enabled = $this->get_plugin_setting( 'default_enabled' );
