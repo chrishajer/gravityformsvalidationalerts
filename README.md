@@ -115,13 +115,14 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 
 ### Enabling and disabling alerts
 
-Three separate controls decide whether an alert actually gets sent, and they don't override each other the way the UI layout might suggest:
+Four separate controls decide whether an alert actually gets sent, and they don't override each other the way the UI layout might suggest:
 
 1. **Per-form "Enable validation alerts for this form"** (Form Settings → Validation Alerts tab): once a form's toggle here has been explicitly saved (on *or* off), that saved value is used for that form from then on, regardless of what the global default below is set to.
 2. **Global "Validation Alerts by Default"** (plugin settings page): this is only a *default*, not an override. It's used only for forms that have **no** explicit saved value from #1 (including every new form, until its own toggle is saved for the first time). Changing this global default has no effect on any form that's already been explicitly configured either way.
-3. **Global "Email Alerts" / "Webhook Alerts" channel toggles** (plugin settings page): unlike #2, these genuinely override everything. `resolve_destinations()` resolves an empty destination for a channel whenever its global toggle is off, regardless of a form's own `enabled` setting or its own per-form email/webhook override. Turning both off silences every form's alerts on that channel, including forms explicitly turned on in #1. This is the quickest way to stop all alerts site-wide without deactivating the plugin.
+3. **Global "Email Alerts" / "Webhook Alerts" channel toggles** (plugin settings page): these genuinely override everything below. `resolve_destinations()` resolves an empty destination for a channel whenever its global toggle is off, regardless of a form's own `enabled` setting or its per-form channel/override settings (#1 and #4). Turning both off silences every form's alerts on that channel, including forms explicitly turned on in #1. This is the quickest way to stop all alerts site-wide without deactivating the plugin.
+4. **Per-form "Enable Email Alerts for this form" / "Enable Webhook Alerts for this form"** (Form Settings → Validation Alerts tab): a per-form ceiling *below* #3, not an override of it — it can only turn a channel off for this one form, never on. When its global toggle (#3) is off, this per-form toggle is shown disabled (reflecting this form's saved state) rather than hidden, since the form can never raise what the global setting has lowered.
 
-A form's own `enabled` setting (#1) and the channel toggles (#3) are independent: a form can be individually enabled while a channel is globally off (in which case nothing sends on that channel for any form), or a form can be individually disabled while channels are globally on (in which case that one form stays silent while others still alert as expected).
+A form's own `enabled` setting (#1) and the channel toggles (#3) are independent: a form can be individually enabled while a channel is globally off (in which case nothing sends on that channel for any form), or a form can be individually disabled while channels are globally on (in which case that one form stays silent while others still alert as expected). #4 sits "inside" #3: it only ever narrows what #3 already allows through.
 
 ## Developer hooks
 
@@ -693,6 +694,136 @@ This action was added in Validation Alerts version 0.1.0-alpha.1.
 
 This action is located in `includes/class-alert-dispatcher.php`.
 
+### `gform_validationalerts_email_rate_limit_cooldown_choices`
+
+#### Description
+
+Adds or replaces the choices in the Cooldown dropdown on the global Email Alert Frequency settings (shown when **Throttle Mode** is set to **Rate Limit**).
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_rate_limit_cooldown_choices', 'your_function_name' );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$choices** | array | Array of settings-field choices (`label`, `value`); `value` is a cooldown length in seconds. Defaults to 1/5/15/30 minutes and 1 hour. |
+
+#### Example
+
+Add a 2-hour cooldown option:
+
+```php
+add_filter( 'gform_validationalerts_email_rate_limit_cooldown_choices', function ( $choices ) {
+	$choices[] = array(
+		'label' => '2 hours',
+		'value' => '7200',
+	);
+	return $choices;
+} );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `class-gf-validationalerts.php`.
+
+### `gform_validationalerts_email_digest_interval_choices`
+
+#### Description
+
+Adds or replaces the choices in the Digest Interval dropdown on the global Email Alert Frequency settings (shown when **Throttle Mode** is set to **Digest**).
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_email_digest_interval_choices', 'your_function_name' );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$choices** | array | Array of settings-field choices (`label`, `value`); `value` must be a valid WP-Cron schedule name (a WP core schedule, this plugin's own `gfva_fifteen_minutes`, or one registered via a `cron_schedules` filter). Defaults to every 15 minutes, hourly, twice daily, and daily. |
+
+#### Example
+
+```php
+add_filter( 'gform_validationalerts_email_digest_interval_choices', function ( $choices ) {
+	$choices[] = array(
+		'label' => 'Weekly',
+		'value' => 'weekly',
+	);
+	return $choices;
+} );
+```
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `class-gf-validationalerts.php`.
+
+### `gform_validationalerts_webhook_rate_limit_cooldown_choices`
+
+#### Description
+
+Same as `gform_validationalerts_email_rate_limit_cooldown_choices` above, but for the Cooldown dropdown on the global Webhook Alert Frequency settings.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_webhook_rate_limit_cooldown_choices', 'your_function_name' );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$choices** | array | Array of settings-field choices (`label`, `value`); `value` is a cooldown length in seconds. Defaults to 1/5/15/30 minutes and 1 hour. |
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `class-gf-validationalerts.php`.
+
+### `gform_validationalerts_webhook_digest_interval_choices`
+
+#### Description
+
+Same as `gform_validationalerts_email_digest_interval_choices` above, but for the Digest Interval dropdown on the global Webhook Alert Frequency settings.
+
+#### Usage
+
+```php
+add_filter( 'gform_validationalerts_webhook_digest_interval_choices', 'your_function_name' );
+```
+
+#### Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| **$choices** | array | Array of settings-field choices (`label`, `value`); `value` must be a valid WP-Cron schedule name (a WP core schedule, this plugin's own `gfva_fifteen_minutes`, or one registered via a `cron_schedules` filter). Defaults to every 15 minutes, hourly, twice daily, and daily. |
+
+#### Since
+
+This filter was added in Validation Alerts version 0.1.0-alpha.1.
+
+#### Source Code
+
+This filter is located in `class-gf-validationalerts.php`.
+
 ## Known limitations
 
 - Since email and webhook channels are throttled independently, `gform_validationalerts_after_alert` fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent (`email_to` or `webhook_url`, not both).
@@ -776,7 +907,8 @@ This section is a short usage guide for enabling alerts and configuring where th
 
 1. Open a specific form's **Settings → Validation Alerts** tab.
 2. Use **Enable validation alerts for this form** to turn alerts on or off for just this form, regardless of the global default.
-3. Turn on **Override default email recipient(s)** or **Override default webhook URL** to send this form's alerts somewhere different from the global destination.
+3. Use **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** to suppress just one channel for this form while leaving the other (and every other form) unaffected. Each is on by default and only ever narrows what's allowed globally — it can't turn a channel on that's off in the global settings.
+4. Turn on **Override default email recipient(s)** or **Override default webhook URL** to send this form's alerts somewhere different from the global destination.
 
 ### Choose how often alerts fire
 
