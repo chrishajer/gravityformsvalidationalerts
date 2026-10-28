@@ -8,6 +8,19 @@ Sends an alert by email and/or webhook whenever a form submission, including a m
 
 Sends an email or webhook alert whenever a Gravity Forms submission fails validation, so you can see what's tripping people up instead of silently losing the lead. Set a default destination for every form, override it per form, and choose how often alerts fire: every failure, rate-limited, or a periodic digest.
 
+## Why use Validation Alerts
+
+Validation errors occur. This plugin will alert you to them immediately, so you can take quick action to reduce missed sales or leads. Here are some scenarios where Validation Alerts can help you:
+
+- **A live event with a short window**, like a membership drive, a fundraiser, or a limited-time signup. If your visitors are experiencing a problem with the form, you need to know in minutes, not after checking analytics the next day, or when the first irate participant contacts you and tells you that your form is broken.
+- **A payment gateway left in sandbox mode after launch.** You've done everything correctly, tested your payment form in Sandbox mode before pushing it live, but then forget to switch the gateway to Live mode. A customer trying to make a purchase or sign-up on your site uses a real credit card to complete the transaction, but the card is rejected by the gateway with an error like "Your request was in test mode, but used a non test card" and the form fails validation. The customer leaves, and without an alert, you don't know that your form cannot accept submissions.
+- **A validation error with no field actually marked "failed validation".** Gravity Forms shows "There was a problem with your submission. Errors have been highlighted below", but there's nothing highlighted. With Validation Alerts, you'll know about this before the customer emails you to say your contact form is broken!
+- **Conditional logic making submission impossible.** A field that's shown or required only under certain conditions can block submissions unexpectedly. When a validation error is returned that your visitor cannot work around, Validation Alerts let you know.
+- **No Duplicates.** Have you ever checked the box "No Duplicates" on a field, only to realize that meant that only one person could ever submit that selection? This setting works well in many cases, but if you inadvertently set it on a Product field, you've just made it so that only one person can ever purchase that product. Validation Alerts will quickly let you know when the "No Duplicates" setting is preventing submissions.
+- **Any time after a form goes live.** This applies to the initial publication of the form or any subsequent edits. Validation Alerts from multiple users over time may identify usability issues in your form, indicating a need to update it to reduce friction.
+
+Validation Alerts exists to fill the gap between "There was a problem with your submission" and waiting to hear from a customer or visitor days later that one of your forms is not working. If you've ever noticed a drop in submissions, but your analytics to the page don't show a similar drop, Validation Alerts can help you find out why.
+
 ## Requirements
 
 - WordPress 6.5+
