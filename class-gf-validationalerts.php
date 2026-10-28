@@ -1049,7 +1049,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				$this->get_disabled_channel_toggle_fields(
 					'email_channel_enabled',
 					esc_html__( 'Enable Email Alerts for this form', 'gravityformsvalidationalerts' ),
-					esc_html__( 'Shown for reference only; this form cannot enable email alerts while they are off globally.', 'gravityformsvalidationalerts' ),
+					esc_html__( 'You cannot enable email alerts while they are off globally.', 'gravityformsvalidationalerts' ),
 					$form_settings,
 					$enabled_only_dep
 				)
@@ -1191,7 +1191,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				$this->get_disabled_channel_toggle_fields(
 					'webhook_channel_enabled',
 					esc_html__( 'Enable Webhook Alerts for this form', 'gravityformsvalidationalerts' ),
-					esc_html__( 'Shown for reference only; this form cannot enable webhook alerts while they are off globally.', 'gravityformsvalidationalerts' ),
+					esc_html__( 'You cannot enable webhook alerts while they are off globally.', 'gravityformsvalidationalerts' ),
 					$form_settings,
 					$enabled_only_dep
 				)
