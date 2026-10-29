@@ -76,10 +76,14 @@ class Alert_Dispatcher {
 		);
 
 		if ( 'email' === $channel ) {
+			// Not esc_html__()/esc_html(): this is a mail header and the AltBody labels built
+			// the same way, neither HTML, so escaping it leaves literal &amp; etc. in the
+			// subject line and plain-text part. get_bloginfo( 'name' ) is entity-encoded for
+			// its usual HTML context, so it needs decoding back for this plain-text use.
 			$subject = sprintf(
 				/* translators: %s: site name. */
-				esc_html__( '[%s] Validation Alerts: Test Email', 'gravityformsvalidationalerts' ),
-				get_bloginfo( 'name' )
+				__( '[%s] Validation Alerts: Test Email', 'gravityformsvalidationalerts' ),
+				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
 			);
 
 			$sent = $this->send_email( $destination, $subject, $this->get_single_email_body( $event, 0, $alert ), $alert );
@@ -139,25 +143,33 @@ class Alert_Dispatcher {
 		);
 
 		if ( ! empty( $destinations['email_to'] ) ) {
-			$subject = sprintf(
-				/* translators: 1: site name, 2: form title, 3: form ID. */
-				esc_html__( '[%1$s] Validation failure: %2$s ID #%3$d', 'gravityformsvalidationalerts' ),
-				get_bloginfo( 'name' ),
-				$event['form_title'],
-				$event['form_id']
-			);
+			// Isolated so an exception from the email template, a gform_validationalerts_*
+			// filter, a pluggable wp_mail(), or a gform_validationalerts_after_alert listener
+			// can't stop the webhook send below (or escape to the caller).
+			try {
+				// Not esc_html__(): a mail header, not HTML; see send_test()'s comment.
+				$subject = sprintf(
+					/* translators: 1: site name, 2: form title, 3: form ID. */
+					__( '[%1$s] Validation failure: %2$s ID #%3$d', 'gravityformsvalidationalerts' ),
+					wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+					$event['form_title'],
+					$event['form_id']
+				);
 
-			$this->send_email( $destinations['email_to'], $subject, $this->get_single_email_body( $event, $suppressed, $alert ), $alert );
+				$this->send_email( $destinations['email_to'], $subject, $this->get_single_email_body( $event, $suppressed, $alert ), $alert );
 
-			/**
-			 * Fires after an alert has been dispatched to the configured destinations.
-			 *
-			 * @since 0.1.0-alpha.1
-			 *
-			 * @param array $alert        The alert context: type (single|digest) plus event data.
-			 * @param array $destinations The resolved alert destinations.
-			 */
-			do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
+				/**
+				 * Fires after an alert has been dispatched to the configured destinations.
+				 *
+				 * @since 0.1.0-alpha.1
+				 *
+				 * @param array $alert        The alert context: type (single|digest) plus event data.
+				 * @param array $destinations The resolved alert destinations.
+				 */
+				do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
+			} catch ( \Throwable $e ) {
+				$this->addon->log_error( 'Alert_Dispatcher::send_single()' . sprintf( ': email alert for form #%d failed: %s', $event['form_id'], $e->getMessage() ) );
+			}
 		}
 
 		if ( ! empty( $destinations['webhook_url'] ) ) {
@@ -214,18 +226,25 @@ class Alert_Dispatcher {
 		);
 
 		if ( ! empty( $destinations['email_to'] ) ) {
-			$subject = sprintf(
-				/* translators: 1: site name, 2: number of failures, 3: form title. */
-				esc_html( _n( '[%1$s] Validation alert digest: %2$d failure for %3$s', '[%1$s] Validation alert digest: %2$d failures for %3$s', count( $events ), 'gravityformsvalidationalerts' ) ),
-				get_bloginfo( 'name' ),
-				count( $events ),
-				$first['form_title']
-			);
+			// Isolated for the same reason as send_single(): an email-side failure must not
+			// block the webhook digest below.
+			try {
+				// Not esc_html()/esc_html_n(): a mail header, not HTML; see send_test()'s comment.
+				$subject = sprintf(
+					/* translators: 1: site name, 2: number of failures, 3: form title. */
+					_n( '[%1$s] Validation alert digest: %2$d failure for %3$s', '[%1$s] Validation alert digest: %2$d failures for %3$s', count( $events ), 'gravityformsvalidationalerts' ),
+					wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
+					count( $events ),
+					$first['form_title']
+				);
 
-			$this->send_email( $destinations['email_to'], $subject, $this->get_digest_email_body( $first, $events, $fields, $period, $overflow, $alert ), $alert );
+				$this->send_email( $destinations['email_to'], $subject, $this->get_digest_email_body( $first, $events, $fields, $period, $overflow, $alert ), $alert );
 
-			/** This action is documented in includes/class-alert-dispatcher.php */
-			do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
+				/** This action is documented in includes/class-alert-dispatcher.php */
+				do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
+			} catch ( \Throwable $e ) {
+				$this->addon->log_error( 'Alert_Dispatcher::send_digest()' . sprintf( ': email digest for form #%d failed: %s', $first['form_id'], $e->getMessage() ) );
+			}
 		}
 
 		if ( ! empty( $destinations['webhook_url'] ) ) {
@@ -344,7 +363,9 @@ class Alert_Dispatcher {
 				'failed_fields_label' => esc_html__( 'Fields that failed validation:', 'gravityformsvalidationalerts' ),
 				'submitted_values'    => esc_html__( 'Submitted values (collected before validation failed):', 'gravityformsvalidationalerts' ),
 				'suppressed_notice'   => $suppressed_notice,
-				'view_entries'        => esc_html__( 'View this entry in Gravity Forms', 'gravityformsvalidationalerts' ),
+				// Not "View this entry": a failed-validation submission never creates an
+				// entry, so this links to the form's entries list, not a specific one.
+				'view_entries'        => esc_html__( "View this form's entries in Gravity Forms", 'gravityformsvalidationalerts' ),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
 			),

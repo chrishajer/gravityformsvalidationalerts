@@ -812,6 +812,34 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
+	 * Builds a hidden-input carrier field for a saved value whose real field isn't part of
+	 * the current render pass at all (omitted by a PHP if/else in form_settings_fields(),
+	 * not merely hidden by a `dependency`). GFAddOn::save_form_settings() merges posted
+	 * values over the existing stored settings, so a field that's missing from the posted
+	 * values entirely is left untouched either way; this carrier exists only so that stays
+	 * true even if a future add-on/version starts explicitly posting a value (e.g. '') for
+	 * every field named in form_settings_fields() regardless of whether it rendered.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $name  The field name whose value to preserve.
+	 * @param mixed  $value The value currently stored for that field.
+	 *
+	 * @return array A single `html` field definition.
+	 */
+	private function get_preserved_value_field( $name, $value ) {
+		return array(
+			'name' => $name . '_preserved_value',
+			'type' => 'html',
+			'html' => sprintf(
+				'<input type="hidden" name="_gform_setting_%1$s" value="%2$s" />',
+				esc_attr( $name ),
+				esc_attr( (string) $value )
+			),
+		);
+	}
+
+	/**
 	 * AJAX handler for the settings page "Send Test" buttons. Tests the email or webhook
 	 * channel using whatever value is currently in that field, saved or not.
 	 *
@@ -1066,6 +1094,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 					$enabled_only_dep
 				)
 			);
+			// override_email and email_to aren't rendered at all in this branch; carry their
+			// stored values through so re-enabling email alerts later doesn't find them blank.
+			$email_fields[] = $this->get_preserved_value_field( 'override_email', rgar( $form_settings, 'override_email' ) );
+			$email_fields[] = $this->get_preserved_value_field( 'email_to', rgar( $form_settings, 'email_to' ) );
 		}
 
 		$sections[] = array(
@@ -1123,6 +1155,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
 				'dependency' => $webhook_channel_dep,
 			);
+			// override_webhook isn't rendered in this branch (no global default to override);
+			// carry its stored value through so a later-added global default sees it, rather
+			// than resolve_destinations() treating the saved form as having never set it.
+			$webhook_fields[] = $this->get_preserved_value_field( 'override_webhook', rgar( $form_settings, 'override_webhook' ) );
 		} elseif ( $this->get_plugin_setting( 'webhook_enabled' ) ) {
 			$webhook_fields[] = array(
 				'name'          => 'webhook_channel_enabled',
@@ -1208,6 +1244,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 					$enabled_only_dep
 				)
 			);
+			// override_webhook and webhook_url aren't rendered at all in this branch; carry
+			// their stored values through so re-enabling webhook alerts later doesn't find
+			// them blank.
+			$webhook_fields[] = $this->get_preserved_value_field( 'override_webhook', rgar( $form_settings, 'override_webhook' ) );
+			$webhook_fields[] = $this->get_preserved_value_field( 'webhook_url', rgar( $form_settings, 'webhook_url' ) );
 		}
 
 		$sections[] = array(
@@ -1895,7 +1936,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 			return $validation_result;
 		}
 
-		$this->throttle()->handle( $event, $destinations );
+		try {
+			$this->throttle()->handle( $event, $destinations );
+		} catch ( \Throwable $e ) {
+			// This runs inside the visitor's gform_validation filter; an exception here must
+			// not break their submission response.
+			$this->log_error( 'GF_Validation_Alerts::maybe_alert()' . sprintf( ': alert dispatch for form #%d failed: %s', rgar( $form, 'id' ), $e->getMessage() ) );
+		}
 
 		return $validation_result;
 	}
@@ -2089,8 +2136,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 				// not "override" is checked, since form_settings_fields() shows it as a
 				// required field (no toggle) in this case.
 				$webhook_url = rgar( $form_settings, 'webhook_url' );
+			} elseif ( isset( $form_settings['override_webhook'] ) ) {
+				$webhook_url = (bool) $form_settings['override_webhook'] ? rgar( $form_settings, 'webhook_url' ) : $global_webhook_url;
 			} else {
-				$webhook_url = (bool) rgar( $form_settings, 'override_webhook' ) ? rgar( $form_settings, 'webhook_url' ) : $global_webhook_url;
+				// override_webhook was never saved for this form, which only happens when
+				// it was last saved while no global default existed (the toggle wasn't
+				// rendered then). Keep using its own stored URL rather than silently
+				// switching it over to the new global default.
+				$webhook_url = rgar( $form_settings, 'webhook_url' );
+
+				if ( rgblank( $webhook_url ) ) {
+					$webhook_url = $global_webhook_url;
+				}
 			}
 
 			if ( ! rgblank( $webhook_url ) ) {
@@ -2163,19 +2220,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return bool
 	 */
 	public function uninstall() {
-		delete_option( Throttle::rate_limit_option( 'email' ) );
-		delete_option( Throttle::rate_limit_option( 'webhook' ) );
-		delete_option( Throttle::immediate_budget_option( 'email' ) );
-		delete_option( Throttle::immediate_budget_option( 'webhook' ) );
-		delete_option( Throttle::digest_queue_option( 'email' ) );
-		delete_option( Throttle::digest_queue_option( 'webhook' ) );
-		wp_clear_scheduled_hook( Throttle::EMAIL_CRON_HOOK );
-		wp_clear_scheduled_hook( Throttle::WEBHOOK_CRON_HOOK );
-
-		// wp_clear_scheduled_hook() with no $args only matches events scheduled with an empty
-		// args array; every real webhook-send/retry event carries args, so it would never
-		// actually clear anything here. wp_unschedule_hook() clears all events regardless of args.
-		wp_unschedule_hook( Throttle::WEBHOOK_SEND_HOOK );
+		Throttle::purge_state();
 
 		return true;
 	}
