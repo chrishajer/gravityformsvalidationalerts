@@ -14,11 +14,11 @@ Validation errors occur. This plugin will alert you to them immediately, so you 
 
 - **A live event with a short window**, like a membership drive, a fundraiser, or a limited-time signup. If your visitors are experiencing a problem with the form, you need to know in minutes, not after checking analytics the next day, or when the first irate participant contacts you and tells you that your form is broken. Configure Validation Alerts to let you know of any problems immediately.
 - **A payment gateway left in sandbox mode after launch.** You've done everything correctly, tested your payment form in Sandbox mode before pushing it live, but then forgot to switch the gateway to Live mode. A customer trying to make a purchase or sign up on your site uses a real credit card to complete the transaction. The card is rejected by the gateway with an error like "Your request was in test mode, but used a non test card," and the form fails validation. The customer leaves your site, and without an alert, you don't know that your form cannot accept submissions. Let Validation Alerts notify you immediately when a problem like that occurs.
-- **The form failed validation but it's not clear which field failed validation.** Gravity Forms shows "There was a problem with your submission. Errors have been highlighted below", but there's nothing highlighted. With Validation Alerts, you'll know about this before the customer emails you to say your contact form is broken!
+- **The form failed validation, but it's not clear which field failed validation.** Gravity Forms shows "There was a problem with your submission. Errors have been highlighted below", but nothing is highlighted. With Validation Alerts, you'll know about this before the customer emails you to say your contact form is broken!
 - **Conditional logic making submission impossible.** A field that's shown or required only under certain conditions can block submissions unexpectedly. When a validation error is returned that your visitor cannot work around, Validation Alerts let you know.
-- **The "No Duplicates" setting is preventing people from submitting your form.** Have you ever checked the box "No Duplicates" on a field, only to realize it meant that only one person could ever choose that selection? This setting works well in many cases, but if you inadvertently set it on a Product field, you've just made it so that only one person can ever purchase that product. Validation Alerts will quickly let you know when the "No Duplicates" setting is preventing submissions.
+- **The "No Duplicates" setting is preventing people from submitting your form.** Have you ever checked the "No Duplicates" box on a field, only to realize it meant that only one person could ever submit that value? This setting works well in many cases, but if you inadvertently set it on a Product field, you've just made it so that only one person can ever purchase that product. Validation Alerts will quickly let you know when the "No Duplicates" setting is preventing submissions.
 
-Validation Alerts exists to fill the gap between "There was a problem with your submission" and finding out days later that one of your forms is not working. If you've ever noticed a drop in submissions, but your analytics for the page don't show a similar drop, Validation Alerts can help you find out why.
+Validation Alerts exists to fill the gap between "There was a problem with your submission" and finding out days later that one of your forms isn't working. If you've ever noticed a drop in submissions, but your analytics for the page don't show a similar drop, Validation Alerts can help you find out why.
 
 ## Requirements
 
@@ -42,7 +42,7 @@ Validation Alerts exists to fill the gap between "There was a problem with your 
 | Setting | Behavior |
 |---|---|
 | **Email Alerts / Default Email Recipient(s)** | Required and validated once Email Alerts is on; defaults to the site admin email. Accepts a single email address or multiple addresses separated by commas. Saving with this field blank or containing an invalid address blocks the whole settings save with an error; no settings on the page are saved until it's fixed. Alert emails are sent using your site's outgoing mail settings for the From address and From name: WordPress's own default (`wordpress@{site domain}`, display name "WordPress"), or whatever an SMTP plugin overrides that to for all mail on the site, not a Validation-Alerts-specific sender. Use the `gform_validationalerts_email_from` / `gform_validationalerts_email_from_name` filters to override this for these alerts only. |
-| **Webhook Alerts / Default Webhook URL** | Optional once Webhook Alerts is on; alerts are sent to this URL as a JSON POST request. Leave it blank if every form will set its own URL instead (see below); forms without their own URL then send no webhook alerts. If filled in, it must be a valid `https://` URL, and an invalid or `http://` URL blocks the whole settings save. |
+| **Webhook Alerts / Default Webhook URL** | Optional once Webhook Alerts is on; alerts are sent to this URL as a JSON POST request. Leave it blank if every form will set its own URL instead (see below); forms without their own URL then will not send webhook alerts. If filled in, it must be a valid `https://` URL, and an invalid or `http://` URL blocks the whole settings save. |
 | **Email Alert Frequency** / **Webhook Alert Frequency** | Each channel is throttled independently, so e.g. webhooks can fire on every failure while email is digested, or vice versa. Each has its own Frequency setting: <ul><li>**Every failure**: one alert per failed submission event, with a hard cap of 30 alerts per channel per 10 minutes across all forms. Failures over the cap are counted and reported on that form's next alert.</li><li>**Rate limit** (default, 5-minute cooldown): alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.</li><li>**Digest**: failures are queued and a per-form summary is sent on a WP-Cron schedule (every 15 minutes to daily). Submitted values are not stored in the queue or included in digests.</li></ul> |
 | **Enable Validation Alerts by default** | On by default; controls whether a form has alerts enabled when it hasn't been given its own setting on its Form Settings → Validation Alerts tab. |
 | **Send Test Email / Send Test Webhook** | Sends a synthetic test alert using whatever value is currently in the Default Email Recipient(s) or Default Webhook URL field, saved or not, so a destination can be verified before relying on it for a real validation failure. Runs immediately (not throttled, queued, or retried) and reports success or failure inline. |
@@ -51,7 +51,7 @@ Validation Alerts exists to fill the gap between "There was a problem with your 
 
 | Setting | Behavior |
 |---|---|
-| **Enable Validation Alerts for this form** | A 3-option radio: **Use the global default** (shows the default's current On/Off value inline, and tracks it if that default changes later), **Enabled for this form**, or **Disabled for this form**. The last two lock this form to that value regardless of later changes to the global default. |
+| **Enable Validation Alerts for this form** | A 3-option radio button field: **Use the global default** (shows the default's current On/Off value inline, and tracks it if that default changes later), **Enabled for this form**, or **Disabled for this form**. The last two lock this form to that value regardless of later changes to the global default. |
 | **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** | On by default. Each is its own toggle, independent of the other channel; turn one off to suppress just that channel for this form while leaving the other (and every other form) unaffected. When a channel is off globally, its toggle still appears here (showing this form's saved state) but is disabled, since a form can never enable a channel the global setting has turned off; a notice explains why and links to the global setting. |
 | **Override default email recipient(s)** / **Override default webhook URL** | Two independent toggles, each shown only when its channel's Enable toggle above is on; turning one on requires and validates that channel's field the same way as the global settings (a single address or comma-separated addresses for email, a valid `https://` URL for webhook; same block-the-save-on-error behavior). Leaving a toggle off uses that channel's global default. If a channel has no global default configured (e.g. no Default Webhook URL), there's no override toggle for it here; the field is shown directly and is required, since the form is the only source for that channel. |
 | **Include submitted values for selected fields** | Off by default. When enabled, a per-field list controls exactly which fields' submitted values are included in alerts. **Submitted values may contain PII** and are transmitted in plain text to the email recipients and webhook destination; only select fields you are certain are safe. **Password and Credit Card fields never appear in this list** and cannot be included. |
@@ -138,7 +138,7 @@ A form's own `enabled` setting (#1) and the channel toggles (#3) are independent
 
 ## Developer hooks
 
-All strings use the `gravityformsvalidationalerts` text domain; the GFAddOn framework loads it from `/languages` automatically.
+All strings use the `gravityformsvalidationalerts` text domain; the GFAddOn framework loads it automatically from `/languages`.
 
 These filters can be used in the `functions.php` file of the active theme/child theme, a custom functions plugin, a custom add-on, or with a code snippets plugin.
 
@@ -383,7 +383,7 @@ add_filter( 'gform_validationalerts_email_template_vars', 'your_function_name', 
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$vars** | array | The data that will be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `labels`, `colors`, `site_url`, `source_url`, `context`, and more depending on `single` vs `digest`. |
+| **$vars** | array | The data to be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `labels`, `colors`, `site_url`, `source_url`, `context`, and more depending on `single` vs. `digest`. |
 | **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
 
 #### Example
@@ -566,7 +566,7 @@ This filter is located in `includes/class-email-renderer.php`.
 
 #### Description
 
-Customizes the JSON payload before it's sent, e.g. reshaping it for Discord, Slack, Google Chat, or Microsoft Teams, which all reject the plugin's default payload shape. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for the full set of examples per service.
+Customizes the JSON payload before it's sent, e.g., reshaping it for Discord, Slack, Google Chat, or Microsoft Teams, which all reject the plugin's default payload shape. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for the full set of examples per service.
 
 #### Usage
 
@@ -672,7 +672,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Fires after each dispatch attempt: chain to Slack, logging services, etc. Since email and webhook channels are throttled independently, this fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent. For webhook destinations this fires from a WP-Cron callback, not during the original request: See [Troubleshooting](#troubleshooting) below.
+Fires after each dispatch attempt: chain to Slack, logging services, etc. Since email and webhook channels are throttled independently, this fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent. For webhook destinations, this fires from a WP-Cron callback, not during the original request: See [Troubleshooting](#troubleshooting) below.
 
 #### Usage
 
@@ -839,7 +839,7 @@ This filter is located in `class-gf-validationalerts.php`.
 ## Known limitations
 
 - Since email and webhook channels are throttled independently, `gform_validationalerts_after_alert` fires once per channel dispatch rather than once per event; `$destinations` on each call contains only the channel that was actually sent (`email_to` or `webhook_url`, not both).
-- The listener runs on `gform_validation` at priority 999 and returns the result unchanged (read-only), so it cannot interfere with other plugins' validation. However, a filter hooked even later (e.g. `PHP_INT_MAX`) could change `is_valid` after the alert decision is made.
+- The listener runs on `gform_validation` at priority 999 and returns the result unchanged (read-only), so it cannot interfere with other plugins' validation. However, a filter hooked even later (e.g., `PHP_INT_MAX`) could change `is_valid` after the alert decision is made.
 
 ## Troubleshooting
 
@@ -849,15 +849,15 @@ Alert activity, including the specific reason an alert was skipped, is written t
 
 Confirm, in order:
 
-- This form's own **Enable Validation Alerts for this form** radio (Form Settings → Validation Alerts) is set to "Enabled," or is set to "Use the global default" while the global **Enable Validation Alerts by default** is on. See [Enabling and disabling alerts](#enabling-and-disabling-alerts) for exactly how these interact.
+- This form's **Enable Validation Alerts for this form** radio (Form Settings → Validation Alerts) is set to "Enabled" or "Use the global default" while the global **Enable Validation Alerts by default** is on. See [Enabling and disabling alerts](#enabling-and-disabling-alerts) for exactly how these interact.
 - **Email Alerts** and/or **Webhook Alerts** are turned on globally (Forms → Settings → Validation Alerts). These channel toggles override everything else; if a channel is off globally, nothing sends on it for any form.
 - This form's own **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** toggle (Form Settings → Validation Alerts) is on for the channel you expect.
-- A destination is actually configured: either a global default (**Default Email Recipient(s)** / **Default Webhook URL**) or this form's override.
-- The Gravity Forms log for Validation Alerts: `maybe_alert()` logs the specific reason an alert was skipped (no destinations configured, webhook enabled but no URL, etc.).
+- A destination is configured: either a global default (**Default Email Recipient(s)** / **Default Webhook URL**) or this form's override.
+- The Gravity Forms log for Validation Alerts: `maybe_alert()` logs the specific reason an alert was skipped (e.g., no destinations configured, a webhook enabled but with no URL, etc.).
 
 ### A submission clearly failed, but no alert arrived
 
-- **Client-side-only validation never reaches this add-on.** It only runs on the server-side `gform_validation` filter; if a submission is blocked in the browser and never sent to the server, there's nothing to hook into. This includes HTML5 `required`/`pattern` failures, Gravity Forms' own front-end validation, and the Stripe, PayPal Checkout, and Square add-ons' card fields (a missing or invalid card number, expiration, security code, or ZIP is caught by the processor's own embedded element before the form ever submits).
+- **Client-side-only validation never reaches this add-on.** It only runs on the server-side `gform_validation` filter; if a submission is blocked in the browser and never sent to the server, there's nothing to hook into. This includes HTML5 `required`/`pattern` failures, Gravity Forms' own front-end validation, and the Stripe, PayPal Checkout, and Square add-ons' card fields (a missing or invalid card number, expiration date, security code, or ZIP is caught by the processor's embedded element before the form ever submits).
 - The REST validation-only endpoint (`/gf/v2/forms/[FORM_ID]/submissions/validation`, or `/submissions?_validate_only=1`) never triggers alerts, since it never saves an entry.
 - Two other cases are skipped on purpose, not bugs: an `api-validate` context submission (a validation-only probe that doesn't save an entry), and revalidating an entry while editing it in wp-admin.
 
@@ -867,17 +867,17 @@ Spam-check rejections that mark an entry as spam **without failing validation** 
 
 ### Webhook alerts are delayed, or never arrive
 
-- All webhook delivery, in every frequency mode, goes through WP-Cron, never synchronously during the original request. Immediate and rate-limit mode schedule a one-off cron event at the moment of failure (typically a sub-minute delay); digest mode was already cron-driven for its periodic send. If real cron isn't being triggered on your host (very low-traffic sites, or `DISABLE_WP_CRON` without a replacement cron job hitting `wp-cron.php`), delivery can be delayed well beyond that.
+- All webhook deliveries, in every frequency mode, go through WP-Cron, never synchronously during the original request. Immediate and rate-limit mode schedule a one-off cron event at the moment of failure (typically a sub-minute delay); digest mode was already cron-driven for its periodic send. If real cron isn't being triggered on your host (e.g., very low-traffic sites, or `DISABLE_WP_CRON` without a replacement cron job that hits `wp-cron.php`), delivery can be delayed well beyond that.
 - A transient failure (a `5xx` response, or a network/timeout error) is retried up to 3 more times (4 attempts total), with backoff at 1, 5, then 15 minutes. A `429` response is retried using the endpoint's own `Retry-After` header when present. Any other `4xx` (including `404` "Not Found" for a missing endpoint) is treated as permanent and isn't retried.
 - `gform_validationalerts_after_alert` for a webhook fires once overall: after success, after a permanent failure, or after retries are exhausted; never after an in-progress retry.
 
-### A webhook POST fails, or the destination rejects it (e.g. Discord returns 400)
+### A webhook POST fails, or the destination rejects it (e.g., Discord returns 400)
 
-If the webhook URL matches a known chat/notification service (Discord, Slack, ntfy, Google Chat, Microsoft Teams), the settings page and the form's Validation Alerts tab already show a notice naming the filter needed to reshape the payload. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md). These services reject the plugin's default JSON payload shape outright unless `gform_validationalerts_webhook_payload` / `gform_validationalerts_webhook_args` reshapes it first. For any other endpoint, a failed **Send Test** names the same reshaping filters in its error message, since the log only records the endpoint's response, never the payload that was sent.
+If the webhook URL matches a known chat/notification service (Discord, Slack, ntfy, Google Chat, Microsoft Teams), the settings page and the form's Validation Alerts tab already show a notice naming the filter needed to reshape the payload. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md). These services reject the plugin's default JSON payload shape outright unless `gform_validationalerts_webhook_payload` / `gform_validationalerts_webhook_args` reshapes it first. For any other endpoint, a failed **Send Test** lists the same reshaping filters in its error message, since the log records only the endpoint's response, not the payload that was sent.
 
 ### Send Test succeeds, but a real alert doesn't send (or the reverse)
 
-**Send Test ignores every enable/channel toggle.** It only checks your capability and whatever value is currently typed into the field, not this form's `enabled` setting, and not the per-form or global channel toggles. A test can succeed while this form's real alerts are fully turned off. To test the real path, trigger an actual failed submission (or temporarily turn the relevant toggle back on) instead of relying on Send Test alone.
+**Send Test ignores every enable/channel toggle.** It only checks your capability and the value currently typed into the field, not this form's `enabled` setting or the per-form or global channel toggles. A test can succeed while this form's real alerts are fully turned off. To test the real path, trigger an actual failed submission (or temporarily turn the relevant toggle back on) instead of relying on Send Test alone.
 
 ### A digest alert is missing recent failures, arrives late, or never arrives
 
@@ -898,7 +898,7 @@ This section is a short usage guide for enabling alerts and configuring where th
 
 ### Turn on alerts
 
-1. Install and activate **Gravity Forms Validation Alerts Add-On**.
+1. Install and activate the **Gravity Forms Validation Alerts Add-On**.
 2. Open **Forms → Settings → Validation Alerts**.
 3. Turn on **Email Alerts**, **Webhook Alerts**, or both.
 4. Leave **Enable Validation Alerts by default** on (the default) so every form alerts unless you turn it off individually, or turn it off here and enable alerts only on specific forms instead.
@@ -907,7 +907,7 @@ This section is a short usage guide for enabling alerts and configuring where th
 
 1. On **Forms → Settings → Validation Alerts**, turn on **Email Alerts**.
 2. Enter one or more addresses in **Default Email Recipient(s)**, separated by commas. This defaults to the site admin email.
-3. Alert emails use your site's own outgoing mail settings for the From address and name, the same as any other email WordPress sends.
+3. Alert emails use your site's outgoing mail settings for the From address and name, just like any other email WordPress sends.
 
 ### Set up webhook alerts
 
@@ -933,16 +933,16 @@ This section is a short usage guide for enabling alerts and configuring where th
 ### Include submitted values (optional)
 
 1. Open a form's **Settings → Validation Alerts** tab and turn on **Include submitted values for selected fields**.
-2. Check the specific fields whose values should be included when that form's validation fails.
+2. Check which specific fields should be included when that form's validation fails.
 3. **Submitted values may contain personal information.** They're sent in plain text to the email recipients and webhook destination. Only select fields you're certain are safe to include.
 
 ### Send a test alert
 
 1. On either **Forms → Settings → Validation Alerts** (global) or a form's own **Settings → Validation Alerts** tab (per-form override), use the **Send Test Email** or **Send Test Webhook** button next to the destination you've entered.
-2. The test runs immediately, (not throttled, queued, or retried), and reports success or failure right on the page, with a link to the Validation Alerts log if something goes wrong.
+2. The test runs immediately (not throttled, queued, or retried), and reports success or failure right on the page, with a link to the Validation Alerts log if something goes wrong.
 
 ### After a submission fails validation
 
-1. A real visitor's failed submission triggers an alert using whatever destinations and frequency setting apply to that form.
-2. The alert names the form, which page the failure happened on, and which fields failed and why, plus any submitted values you opted into.
-3. No entry or form data changes because of this add-on; it only observes the failure and sends the alert.
+1. A real visitor's failed submission triggers an alert using whatever destinations and frequency settings apply to that form.
+2. The alert names the form, the page the failure occurred on, which fields failed and why, and any submitted values you opted into.
+3. No entry or form data changes are made by this add-on; it only observes the failure and sends the alert.
