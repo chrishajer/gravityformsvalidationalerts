@@ -21,21 +21,26 @@ require_once __DIR__ . '/includes/class-throttle.php';
 
 use Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle;
 
-foreach ( array( 'email', 'webhook' ) as $channel ) {
-	delete_option( Throttle::rate_limit_option( $channel ) );
-	delete_option( Throttle::immediate_budget_option( $channel ) );
-	delete_option( Throttle::digest_queue_option( $channel ) );
-}
-
-wp_clear_scheduled_hook( Throttle::EMAIL_CRON_HOOK );
-wp_clear_scheduled_hook( Throttle::WEBHOOK_CRON_HOOK );
-
-// wp_clear_scheduled_hook() with no $args only matches events scheduled with an empty
-// args array; every real webhook-send/retry event carries args, so it would never
-// actually clear anything here. wp_unschedule_hook() clears all events regardless of args.
-wp_unschedule_hook( Throttle::WEBHOOK_SEND_HOOK );
+Throttle::purge_state();
 
 // Mirrors what GFAddOn::uninstall_addon() removes when reached via the add-on's own
 // "Uninstall" link, so a native Plugins → Delete doesn't leave global settings behind.
 delete_option( 'gravityformsaddon_gravityformsvalidationalerts_settings' );
+delete_option( 'gravityformsaddon_gravityformsvalidationalerts_app_settings' );
 delete_option( 'gravityformsaddon_gravityformsvalidationalerts_version' );
+
+// Also mirrors uninstall_addon()'s per-form cleanup: it strips this add-on's key out of
+// every form's meta, not just the global options above. Guarded because Gravity Forms
+// itself may already be gone (e.g. deleted before this add-on) by the time this runs.
+if ( class_exists( 'GFFormsModel' ) && class_exists( 'GFFormDetail' ) ) {
+	$form_ids = wp_list_pluck( GFFormsModel::get_forms(), 'id' );
+
+	if ( ! empty( $form_ids ) ) {
+		foreach ( GFFormsModel::get_form_meta_by_id( $form_ids ) as $form_meta ) {
+			if ( isset( $form_meta['gravityformsvalidationalerts'] ) ) {
+				unset( $form_meta['gravityformsvalidationalerts'] );
+				GFFormDetail::save_form_info( $form_meta['id'], addslashes( wp_json_encode( $form_meta ) ) );
+			}
+		}
+	}
+}

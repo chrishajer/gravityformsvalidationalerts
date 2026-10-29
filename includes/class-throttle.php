@@ -380,7 +380,13 @@ class Throttle {
 				continue;
 			}
 
-			$this->addon->dispatcher()->send_digest( $events, array( $destination_key => $destination ), (int) rgar( $queue['overflow'], $form_id ) );
+			try {
+				$this->addon->dispatcher()->send_digest( $events, array( $destination_key => $destination ), (int) rgar( $queue['overflow'], $form_id ) );
+			} catch ( \Throwable $e ) {
+				// One form's digest failing must not stop the remaining forms in this cron
+				// run from sending theirs.
+				$this->addon->log_error( 'Throttle::send_digest()' . sprintf( ': %s digest for form #%d failed: %s', $channel, $form_id, $e->getMessage() ) );
+			}
 		}
 	}
 
@@ -419,20 +425,30 @@ class Throttle {
 
 		if ( 'digest' !== $mode ) {
 			if ( $scheduled ) {
+				// Flush whatever this channel already queued under digest mode before
+				// clearing its cron: otherwise those events sit in the option forever (lost
+				// if this mode never switches back, or sent stale if it does).
+				$this->send_digest( $channel );
+
 				wp_clear_scheduled_hook( $cron_hook );
 
-				$this->addon->log_debug( 'Throttle::reschedule_channel()' . sprintf( ': %s digest mode inactive; cleared scheduled digest event.', $channel ) );
+				$this->addon->log_debug( 'Throttle::reschedule_channel()' . sprintf( ': %s digest mode inactive; sent queued digest and cleared scheduled digest event.', $channel ) );
 			}
 
 			return;
 		}
 
-		if ( ! in_array( $interval, array( self::CRON_INTERVAL, 'hourly', 'twicedaily', 'daily' ), true ) ) {
+		$schedules = wp_get_schedules();
+
+		// Validate against registered schedules rather than a hardcoded list, so a custom
+		// interval added via the gform_validationalerts_{email,webhook}_digest_interval_choices
+		// filter (paired with its own cron_schedules registration) is honored instead of
+		// being silently swapped for 'hourly'.
+		if ( ! isset( $schedules[ $interval ] ) ) {
 			$interval = 'hourly';
 		}
 
-		$schedules = wp_get_schedules();
-		$current   = $scheduled ? wp_get_schedule( $cron_hook ) : false;
+		$current = $scheduled ? wp_get_schedule( $cron_hook ) : false;
 
 		if ( $current === $interval ) {
 			return;
@@ -495,7 +511,7 @@ class Throttle {
 	 * @param string   $option The option name.
 	 * @param callable $change Receives the current value; returns array( new value, result ).
 	 *
-	 * @return mixed The callback's result, or false if the lock couldn't be acquired.
+	 * @return mixed The callback's result.
 	 */
 	private function locked_update( $option, $change ) {
 		global $wpdb;
@@ -504,10 +520,14 @@ class Throttle {
 		$lock = 'gfva_' . md5( $wpdb->dbname . $wpdb->prefix . $option );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		if ( '1' !== (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, 2 ) ) ) {
-			$this->addon->log_error( 'Throttle::locked_update()' . sprintf( ': could not lock %s; skipping this update.', $option ) );
+		$locked = '1' === (string) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, %d)', $lock, 2 ) );
 
-			return false;
+		if ( ! $locked ) {
+			// GET_LOCK() is unsupported or unavailable on some backends (e.g. SQLite, some
+			// managed/proxied MySQL). Proceed unlocked rather than silently dropping the
+			// alert; a race here can double-count a cap or cooldown, which is cheaper than
+			// losing the alert outright.
+			$this->addon->log_error( 'Throttle::locked_update()' . sprintf( ': could not lock %s; proceeding without a lock.', $option ) );
 		}
 
 		// Read past any persistent object cache, which could hold a value from before the lock.
@@ -517,8 +537,10 @@ class Throttle {
 
 		$this->save_option( $option, $value );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+		if ( $locked ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
+		}
 
 		return $result;
 	}
@@ -539,5 +561,32 @@ class Throttle {
 		} else {
 			update_option( $option, $value, false );
 		}
+	}
+
+	/**
+	 * Removes every option and scheduled cron event this class owns.
+	 *
+	 * Shared by GF_Validation_Alerts::uninstall() (reached via the add-on's own "Uninstall"
+	 * link) and uninstall.php (reached via Plugins → Delete), so the two cleanup paths can't
+	 * drift apart by each keeping their own hand-written copy of this list.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return void
+	 */
+	public static function purge_state() {
+		foreach ( array( 'email', 'webhook' ) as $channel ) {
+			delete_option( self::rate_limit_option( $channel ) );
+			delete_option( self::immediate_budget_option( $channel ) );
+			delete_option( self::digest_queue_option( $channel ) );
+		}
+
+		wp_clear_scheduled_hook( self::EMAIL_CRON_HOOK );
+		wp_clear_scheduled_hook( self::WEBHOOK_CRON_HOOK );
+
+		// wp_clear_scheduled_hook() with no $args only matches events scheduled with an empty
+		// args array; every real webhook-send/retry event carries args, so it would never
+		// actually clear anything here. wp_unschedule_hook() clears all events regardless of args.
+		wp_unschedule_hook( self::WEBHOOK_SEND_HOOK );
 	}
 }

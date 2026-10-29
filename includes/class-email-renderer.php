@@ -146,6 +146,12 @@ class Email_Renderer {
 		$alert = isset( $vars['alert'] ) ? $vars['alert'] : array();
 		$text  = 'digest' === $template_name ? $this->build_digest_text( $vars ) : $this->build_single_text( $vars );
 
+		// $vars['labels'] (and the blog name folded into some of them) are built once and
+		// shared with the HTML template, so they come in esc_html__()'d for that context.
+		// Decoded here, in the one place both templates' text funnels through, rather than
+		// threading a second unescaped copy of every label through both builders.
+		$text = wp_specialchars_decode( $text, ENT_QUOTES );
+
 		/**
 		 * Filters the plain-text alternative part of the alert email.
 		 *
