@@ -55,6 +55,7 @@ Validation Alerts exists to fill the gap between "There was a problem with your 
 | **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** | On by default. Each is its own toggle, independent of the other channel; turn one off to suppress just that channel for this form while leaving the other (and every other form) unaffected. When a channel is off globally, its toggle still appears here (showing this form's saved state) but is disabled, since a form can never enable a channel the global setting has turned off; a notice explains why and links to the global setting. |
 | **Override default email recipient(s)** / **Override default webhook URL** | Two independent toggles, each shown only when its channel's Enable toggle above is on; turning one on requires and validates that channel's field the same way as the global settings (a single address or comma-separated addresses for email, a valid `https://` URL for webhook; same block-the-save-on-error behavior). Leaving a toggle off uses that channel's global default. If a channel has no global default configured (e.g. no Default Webhook URL), there's no override toggle for it here; the field is shown directly and is required, since the form is the only source for that channel. |
 | **Include submitted values for selected fields** | Off by default. When enabled, a per-field list controls exactly which fields' submitted values are included in alerts. **Submitted values may contain PII** and are transmitted in plain text to the email recipients and webhook destination; only select fields you are certain are safe. **Password and Credit Card fields never appear in this list** and cannot be included. |
+| **Include the visitor IP address** | Off by default. When enabled, the visitor's IP address is included in alert emails and webhook payloads. **The IP address is PII** and is transmitted in plain text to the email recipients and webhook destination. By default this is `$_SERVER['REMOTE_ADDR']`, the direct TCP peer address — on a site behind a reverse proxy or load balancer, that's the proxy's address, not the visitor's; use the [`gform_validationalerts_event`](#gform_validationalerts_event) filter to override `$event['ip']` with one resolved from a trusted proxy header (e.g. `X-Forwarded-For`, `CF-Connecting-IP`) for your own infrastructure. |
 
 ## Webhook payload
 
@@ -69,6 +70,7 @@ Single failure:
   "context": "form-submit",
   "timestamp": "2026-07-08T15:04:05+00:00",
   "suppressed_since_last_alert": 3,
+  "ip": "203.0.113.42",
   "failed_fields": [
     { "id": "3", "label": "Email", "message": "Please enter a valid email address." }
   ],
@@ -78,7 +80,7 @@ Single failure:
 }
 ```
 
-`suppressed_since_last_alert` appears only when alerts were suppressed by rate-limit mode or the every-failure cap. `submitted_values` is always present; it's empty unless submitted values are enabled on the form settings, and then it lists only the opted-in fields that had a value.
+`suppressed_since_last_alert` appears only when alerts were suppressed by rate-limit mode or the every-failure cap. `submitted_values` is always present; it's empty unless submitted values are enabled on the form settings, and then it lists only the opted-in fields that had a value. `ip` appears only when "Include the visitor IP address" is enabled on the form settings.
 
 Digest:
 
@@ -91,13 +93,14 @@ Digest:
   "period_end": "2026-07-08T15:00:00+00:00",
   "total_failures": 12,
   "overflow": 2,
+  "last_ip": "203.0.113.42",
   "fields": [
     { "id": "3", "label": "Email", "count": 9, "last_message": "Please enter a valid email address." }
   ]
 }
 ```
 
-`overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values.
+`overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values. `last_ip` appears only when "Include the visitor IP address" is enabled on the form settings; it is the IP address from the most recent failure in the digest period, not a list of every failure's IP.
 
 Send Test:
 
@@ -158,7 +161,7 @@ add_filter( 'gform_validationalerts_event', 'your_function_name', 10, 3 );
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `source_url`, `failed_fields`, `submitted_values`. |
+| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `source_url`, `ip`, `failed_fields`, `submitted_values`. `ip` is `''` unless "Include the visitor IP address" is enabled on the form settings. |
 | **$form** | array | The current form. |
 | **$context** | string | The submission context: `form-submit` or `api-submit`. |
 
@@ -383,7 +386,7 @@ add_filter( 'gform_validationalerts_email_template_vars', 'your_function_name', 
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$vars** | array | The data to be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `labels`, `colors`, `site_url`, `source_url`, `context`, and more depending on `single` vs. `digest`. |
+| **$vars** | array | The data to be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `labels`, `colors`, `site_url`, `source_url`, `ip`, `context`, and more depending on `single` vs. `digest`. |
 | **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
 
 #### Example

@@ -187,6 +187,10 @@ class Alert_Dispatcher {
 				'submitted_values' => $event['submitted_values'],
 			);
 
+			if ( ! empty( $event['ip'] ) ) {
+				$payload['ip'] = $event['ip'];
+			}
+
 			if ( $suppressed > 0 ) {
 				$payload['suppressed_since_last_alert'] = $suppressed;
 			}
@@ -211,6 +215,7 @@ class Alert_Dispatcher {
 	 */
 	public function send_digest( $events, $destinations, $overflow = 0 ) {
 		$first  = reset( $events );
+		$last   = end( $events );
 		$times  = wp_list_pluck( $events, 'time' );
 		$period = array( min( $times ), max( $times ) );
 		$fields = $this->aggregate_fields( $events );
@@ -260,6 +265,10 @@ class Alert_Dispatcher {
 				'total_failures' => count( $events ),
 				'fields'         => array_values( $fields ),
 			);
+
+			if ( ! empty( $last['ip'] ) ) {
+				$payload['last_ip'] = $last['ip'];
+			}
 
 			if ( $overflow > 0 ) {
 				$payload['overflow'] = $overflow;
@@ -331,6 +340,7 @@ class Alert_Dispatcher {
 			'lang'             => esc_attr( get_bloginfo( 'language' ) ),
 			'site_url'         => home_url( '/' ),
 			'source_url'       => isset( $event['source_url'] ) ? $event['source_url'] : '',
+			'ip'               => isset( $event['ip'] ) ? $event['ip'] : '',
 			'context'          => $event['context'],
 			'heading'          => sprintf(
 				/* translators: %s: form title. */
@@ -367,6 +377,7 @@ class Alert_Dispatcher {
 				// entry, so this links to the form's entries list, not a specific one.
 				'view_entries'        => esc_html__( "View this form's entries in Gravity Forms", 'gravityformsvalidationalerts' ),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
+				'ip_label'            => esc_html__( 'IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
 			),
 			'colors'           => $this->get_email_colors( $alert ),
@@ -424,6 +435,7 @@ class Alert_Dispatcher {
 			'lang'         => esc_attr( get_bloginfo( 'language' ) ),
 			'site_url'     => home_url( '/' ),
 			'source_url'   => isset( $last['source_url'] ) ? $last['source_url'] : '',
+			'ip'           => isset( $last['ip'] ) ? $last['ip'] : '',
 			'context'      => $last['context'],
 			'heading'      => sprintf(
 				/* translators: %s: form title. */
@@ -458,6 +470,7 @@ class Alert_Dispatcher {
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'overflow_notice'     => $overflow_notice,
 				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
+				'ip_label'            => esc_html__( 'Last IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Most recently submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
 			),
 			'colors'       => $this->get_email_colors( $alert ),

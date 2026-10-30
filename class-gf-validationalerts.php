@@ -1368,6 +1368,32 @@ class GF_Validation_Alerts extends \GFAddOn {
 			);
 		}
 
+		$sections[] = array(
+			'title'      => esc_html__( 'Visitor IP Address', 'gravityformsvalidationalerts' ),
+			'dependency' => $enabled_only_dep,
+			'fields'     => array(
+				array(
+					'name'          => 'include_ip',
+					'label'         => esc_html__( 'Include the visitor IP address', 'gravityformsvalidationalerts' ),
+					'type'          => 'toggle',
+					'default_value' => '0',
+					'dependency'    => $enabled_only_dep,
+				),
+				array(
+					'name'       => 'ip_warning',
+					'type'       => 'html',
+					'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'Warning: the IP address is personal data (PII). It is sent in plain text to the alert email recipients and webhook destination. By default this is the direct TCP peer address ($_SERVER[\'REMOTE_ADDR\']), which is a reverse proxy or load balancer\'s address rather than the visitor\'s on many hosting setups. Use the gform_validationalerts_event filter to override the \'ip\' value with one resolved from a trusted proxy header (e.g. X-Forwarded-For, CF-Connecting-IP) for your own infrastructure.', 'gravityformsvalidationalerts' ) . '</div>',
+					'dependency' => array(
+						'live'   => true,
+						'fields' => array(
+							array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
+							array( 'field' => 'include_ip' ),
+						),
+					),
+				),
+			),
+		);
+
 		return $sections;
 	}
 
@@ -1903,7 +1929,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		 * @since 0.1.0-alpha.1
 		 *
 		 * @param array  $event   The event record: form_id, form_title, page, context, time,
-		 *                        source_url, failed_fields, submitted_values.
+		 *                        source_url, ip, failed_fields, submitted_values.
 		 * @param array  $form    The current form.
 		 * @param string $context The submission context: form-submit or api-submit.
 		 */
@@ -2020,6 +2046,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// browser page at all; GFFormsModel::get_current_page_url() would return the API
 		// endpoint itself in that case, which isn't a "submitted from" page and would mislead.
 		$source_url = 'form-submit' === $context ? \GFFormsModel::get_current_page_url() : '';
+		$ip         = (bool) rgar( $settings, 'include_ip' ) ? $this->get_visitor_ip() : '';
 
 		return array(
 			'form_id'          => (int) rgar( $form, 'id' ),
@@ -2028,9 +2055,29 @@ class GF_Validation_Alerts extends \GFAddOn {
 			'context'          => $context,
 			'time'             => time(),
 			'source_url'       => $source_url,
+			'ip'               => $ip,
 			'failed_fields'    => $failed_fields,
 			'submitted_values' => $submitted_values,
 		);
+	}
+
+	/**
+	 * Returns the current visitor's IP address, for an event's opt-in 'ip' field.
+	 *
+	 * This is the direct TCP peer address. On a site behind a reverse proxy or load
+	 * balancer, that's the proxy's address, not the visitor's; REMOTE_ADDR is used
+	 * as the default here (rather than trusting a header like X-Forwarded-For or
+	 * CF-Connecting-IP out of the box) because those headers are trivially spoofable
+	 * by the client whenever no proxy that actually sets them sits in front of the
+	 * site. Sites that do sit behind a trusted proxy should override 'ip' on the
+	 * event via the gform_validationalerts_event filter instead.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return string
+	 */
+	private function get_visitor_ip() {
+		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
 	}
 
 	/**

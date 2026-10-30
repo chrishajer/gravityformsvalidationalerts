@@ -716,6 +716,29 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The IP address line is opt-in: it only appears in the alert body when the
+	 * event carries a non-empty 'ip' (i.e. the form's "Include the visitor IP
+	 * address" setting was on when build_event() ran), and never otherwise.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_shows_ip_only_when_present() {
+		list( $event, $alert ) = $this->sample_single_event();
+		$event['ip']            = '203.0.113.42';
+
+		$body = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringContainsString( '203.0.113.42', $body['html'] );
+		$this->assertStringContainsString( '203.0.113.42', $body['text'] );
+
+		list( $event_without_ip, $alert_without_ip ) = $this->sample_single_event();
+		$body_without_ip                             = $this->build_single_email_body( $event_without_ip, 0, $alert_without_ip );
+
+		$this->assertStringNotContainsString( 'IP address', $body_without_ip['html'] );
+		$this->assertStringNotContainsString( 'IP address', $body_without_ip['text'] );
+	}
+
+	/**
 	 * A field label/message or submitted value containing markup must come out
 	 * HTML-entity-escaped in the rendered HTML body — this is the regression
 	 * guard for Alert_Dispatcher building $vars with raw values and the Modern

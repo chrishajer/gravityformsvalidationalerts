@@ -99,6 +99,9 @@ $l = $vars['labels'];
 <?php else : ?>
 <p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><a href="<?php echo esc_url( $vars['site_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['site_url'] ); ?></a></p>
 <?php endif; ?>
+<?php if ( ! empty( $vars['ip'] ) ) : ?>
+<p style="margin:4px 0 0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['ip_label']; ?> <?php echo esc_html( $vars['ip'] ); ?></p>
+<?php endif; ?>
 </td>
 </tr>
 </table>

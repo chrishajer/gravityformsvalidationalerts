@@ -331,13 +331,17 @@ class Email_Renderer {
 	 */
 	private function source_footer_line( $vars ) {
 		if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) {
-			return $vars['labels']['source_url_label'] . ' ' . $vars['source_url'];
+			$line = $vars['labels']['source_url_label'] . ' ' . $vars['source_url'];
+		} elseif ( 'api-submit' === $vars['context'] ) {
+			$line = $vars['labels']['submitted_via_api'];
+		} else {
+			$line = $vars['site_url'];
 		}
 
-		if ( 'api-submit' === $vars['context'] ) {
-			return $vars['labels']['submitted_via_api'];
+		if ( ! empty( $vars['ip'] ) ) {
+			$line .= "\n" . $vars['labels']['ip_label'] . ' ' . $vars['ip'];
 		}
 
-		return $vars['site_url'];
+		return $line;
 	}
 }
