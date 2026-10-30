@@ -922,7 +922,7 @@ This section is a short usage guide for enabling alerts and configuring where th
 
 1. Open a specific form's **Settings → Validation Alerts** tab.
 2. Use **Enable Validation Alerts for this form** and choose **Enabled** or **Disabled** to lock this form to that value regardless of the global default, or leave it on **Use the global default**.
-3. Use **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** to suppress just one channel for this form while leaving the other (and every other form) unaffected. Each is on by default and only ever narrows what's allowed globally — it can't turn a channel on that's off in the global settings.
+3. Use **Enable Email Alerts for this form** / **Enable Webhook Alerts for this form** to suppress just one channel for this form while leaving the other (and every other form) unaffected. Each is on by default and only ever narrows what's allowed globally; it can't turn a channel on that's off in the global settings.
 4. Turn on **Override default email recipient(s)** or **Override default webhook URL** to send this form's alerts somewhere different from the global destination.
 
 ### Choose how often alerts fire
