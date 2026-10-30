@@ -1,6 +1,6 @@
 {
   "name": "gravityformsvalidationalerts",
-  "description": "Sends email and/or webhook alerts when form submissions fail Gravity Forms validation.",
+  "description": "Send email and/or webhook alerts when form submissions fail Gravity Forms validation.",
   "version": "0.1.0-alpha.1",
   "license": "GPL-3.0-or-later",
   "repository": "https://github.com/gravityforms/gravityformsvalidationalerts",

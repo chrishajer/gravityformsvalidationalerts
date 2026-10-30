@@ -2,7 +2,7 @@
 /**
  * Plugin Name: Gravity Forms Validation Alerts Add-On
  * Plugin URI: https://labs.gravity.com/validation-alerts
- * Description: Sends email and/or webhook alerts when form submissions fail Gravity Forms validation.
+ * Description: Send email and/or webhook alerts when form submissions fail Gravity Forms validation.
  * Version: 0.1.0-alpha.1
  * Requires at least: 6.5
  * Requires PHP: 7.4

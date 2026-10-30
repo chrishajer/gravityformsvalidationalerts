@@ -1,6 +1,6 @@
 {
 	"name": "gravityforms/gravityformsvalidationalerts",
-	"description": "Sends email and/or webhook alerts when form submissions fail Gravity Forms validation.",
+	"description": "Send email and/or webhook alerts when form submissions fail Gravity Forms validation.",
 	"keywords": ["wordpress", "gravity forms", "validationalerts"],
 	"type": "wordpress-plugin",
 	"homepage": "https://gravityforms.com",
