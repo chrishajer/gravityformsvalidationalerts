@@ -765,7 +765,8 @@ class Alert_Dispatcher {
 
 		// Any other 4xx (400, 401, 403, 404, etc.) is a permanent failure — the webhook URL,
 		// payload, or auth is wrong, and retrying it unchanged won't help.
-		$this->addon->log_error( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d: %s; not retrying.', $code, $body ) );
+		$sanitized_body = preg_replace( '/[\r\n\x00-\x1F]+/', ' ', $body );
+		$this->addon->log_error( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d: %s; not retrying.', $code, $sanitized_body ) );
 
 		return array( 'status' => 'dropped' );
 	}
