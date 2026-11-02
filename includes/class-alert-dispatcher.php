@@ -737,7 +737,7 @@ class Alert_Dispatcher {
 		$body = substr( wp_remote_retrieve_body( $response ), 0, 200 );
 
 		if ( $code >= 200 && $code < 300 ) {
-			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d: %s', $code, $body ) );
+			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d', $code ) );
 
 			return array( 'status' => 'success' );
 		}
@@ -755,7 +755,7 @@ class Alert_Dispatcher {
 		}
 
 		if ( $code >= 500 ) {
-			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook server error (%d, attempt %d): %s; retrying.', $code, $attempt + 1, $body ) );
+			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook server error (%d, attempt %d); retrying.', $code, $attempt + 1 ) );
 
 			return array(
 				'status' => 'retry',
