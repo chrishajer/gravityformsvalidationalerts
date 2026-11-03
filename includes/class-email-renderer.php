@@ -205,7 +205,7 @@ class Email_Renderer {
 				return $resolved;
 			}
 
-			$this->addon->log_error( 'Email_Renderer::resolve_template_path(): gform_validationalerts_email_template_path returned a path outside wp-content; ignoring it.' );
+			$this->addon->log_error( __METHOD__ . '(): gform_validationalerts_email_template_path returned a path outside wp-content; ignoring it.' );
 		}
 
 		$child = get_stylesheet_directory() . '/gravityformsvalidationalerts/templates/' . $relative;
@@ -237,7 +237,7 @@ class Email_Renderer {
 	 */
 	private function include_template( $template_file, $vars ) {
 		if ( ! file_exists( $template_file ) ) {
-			$this->addon->log_error( 'Email_Renderer::include_template(): template file not found, returning an empty body.' );
+			$this->addon->log_error( __METHOD__ . '(): template file not found, returning an empty body.' );
 
 			return '';
 		}

@@ -168,7 +168,7 @@ class Alert_Dispatcher {
 				 */
 				do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
 			} catch ( \Throwable $e ) {
-				$this->addon->log_error( 'Alert_Dispatcher::send_single()' . sprintf( ': email alert for form #%d failed: %s', $event['form_id'], $e->getMessage() ) );
+				$this->addon->log_error( __METHOD__ . sprintf( '(): email alert for form #%d failed: %s', $event['form_id'], $e->getMessage() ) );
 			}
 		}
 
@@ -248,7 +248,7 @@ class Alert_Dispatcher {
 				/** This action is documented in includes/class-alert-dispatcher.php */
 				do_action( 'gform_validationalerts_after_alert', $alert, array( 'email_to' => $destinations['email_to'] ) );
 			} catch ( \Throwable $e ) {
-				$this->addon->log_error( 'Alert_Dispatcher::send_digest()' . sprintf( ': email digest for form #%d failed: %s', $first['form_id'], $e->getMessage() ) );
+				$this->addon->log_error( __METHOD__ . sprintf( '(): email digest for form #%d failed: %s', $first['form_id'], $e->getMessage() ) );
 			}
 		}
 
@@ -613,7 +613,7 @@ class Alert_Dispatcher {
 		$sent = wp_mail( $to, $subject, $html, $headers );
 		remove_action( 'phpmailer_init', $set_alt_body );
 
-		$this->addon->log_debug( 'Alert_Dispatcher::send_email()' . sprintf( ': wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
+		$this->addon->log_debug( __METHOD__ . sprintf( '(): wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
 
 		return $sent;
 	}
@@ -659,7 +659,7 @@ class Alert_Dispatcher {
 		}
 
 		if ( 'retry' === $outcome['status'] ) {
-			$this->addon->log_error( 'Alert_Dispatcher::dispatch_webhook()' . sprintf( ': giving up on webhook after %d attempts.', $attempt + 1 ) );
+			$this->addon->log_error( __METHOD__ . sprintf( '(): giving up on webhook after %d attempts.', $attempt + 1 ) );
 		}
 
 		/** This action is documented in includes/class-alert-dispatcher.php */
@@ -687,7 +687,7 @@ class Alert_Dispatcher {
 	 */
 	private function post_webhook( $url, $payload, $alert, $attempt = 0 ) {
 		if ( ! $this->addon->is_valid_webhook_url_required( $url ) ) {
-			$this->addon->log_error( 'Alert_Dispatcher::post_webhook(): webhook URL is not a valid https:// URL; alert not sent.' );
+			$this->addon->log_error( __METHOD__ . '(): webhook URL is not a valid https:// URL; alert not sent.' );
 
 			return array( 'status' => 'dropped' );
 		}
@@ -725,7 +725,7 @@ class Alert_Dispatcher {
 		$response = wp_remote_post( $url, $args );
 
 		if ( is_wp_error( $response ) ) {
-			$this->addon->log_error( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook request failed (attempt %d): %s.', $attempt + 1, $response->get_error_message() ) );
+			$this->addon->log_error( __METHOD__ . sprintf( '(): webhook request failed (attempt %d): %s.', $attempt + 1, $response->get_error_message() ) );
 
 			return array(
 				'status' => 'retry',
@@ -737,7 +737,7 @@ class Alert_Dispatcher {
 		$body = substr( wp_remote_retrieve_body( $response ), 0, 200 );
 
 		if ( $code >= 200 && $code < 300 ) {
-			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d', $code ) );
+			$this->addon->log_debug( __METHOD__ . sprintf( '(): webhook responded with code %d', $code ) );
 
 			return array( 'status' => 'success' );
 		}
@@ -746,7 +746,7 @@ class Alert_Dispatcher {
 			$retry_after = (int) wp_remote_retrieve_header( $response, 'retry-after' );
 			$delay       = $retry_after > 0 ? $retry_after : $this->webhook_retry_delay( $attempt );
 
-			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook rate-limited (429, attempt %d); retrying after %d seconds.', $attempt + 1, $delay ) );
+			$this->addon->log_debug( __METHOD__ . sprintf( '(): webhook rate-limited (429, attempt %d); retrying after %d seconds.', $attempt + 1, $delay ) );
 
 			return array(
 				'status' => 'retry',
@@ -755,7 +755,7 @@ class Alert_Dispatcher {
 		}
 
 		if ( $code >= 500 ) {
-			$this->addon->log_debug( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook server error (%d, attempt %d); retrying.', $code, $attempt + 1 ) );
+			$this->addon->log_debug( __METHOD__ . sprintf( '(): webhook server error (%d, attempt %d); retrying.', $code, $attempt + 1 ) );
 
 			return array(
 				'status' => 'retry',
@@ -766,7 +766,7 @@ class Alert_Dispatcher {
 		// Any other 4xx (400, 401, 403, 404, etc.) is a permanent failure — the webhook URL,
 		// payload, or auth is wrong, and retrying it unchanged won't help.
 		$sanitized_body = preg_replace( '/[\r\n\x00-\x1F]+/', ' ', $body );
-		$this->addon->log_error( 'Alert_Dispatcher::post_webhook()' . sprintf( ': webhook responded with code %d: %s; not retrying.', $code, $sanitized_body ) );
+		$this->addon->log_error( __METHOD__ . sprintf( '(): webhook responded with code %d: %s; not retrying.', $code, $sanitized_body ) );
 
 		return array( 'status' => 'dropped' );
 	}

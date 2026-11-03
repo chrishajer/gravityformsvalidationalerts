@@ -1919,7 +1919,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			return $validation_result;
 		}
 
-		$this->log_debug( 'GF_Validation_Alerts::maybe_alert()' . sprintf( ': validation failed for form #%d (context: %s, page: %d).', rgar( $form, 'id' ), $context, rgar( $validation_result, 'failed_validation_page' ) ) );
+		$this->log_debug( __METHOD__ . sprintf( '(): validation failed for form #%d (context: %s, page: %d).', rgar( $form, 'id' ), $context, rgar( $validation_result, 'failed_validation_page' ) ) );
 
 		$event = $this->build_event( $validation_result, $context, $settings );
 
@@ -1945,7 +1945,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		 * @param array $form  The current form.
 		 */
 		if ( apply_filters( 'gform_validationalerts_skip_alert', false, $event, $form ) ) {
-			$this->log_debug( 'GF_Validation_Alerts::maybe_alert(): alert skipped by the gform_validationalerts_skip_alert filter.' );
+			$this->log_debug( __METHOD__ . '(): alert skipped by the gform_validationalerts_skip_alert filter.' );
 
 			return $validation_result;
 		}
@@ -1953,11 +1953,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$destinations = $this->resolve_destinations( $settings, $form );
 
 		if ( $this->get_plugin_setting( 'webhook_enabled' ) && empty( $destinations['webhook_url'] ) ) {
-			$this->log_debug( 'GF_Validation_Alerts::maybe_alert()' . sprintf( ': Webhook alert not sent. Webhook alerts are enabled, but form #%d has no webhook URL and there is no global default.', rgar( $form, 'id' ) ) );
+			$this->log_debug( __METHOD__ . sprintf( '(): Webhook alert not sent. Webhook alerts are enabled, but form #%d has no webhook URL and there is no global default.', rgar( $form, 'id' ) ) );
 		}
 
 		if ( empty( $destinations['email_to'] ) && empty( $destinations['webhook_url'] ) ) {
-			$this->log_debug( 'GF_Validation_Alerts::maybe_alert(): no alert destinations configured; skipping alert.' );
+			$this->log_debug( __METHOD__ . '(): no alert destinations configured; skipping alert.' );
 
 			return $validation_result;
 		}
@@ -1967,7 +1967,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		} catch ( \Throwable $e ) {
 			// This runs inside the visitor's gform_validation filter; an exception here must
 			// not break their submission response.
-			$this->log_error( 'GF_Validation_Alerts::maybe_alert()' . sprintf( ': alert dispatch for form #%d failed: %s', rgar( $form, 'id' ), $e->getMessage() ) );
+			$this->log_error( __METHOD__ . sprintf( '(): alert dispatch for form #%d failed: %s', rgar( $form, 'id' ), $e->getMessage() ) );
 		}
 
 		return $validation_result;
@@ -2016,7 +2016,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					try {
 						$value = $this->flatten_value( $field->get_value_entry_detail( $raw_value, array(), false, 'text', 'screen' ) );
 					} catch ( \Throwable $e ) {
-						$this->log_debug( 'GF_Validation_Alerts::build_event()' . sprintf( ': get_value_entry_detail() failed for field #%d (type: %s): %s. Falling back to the raw submitted value.', $field->id, $field->get_input_type(), $e->getMessage() ) );
+						$this->log_debug( __METHOD__ . sprintf( '(): get_value_entry_detail() failed for field #%d (type: %s): %s. Falling back to the raw submitted value.', $field->id, $field->get_input_type(), $e->getMessage() ) );
 						$value = $this->flatten_value( $raw_value );
 					}
 				}

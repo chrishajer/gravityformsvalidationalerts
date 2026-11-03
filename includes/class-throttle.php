@@ -195,7 +195,7 @@ class Throttle {
 
 				$budget['suppressed'][ $form_id ] = $suppressed + 1;
 
-				$this->addon->log_debug( 'Throttle::handle_immediate()' . sprintf( ': %s immediate cap of %d per %d seconds reached; suppressed count for form #%d now %d.', $channel, self::IMMEDIATE_CAP, self::IMMEDIATE_WINDOW, $form_id, $suppressed + 1 ) );
+				$this->addon->log_debug( __METHOD__ . sprintf( '(): %s immediate cap of %d per %d seconds reached; suppressed count for form #%d now %d.', $channel, self::IMMEDIATE_CAP, self::IMMEDIATE_WINDOW, $form_id, $suppressed + 1 ) );
 
 				return array( $budget, false );
 			}
@@ -271,7 +271,7 @@ class Throttle {
 				$form_state['suppressed'] = (int) $form_state['suppressed'] + 1;
 				$state[ $form_id ]        = $form_state;
 
-				$this->addon->log_debug( 'Throttle::handle_rate_limited()' . sprintf( ': within %s cooldown for form #%d; suppressed count now %d.', $channel, $form_id, $form_state['suppressed'] ) );
+				$this->addon->log_debug( __METHOD__ . sprintf( '(): within %s cooldown for form #%d; suppressed count now %d.', $channel, $form_id, $form_state['suppressed'] ) );
 
 				return array( $state, false );
 			}
@@ -306,7 +306,7 @@ class Throttle {
 					// Counted per form so each form's digest reports only its own dropped failures.
 					$queue['overflow'][ $form_id ] = (int) rgar( $queue['overflow'], $form_id ) + 1;
 
-					$this->addon->log_debug( 'Throttle::enqueue()' . sprintf( ': %s digest queue at capacity for form #%d; its overflow count now %d.', $channel, $form_id, $queue['overflow'][ $form_id ] ) );
+					$this->addon->log_debug( __METHOD__ . sprintf( '(): %s digest queue at capacity for form #%d; its overflow count now %d.', $channel, $form_id, $queue['overflow'][ $form_id ] ) );
 				} else {
 					$queue['events'][] = $event;
 				}
@@ -354,7 +354,7 @@ class Throttle {
 			return;
 		}
 
-		$this->addon->log_debug( 'Throttle::send_digest()' . sprintf( ': sending %s digest for %d queued events (overflow: %d).', $channel, count( $queue['events'] ), array_sum( $queue['overflow'] ) ) );
+		$this->addon->log_debug( __METHOD__ . sprintf( '(): sending %s digest for %d queued events (overflow: %d).', $channel, count( $queue['events'] ), array_sum( $queue['overflow'] ) ) );
 
 		$by_form = array();
 
@@ -368,7 +368,7 @@ class Throttle {
 			$form = \GFAPI::get_form( $form_id );
 
 			if ( ! $form ) {
-				$this->addon->log_debug( 'Throttle::send_digest()' . sprintf( ': form #%d no longer exists; skipping its %s digest.', $form_id, $channel ) );
+				$this->addon->log_debug( __METHOD__ . sprintf( '(): form #%d no longer exists; skipping its %s digest.', $form_id, $channel ) );
 				continue;
 			}
 
@@ -376,7 +376,7 @@ class Throttle {
 			$destination  = rgar( $destinations, $destination_key );
 
 			if ( empty( $destination ) ) {
-				$this->addon->log_debug( 'Throttle::send_digest()' . sprintf( ': no %s destination for form #%d; skipping its digest.', $channel, $form_id ) );
+				$this->addon->log_debug( __METHOD__ . sprintf( '(): no %s destination for form #%d; skipping its digest.', $channel, $form_id ) );
 				continue;
 			}
 
@@ -385,7 +385,7 @@ class Throttle {
 			} catch ( \Throwable $e ) {
 				// One form's digest failing must not stop the remaining forms in this cron
 				// run from sending theirs.
-				$this->addon->log_error( 'Throttle::send_digest()' . sprintf( ': %s digest for form #%d failed: %s', $channel, $form_id, $e->getMessage() ) );
+				$this->addon->log_error( __METHOD__ . sprintf( '(): %s digest for form #%d failed: %s', $channel, $form_id, $e->getMessage() ) );
 			}
 		}
 	}
@@ -432,7 +432,7 @@ class Throttle {
 
 				wp_clear_scheduled_hook( $cron_hook );
 
-				$this->addon->log_debug( 'Throttle::reschedule_channel()' . sprintf( ': %s digest mode inactive; sent queued digest and cleared scheduled digest event.', $channel ) );
+				$this->addon->log_debug( __METHOD__ . sprintf( '(): %s digest mode inactive; sent queued digest and cleared scheduled digest event.', $channel ) );
 			}
 
 			return;
@@ -457,7 +457,7 @@ class Throttle {
 		wp_clear_scheduled_hook( $cron_hook );
 		wp_schedule_event( time() + $schedules[ $interval ]['interval'], $interval, $cron_hook );
 
-		$this->addon->log_debug( 'Throttle::reschedule_channel()' . sprintf( ': scheduled %s digest event with the %s interval.', $channel, $interval ) );
+		$this->addon->log_debug( __METHOD__ . sprintf( '(): scheduled %s digest event with the %s interval.', $channel, $interval ) );
 	}
 
 	/**
@@ -527,7 +527,7 @@ class Throttle {
 			// managed/proxied MySQL). Proceed unlocked rather than silently dropping the
 			// alert; a race here can double-count a cap or cooldown, which is cheaper than
 			// losing the alert outright.
-			$this->addon->log_error( 'Throttle::locked_update()' . sprintf( ': could not lock %s; proceeding without a lock.', $option ) );
+			$this->addon->log_error( __METHOD__ . sprintf( '(): could not lock %s; proceeding without a lock.', $option ) );
 		}
 
 		// Read past any persistent object cache, which could hold a value from before the lock.
