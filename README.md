@@ -697,7 +697,7 @@ add_action( 'gform_validationalerts_after_alert', function ( $alert, $destinatio
 	if ( empty( $destinations['webhook_url'] ) ) {
 		return;
 	}
-	error_log( 'Validation Alerts: webhook dispatched to ' . $destinations['webhook_url'] );
+	gf_validationalerts()->log_debug( __FUNCTION__ . '(): webhook dispatched to ' . $destinations['webhook_url'] );
 }, 10, 2 );
 ```
 
