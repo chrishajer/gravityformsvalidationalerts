@@ -1382,7 +1382,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				array(
 					'name'       => 'ip_warning',
 					'type'       => 'html',
-					'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'Warning: the IP address is personal data (PII). It is sent in plain text to the alert email recipients and webhook destination. By default this is the direct TCP peer address ($_SERVER[\'REMOTE_ADDR\']), which is a reverse proxy or load balancer\'s address rather than the visitor\'s on many hosting setups. Use the gform_validationalerts_event filter to override the \'ip\' value with one resolved from a trusted proxy header (e.g. X-Forwarded-For, CF-Connecting-IP) for your own infrastructure.', 'gravityformsvalidationalerts' ) . '</div>',
+					'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. By default this is the direct TCP peer address ($_SERVER[\'REMOTE_ADDR\']), which is a reverse proxy or load balancer\'s address rather than the visitor\'s on many hosting setups. Use the gform_validationalerts_event filter to override the \'ip\' value with one resolved from a trusted proxy header (e.g. X-Forwarded-For, CF-Connecting-IP) for your own infrastructure.', 'gravityformsvalidationalerts' ) . '</div>',
 					'dependency' => array(
 						'live'   => true,
 						'fields' => array(

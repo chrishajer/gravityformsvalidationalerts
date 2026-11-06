@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-10-30T12:48:13+00:00\n"
+"POT-Creation-Date: 2026-11-06T23:44:03+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -26,7 +26,7 @@ msgstr ""
 
 #. Description of the plugin
 #: validationalerts.php
-msgid "Sends email and/or webhook alerts when form submissions fail Gravity Forms validation."
+msgid "Send email and/or webhook alerts when form submissions fail Gravity Forms validation."
 msgstr ""
 
 #. Author of the plugin
@@ -368,7 +368,7 @@ msgid "Include the visitor IP address"
 msgstr ""
 
 #: class-gf-validationalerts.php:1385
-msgid "Warning: the IP address is personal data (PII). It is sent in plain text to the alert email recipients and webhook destination. By default this is the direct TCP peer address ($_SERVER['REMOTE_ADDR']), which is a reverse proxy or load balancer's address rather than the visitor's on many hosting setups. Use the gform_validationalerts_event filter to override the 'ip' value with one resolved from a trusted proxy header (e.g. X-Forwarded-For, CF-Connecting-IP) for your own infrastructure."
+msgid "Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. By default this is the direct TCP peer address ($_SERVER['REMOTE_ADDR']), which is a reverse proxy or load balancer's address rather than the visitor's on many hosting setups. Use the gform_validationalerts_event filter to override the 'ip' value with one resolved from a trusted proxy header (e.g. X-Forwarded-For, CF-Connecting-IP) for your own infrastructure."
 msgstr ""
 
 #: class-gf-validationalerts.php:1498
