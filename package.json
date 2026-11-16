@@ -14,5 +14,8 @@
     "@gravityforms/gulp-tasks": "9.1.2",
     "@gravityforms/node-utils": "4.0.0",
     "cross-env": "7.0.3"
+  },
+  "overrides": {
+    "node-forge": "^1.4.3"
   }
 }
