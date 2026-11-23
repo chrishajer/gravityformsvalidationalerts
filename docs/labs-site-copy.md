@@ -11,7 +11,7 @@ the Documentation section on the live page.
 
 Gravity Forms only records a submission once it passes validation — a visitor who gets stuck on a required field, a mismatched format, or a confusing instruction simply leaves, and there's no entry, no note, and no way to know it happened. The Gravity Forms Validation Alerts Add-On closes that gap by sending you an email or webhook alert the moment a real submission fails validation, naming the form, the page, and exactly which fields failed and why.
 
-Use it to catch the failures that cost you leads, signups, or applications without your knowing: a required field visitors keep skipping, a date or phone format they keep getting wrong, a multi-page form where people stall on the "Next" click and never return, or a third-party field (like reCAPTCHA) blocking submissions you'd otherwise never see.
+Use it to catch the failures that cost you leads, signups, or applications without your knowing: a required field visitors keep skipping, a date or phone format they keep getting wrong, a multi-page form where people stall on the "Next" click and never return, or a third-party field (like reCAPTCHA) blocking submissions you'd otherwise never see. It can also warn you of a card testing (carding) attack, where stolen card numbers are run through your payment form by bots: each declined card fails validation, so a sudden spike of failures on a payment form stands out right away.
 
 Alerts can go to email, a webhook endpoint (Discord, Slack, Zapier, or your own service), or both — set globally for every form or overridden per form — and you control how often they fire: every failure, rate-limited to avoid noise, or a periodic digest.
 
@@ -25,6 +25,7 @@ Since it only observes failures through Gravity Forms' own validation filter, it
 * Catch required fields visitors keep skipping and formats they keep getting wrong
 * Spot multi-page forms where people stall on a "Next" click and never come back
 * Surface third-party field failures (like reCAPTCHA) blocking submissions you'd otherwise never see
+* Spot card testing (carding) attacks early from a spike of declined cards on a payment form
 * Set a default destination for every form, or override email/webhook per form
 * Choose how often alerts fire: every failure, rate-limited, or a periodic digest
 * Reshape webhook alerts for Discord, Slack, Google Chat, Microsoft Teams, ntfy, or your own service
