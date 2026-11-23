@@ -10,7 +10,7 @@ Sends an email or webhook alert whenever a Gravity Forms submission fails valida
 
 ## Why use Validation Alerts
 
-When a submission fails validation, Gravity Forms keeps no record of it. Validation Alerts tells you when it happens, so you can fix the problem before it costs you signups, sales, or leads, or before an attack builds up. Here are some scenarios where it can help:
+When a submission fails validation, Gravity Forms doesn't save an entry or notify anyone. Validation Alerts tells you when it happens, so you can fix the problem before it costs you signups, sales, or leads, or before an attack builds up. Here are some scenarios where it can help:
 
 - **A live event with a short window**, like a membership drive, a fundraiser, or a limited-time signup. If your visitors are experiencing a problem with the form, you need to know in minutes, not after checking analytics the next day, or when the first irate participant contacts you and tells you that your form is broken. Configure Validation Alerts to let you know of any problems immediately.
 - **A payment gateway left in sandbox mode after launch.** You've done everything correctly, tested your payment form in Sandbox mode before pushing it live, but then forgot to switch the gateway to Live mode. A customer trying to make a purchase or sign up on your site uses a real credit card to complete the transaction. The card is rejected by the gateway with an error like "Your request was in test mode, but used a non test card," and the form fails validation. The customer leaves your site, and without an alert, you don't know that your form cannot accept submissions. Let Validation Alerts notify you immediately when a problem like that occurs.

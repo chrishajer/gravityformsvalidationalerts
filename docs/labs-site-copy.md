@@ -9,7 +9,7 @@ the Documentation section on the live page.
 
 ## Overview
 
-Gravity Forms only records a submission once it passes validation — a visitor who gets stuck on a required field, a mismatched format, or a confusing instruction simply leaves, and there's no entry, no note, and no way to know it happened. The Gravity Forms Validation Alerts Add-On closes that gap by sending you an email or webhook alert the moment a real submission fails validation, naming the form, the page, and exactly which fields failed and why.
+Gravity Forms only records a submission once it passes validation — a visitor who gets stuck on a required field, a mismatched format, or a confusing instruction simply leaves, and Gravity Forms saves no entry and sends no notification. The Gravity Forms Validation Alerts Add-On closes that gap by sending you an email or webhook alert the moment a real submission fails validation, naming the form, the page, and exactly which fields failed and why.
 
 Use it to catch the failures that cost you leads, signups, or applications without your knowing: a required field visitors keep skipping, a date or phone format they keep getting wrong, a multi-page form where people stall on the "Next" click and never return, or a third-party field (like reCAPTCHA) blocking submissions you'd otherwise never see. It can also warn you of a card testing (carding) attack, where stolen card numbers are run through your payment form by bots: each declined card fails validation, so a sudden spike of failures on a payment form stands out right away.
 
@@ -19,7 +19,7 @@ Since it only observes failures through Gravity Forms' own validation filter, it
 
 ## Key Benefits
 
-* See validation failures Gravity Forms doesn't record anywhere else
+* See validation failures that never become entries
 * Get an alert by email, webhook, or both, the moment a real submission fails
 * Know exactly which fields failed and why, not just that something went wrong
 * Catch required fields visitors keep skipping and formats they keep getting wrong
