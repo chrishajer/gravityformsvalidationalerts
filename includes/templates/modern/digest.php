@@ -43,7 +43,6 @@ $l = $vars['labels'];
 
 <p style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></p>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
-<caption style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><?php echo $l['field']; ?>/<?php echo $l['failures']; ?>/<?php echo $l['most_recent_message']; ?></caption>
 <tr>
 <th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>
 <th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failures']; ?></th>
