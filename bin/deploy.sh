@@ -33,7 +33,7 @@ STAGE="$(mktemp -d)"
 trap 'rm -rf "$STAGE"' EXIT
 bin/stage.sh "$STAGE"
 
-if [ "$TARGET" = "all" ]; then
+if [[ "$TARGET" == "all" ]]; then
 	for t in local ch fairwind gsmtp rb; do
 		deploy_one "$t"
 	done
