@@ -10,5 +10,4 @@ node_modules/
 /languages/*
 !/languages/gravityformsvalidationalerts.pot
 /*.zip
-/package-lock.json
 *.code-snippets.json
