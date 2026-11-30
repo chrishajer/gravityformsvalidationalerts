@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-if [ $# -lt 3 ]; then
+if [[ $# -lt 3 ]]; then
 	echo "usage: $0 <db-name> <db-user> <db-pass> [db-host] [wp-version] [skip-database-creation]"
 	exit 1
 fi
@@ -19,9 +19,9 @@ export WP_TESTS_DIR="${PWD}/tmp/wordpress-tests-lib"
 export WP_CORE_DIR="${PWD}/tmp/wordpress"
 
 download() {
-    if [ `which curl` ]; then
+    if [[ -n "$(which curl)" ]]; then
         curl -s "$1" > "$2";
-    elif [ `which wget` ]; then
+    elif [[ -n "$(which wget)" ]]; then
         wget -nv -O "$2" "$1"
     fi
 }
@@ -56,8 +56,8 @@ set -ex
 
 install_wp() {
 
-	if [ -d "$WP_CORE_DIR" ]; then
-		if [ -f "$WP_CORE_DIR/wp-load.php" ]; then
+	if [[ -d "$WP_CORE_DIR" ]]; then
+		if [[ -f "$WP_CORE_DIR/wp-load.php" ]]; then
 			return;
 		fi
 
@@ -71,7 +71,7 @@ install_wp() {
 		svn export --quiet https://core.svn.wordpress.org/trunk $TMPDIR/wordpress-trunk/wordpress
 		cp -R $TMPDIR/wordpress-trunk/wordpress/. "$WP_CORE_DIR"
 	else
-		if [ $WP_VERSION == 'latest' ]; then
+		if [[ $WP_VERSION == 'latest' ]]; then
 			local ARCHIVE_NAME='latest'
 		elif [[ $WP_VERSION =~ [0-9]+\.[0-9]+ ]]; then
 			# https serves multiple offers, whereas http serves single.
@@ -108,14 +108,14 @@ install_test_suite() {
 	fi
 
 	# set up testing suite if it doesn't yet exist
-	if [ ! -d "$WP_TESTS_DIR" ]; then
+	if [[ ! -d "$WP_TESTS_DIR" ]]; then
 		# set up testing suite
 		mkdir -p "$WP_TESTS_DIR"
 		svn export --quiet --ignore-externals https://develop.svn.wordpress.org/${WP_TESTS_TAG}/tests/phpunit/includes/ "$WP_TESTS_DIR"/includes
 		svn export --quiet --ignore-externals https://develop.svn.wordpress.org/${WP_TESTS_TAG}/tests/phpunit/data/ "$WP_TESTS_DIR"/data
 	fi
 
-	if [ ! -f wp-tests-config.php ]; then
+	if [[ ! -f wp-tests-config.php ]]; then
 		download https://develop.svn.wordpress.org/${WP_TESTS_TAG}/wp-tests-config-sample.php "$WP_TESTS_DIR"/wp-tests-config.php
 		# remove all forward slashes in the end
 		WP_CORE_DIR=$(echo "$WP_CORE_DIR" | sed "s:/\+$::")
@@ -148,14 +148,14 @@ create_db() {
 
 install_db() {
 
-	if [ ${SKIP_DB_CREATE} = "true" ]; then
+	if [[ ${SKIP_DB_CREATE} == "true" ]]; then
 		return 0
 	fi
 
 	# parse DB_HOST for port, socket, or plain host references
 	EXTRA_ARGS=()
 
-	if [ -S "$DB_HOST" ]; then
+	if [[ -S "$DB_HOST" ]]; then
 		EXTRA_ARGS=("--socket=$DB_HOST")
 	elif [[ "$DB_HOST" == *":"* ]]; then
 		local DB_HOSTNAME="${DB_HOST%%:*}"
@@ -166,12 +166,12 @@ install_db() {
 		else
 			EXTRA_ARGS=("--socket=$DB_SOCK_OR_PORT")
 		fi
-	elif ! [ -z "$DB_HOST" ]; then
+	elif [[ -n "$DB_HOST" ]]; then
 		EXTRA_ARGS=("--host=$DB_HOST" "--protocol=tcp")
 	fi
 
 	# create database
-	if [ $(mysql --user="$DB_USER" --password="$DB_PASS" "${EXTRA_ARGS[@]}" --execute='show databases;' | grep ^$DB_NAME$) ]
+	if [[ -n "$(mysql --user="$DB_USER" --password="$DB_PASS" "${EXTRA_ARGS[@]}" --execute='show databases;' | grep ^$DB_NAME$)" ]]
 	then
 		echo "Reinstalling will delete the existing test database ($DB_NAME)"
 		read -p 'Are you sure you want to proceed? [y/N]: ' DELETE_EXISTING_DB
