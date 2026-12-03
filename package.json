@@ -10,7 +10,7 @@
     "package": "cd node_modules/@gravityforms/gulp-tasks && cross-env PROJECT_DIR='$OLDPWD' npm run gulp -- package",
     "publish": "cd node_modules/@gravityforms/gulp-tasks && cross-env PROJECT_DIR='$OLDPWD' npm run gulp -- publish"
   },
-  "dependencies": {
+  "devDependencies": {
     "@gravityforms/gulp-tasks": "9.1.2",
     "@gravityforms/node-utils": "4.0.0",
     "cross-env": "7.0.3"
