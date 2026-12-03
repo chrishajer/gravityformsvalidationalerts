@@ -710,19 +710,19 @@ class Alert_Dispatcher {
 		);
 
 		/**
-		 * Filters the wp_remote_post() arguments for the webhook request, e.g. to add auth headers.
+		 * Filters the wp_safe_remote_post() arguments for the webhook request, e.g. to add auth headers.
 		 *
 		 * Note: changing the body after this filter overrides the encoded payload.
 		 *
 		 * @since 0.1.0-alpha.1
 		 *
-		 * @param array  $args    The wp_remote_post() arguments.
+		 * @param array  $args    The wp_safe_remote_post() arguments.
 		 * @param string $url     The webhook URL.
 		 * @param array  $payload The alert payload (already JSON-encoded into the body).
 		 */
 		$args = apply_filters( 'gform_validationalerts_webhook_args', $args, $url, $payload );
 
-		$response = wp_remote_post( $url, $args );
+		$response = wp_safe_remote_post( $url, $args );
 
 		if ( is_wp_error( $response ) ) {
 			$this->addon->log_error( __METHOD__ . sprintf( '(): webhook request failed (attempt %d): %s.', $attempt + 1, $response->get_error_message() ) );

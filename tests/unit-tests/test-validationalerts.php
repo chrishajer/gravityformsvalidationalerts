@@ -337,6 +337,30 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Webhooks must go through wp_safe_remote_post(), so a URL pointing at a loopback or
+	 * private-network address is refused by core (no blind SSRF from a form setting).
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_request_rejects_unsafe_urls() {
+		$seen = null;
+		$spy  = function ( $pre, $args ) use ( &$seen ) {
+			$seen = $args;
+			return $this->mock_http_response_200();
+		};
+
+		add_filter( 'pre_http_request', $spy, 10, 2 );
+		$this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+		remove_filter( 'pre_http_request', $spy, 10 );
+
+		$this->assertTrue( ! empty( $seen['reject_unsafe_urls'] ), 'Webhook must be sent with reject_unsafe_urls (wp_safe_remote_post).' );
+
+		// End to end, no mock: core rejects the loopback URL before any connection is made.
+		$result = $this->addon->dispatcher()->send_test( 'webhook', 'https://127.0.0.1/webhook' );
+		$this->assertNotSame( 'success', $result['status'] );
+	}
+
+	/**
 	 * The settings page "Send Test" webhook action should report a dropped status and a
 	 * message (not retry) on a permanent failure, since it's a one-off synchronous check.
 	 *
@@ -991,7 +1015,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Short-circuits wp_remote_post() with a canned 200 response.
+	 * Short-circuits wp_safe_remote_post() with a canned 200 response.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -1009,7 +1033,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Short-circuits wp_remote_post() with a canned 500 response.
+	 * Short-circuits wp_safe_remote_post() with a canned 500 response.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -1027,7 +1051,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Short-circuits wp_remote_post() with a canned 404 response.
+	 * Short-circuits wp_safe_remote_post() with a canned 404 response.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *

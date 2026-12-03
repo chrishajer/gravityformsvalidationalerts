@@ -5,7 +5,7 @@ Validation Alerts posts its own JSON payload (see [Webhook payload](../README.md
 Use one of two filters to reshape the request:
 
 - `gform_validationalerts_webhook_payload` returns a new array, which is JSON-encoded and posted. Use it for JSON services (Discord, Slack, Google Chat, Microsoft Teams).
-- `gform_validationalerts_webhook_args` changes the `wp_remote_post()` arguments: body, headers, timeout. Use it for services that take plain text or need headers (ntfy, authenticated endpoints).
+- `gform_validationalerts_webhook_args` changes the `wp_safe_remote_post()` arguments: body, headers, timeout. Use it for services that take plain text or need headers (ntfy, authenticated endpoints).
 
 Tips:
 

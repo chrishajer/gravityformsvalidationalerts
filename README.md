@@ -129,6 +129,7 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 
 - Alerts fire on regular form submissions, AJAX submissions, and REST API submissions.
 - All **webhook** alerts, in every frequency mode, are dispatched via WP-Cron, never synchronously during submission (see [Troubleshooting](#troubleshooting) below for retry/timing details).
+- Webhooks are sent with `wp_safe_remote_post()`, so WordPress refuses URLs that resolve to a loopback or private-network address (for example `127.0.0.1`, `10.x`, `192.168.x`), and ports other than 80, 443 and 8080. This stops a form's webhook setting from being pointed at internal services. To send to your own internal endpoint, allow it with the WordPress core filters `http_request_host_is_external` (host) and `http_allowed_safe_ports` (port), for example `add_filter( 'http_request_host_is_external', fn( $ok, $host ) => $ok || 'n8n.internal' === $host, 10, 2 );`.
 
 ### Enabling and disabling alerts
 
@@ -624,7 +625,7 @@ This filter is located in `includes/class-alert-dispatcher.php`.
 
 #### Description
 
-Customizes the `wp_remote_post()` arguments used to send the webhook: auth headers, timeout, or a non-JSON body such as ntfy's. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for the full set of examples per service.
+Customizes the `wp_safe_remote_post()` arguments used to send the webhook: auth headers, timeout, or a non-JSON body such as ntfy's. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for the full set of examples per service.
 
 #### Usage
 
@@ -636,7 +637,7 @@ add_filter( 'gform_validationalerts_webhook_args', 'your_function_name', 10, 3 )
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$args** | array | The `wp_remote_post()` arguments. |
+| **$args** | array | The `wp_safe_remote_post()` arguments. |
 | **$url** | string | The webhook URL. |
 | **$payload** | array | The alert payload (already JSON-encoded into the body unless changed here). |
 
