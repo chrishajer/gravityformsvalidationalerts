@@ -2037,10 +2037,9 @@ class GF_Validation_Alerts extends \GFAddOn {
 			if ( $include_values && rgar( $settings, 'value_field_' . $field->id ) && ! $this->is_excluded_from_submitted_values( $field ) && $this->is_value_field_submitted( $field, $form, $source_page, $is_final ) ) {
 				$raw_value = \GFFormsModel::get_field_value( $field );
 
-				if ( \GFCommon::is_empty_array( $raw_value ) || ( 'total' === $field->get_input_type() && 0.0 === (float) \GFCommon::to_number( $raw_value ) ) ) {
+				if ( $this->is_unentered_value( $field, $form, $raw_value ) ) {
 					// Checked on the raw value: formatting adds labels (a product's
 					// "Qty: , Price:") that would make an empty field look filled in.
-					// A $0.00 total is calculated, not entered.
 					$value = '';
 				} elseif ( in_array( $field->get_input_type(), array( 'fileupload', 'post_image' ), true ) ) {
 					// File Upload's and Post Image's own get_value_entry_detail() each need a
@@ -2174,6 +2173,103 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		return ! \GFFormsModel::is_field_hidden( $form, $field, array() );
+	}
+
+	/**
+	 * Whether a submitted field value holds nothing the visitor actually entered or chose.
+	 *
+	 * Covers values that are always posted even when the visitor left the field alone:
+	 * blank inputs (including every cell of a List field), a calculated $0.00 total, a
+	 * Single Product or Calculation product with no quantity (its name and price are
+	 * hidden inputs), and an Address field holding only its default country or state.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param \GF_Field $field     The field.
+	 * @param array     $form      The current form.
+	 * @param mixed     $raw_value The raw submitted value from GFFormsModel::get_field_value().
+	 *
+	 * @return bool
+	 */
+	private function is_unentered_value( $field, $form, $raw_value ) {
+		$blank = true;
+
+		if ( is_array( $raw_value ) ) {
+			array_walk_recursive(
+				$raw_value,
+				static function ( $value ) use ( &$blank ) {
+					if ( ! rgblank( $value ) ) {
+						$blank = false;
+					}
+				}
+			);
+		} else {
+			$blank = rgblank( $raw_value );
+		}
+
+		if ( $blank ) {
+			return true;
+		}
+
+		$input_type = $field->get_input_type();
+
+		if ( 'total' === $input_type ) {
+			return 0.0 === (float) \GFCommon::to_number( $raw_value );
+		}
+
+		if ( 'product' === $field->type && in_array( $input_type, array( 'singleproduct', 'calculation', 'hiddenproduct' ), true ) ) {
+			// Same quantity rules as GFCommon::get_product_fields().
+			$quantity_fields = \GFCommon::get_product_fields_by_type( $form, array( 'quantity' ), $field->id );
+			$quantity_field  = reset( $quantity_fields );
+
+			if ( $quantity_field ) {
+				if ( \GFFormsModel::is_field_hidden( $form, $quantity_field, array() ) ) {
+					return true;
+				}
+
+				$quantity = \GFFormsModel::get_field_value( $quantity_field );
+			} elseif ( $field->disableQuantity ) {
+				return false;
+			} else {
+				$quantity = rgar( $raw_value, $field->id . '.3' );
+			}
+
+			return (float) \GFCommon::to_number( (string) $quantity ) <= 0;
+		}
+
+		if ( 'address' === $input_type && is_array( $raw_value ) ) {
+			$defaults = array( (string) $field->defaultCountry, (string) $field->defaultState, (string) $field->defaultProvince );
+
+			// The country and US state dropdowns can post codes ("US", "IL") while the defaults are saved as names.
+			if ( method_exists( $field, 'get_country_code' ) && '' !== $defaults[0] ) {
+				$defaults[] = (string) $field->get_country_code( $defaults[0] );
+			}
+
+			if ( method_exists( $field, 'get_us_state_code' ) && '' !== $defaults[1] ) {
+				$defaults[] = (string) $field->get_us_state_code( $defaults[1] );
+			}
+
+			$defaults = array_filter( $defaults );
+
+			foreach ( $raw_value as $input_id => $value ) {
+				if ( rgblank( $value ) ) {
+					continue;
+				}
+
+				// Input .4 is the state/province and .6 the country, both pre-filled from the field's defaults.
+				$input_number = substr( strrchr( (string) $input_id, '.' ), 1 );
+
+				if ( in_array( $input_number, array( '4', '6' ), true ) && in_array( (string) $value, $defaults, true ) ) {
+					continue;
+				}
+
+				return false;
+			}
+
+			return true;
+		}
+
+		return false;
 	}
 
 	/**

@@ -1260,6 +1260,106 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Builds a single-page form from field properties, with every field selected for values.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param int   $form_id The form ID.
+	 * @param array $fields  Field property arrays.
+	 *
+	 * @return array { @type array $form, @type array $settings }
+	 */
+	private function build_form_with_value_fields( $form_id, $fields ) {
+		$form     = array(
+			'id'     => $form_id,
+			'title'  => 'Values',
+			'fields' => array(),
+		);
+		$settings = array( 'include_values' => '1' );
+
+		foreach ( $fields as $props ) {
+			$form['fields'][]                          = GF_Fields::create( $props + array( 'formId' => $form_id, 'pageNumber' => 1 ) );
+			$settings[ 'value_field_' . $props['id'] ] = '1';
+		}
+
+		return array( $form, $settings );
+	}
+
+	/**
+	 * Products with no quantity, an Address holding only its default country and state (as
+	 * names or as codes), and an empty List field are not values the visitor entered.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_submitted_values_skip_unpicked_products_default_address_and_empty_list() {
+		$product_inputs = function ( $id ) {
+			return array(
+				array( 'id' => "$id.1", 'label' => 'Name' ),
+				array( 'id' => "$id.2", 'label' => 'Price' ),
+				array( 'id' => "$id.3", 'label' => 'Quantity' ),
+			);
+		};
+		$address_inputs = function ( $id ) {
+			return array(
+				array( 'id' => "$id.1", 'label' => 'Street' ),
+				array( 'id' => "$id.4", 'label' => 'State' ),
+				array( 'id' => "$id.6", 'label' => 'Country' ),
+			);
+		};
+
+		list( $form, $settings ) = $this->build_form_with_value_fields(
+			9902,
+			array(
+				array( 'type' => 'text', 'id' => 1, 'label' => 'Nickname' ),
+				array( 'type' => 'product', 'inputType' => 'singleproduct', 'id' => 4, 'label' => 'Widget', 'inputs' => $product_inputs( 4 ) ),
+				array( 'type' => 'product', 'inputType' => 'calculation', 'id' => 6, 'label' => 'Calculated', 'inputs' => $product_inputs( 6 ) ),
+				array( 'type' => 'product', 'inputType' => 'singleproduct', 'id' => 9, 'label' => 'Gadget', 'inputs' => $product_inputs( 9 ) ),
+				array( 'type' => 'address', 'id' => 3, 'label' => 'Default address', 'defaultCountry' => 'United States', 'defaultState' => 'Illinois', 'inputs' => $address_inputs( 3 ) ),
+				array( 'type' => 'address', 'id' => 13, 'label' => 'Entered address', 'defaultCountry' => 'United States', 'inputs' => $address_inputs( 13 ) ),
+				array( 'type' => 'address', 'id' => 15, 'label' => 'Coded default address', 'addressType' => 'us', 'defaultCountry' => 'United States', 'defaultState' => 'Illinois', 'inputs' => $address_inputs( 15 ) ),
+				array(
+					'type'          => 'list',
+					'id'            => 11,
+					'label'         => 'Items',
+					'enableColumns' => true,
+					'choices'       => array(
+						array( 'text' => 'A', 'value' => 'A' ),
+						array( 'text' => 'B', 'value' => 'B' ),
+					),
+				),
+			)
+		);
+
+		$event = $this->run_build_event(
+			$form,
+			$settings,
+			array(
+				'is_submit_9902' => '1',
+				'input_1'        => 'Sailor',
+				'input_4_1'      => 'Widget',
+				'input_4_2'      => '$10.00',
+				'input_4_3'      => '',
+				'input_6_1'      => 'Calculated',
+				'input_6_2'      => '$0.00',
+				'input_6_3'      => '',
+				'input_9_1'      => 'Gadget',
+				'input_9_2'      => '$5.00',
+				'input_9_3'      => '2',
+				'input_3_1'      => '',
+				'input_3_4'      => 'Illinois',
+				'input_3_6'      => 'United States',
+				'input_13_1'     => '1 Main St',
+				'input_13_6'     => 'United States',
+				'input_15_4'     => 'IL',
+				'input_15_6'     => 'US',
+				'input_11'       => array( '', '' ),
+			)
+		);
+
+		$this->assertSame( array( 'Nickname', 'Gadget', 'Entered address' ), wp_list_pluck( $event['submitted_values'], 'label' ) );
+	}
+
+	/**
 	 * A blank override_webhook (written while the toggle wasn't rendered) means "never chosen":
 	 * the form keeps its own URL after a global default is added. An explicit '0' still
 	 * follows the global default.
