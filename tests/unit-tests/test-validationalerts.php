@@ -35,6 +35,18 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Clears state that build_event() leaves behind: Gravity Forms caches conditional-logic
+	 * results per form ID, and the tests set $_POST.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function tearDown(): void {
+		$_POST = array();
+		GFCache::flush();
+		parent::tearDown();
+	}
+
+	/**
 	 * The global helper should return the namespaced add-on instance.
 	 *
 	 * @since 1.0.0
@@ -202,7 +214,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	public function test_is_enabled_for_form_tri_state_values() {
 		$method = new ReflectionMethod( $this->addon, 'is_enabled_for_form' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$this->addon->update_plugin_settings( array( 'default_enabled' => '1' ) );
 		$this->assertTrue( $method->invoke( $this->addon, array( 'enabled' => '1' ) ), '"1" must always resolve enabled.' );
@@ -391,7 +405,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	public function test_webhook_send_test_result_is_an_aria_live_region() {
 		$method = new ReflectionMethod( $this->addon, 'get_form_send_test_markup' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$html = $method->invoke( $this->addon, 'webhook', 'webhook_url' );
 
@@ -430,7 +446,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	public function test_detect_known_webhook_service( $url, $expected ) {
 		$method = new ReflectionMethod( $this->addon, 'detect_known_webhook_service' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$this->assertSame( $expected, $method->invoke( $this->addon, $url ) );
 	}
@@ -506,7 +524,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->update_plugin_settings( $settings );
 
 		$method = new ReflectionMethod( $this->addon, 'get_submitted_values_visibility' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$result = $method->invoke( $this->addon );
 
@@ -520,7 +540,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	public function test_webhook_service_notice_names_the_filter_and_links_to_docs() {
 		$method = new ReflectionMethod( $this->addon, 'get_webhook_service_notice_markup' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$html = $method->invoke( $this->addon, 'https://discord.com/api/webhooks/123/abc' );
 
@@ -534,7 +556,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	public function test_webhook_service_notice_is_blank_for_unknown_url() {
 		$method = new ReflectionMethod( $this->addon, 'get_webhook_service_notice_markup' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$this->assertSame( '', $method->invoke( $this->addon, 'https://example.com/webhooks/validation-alerts' ) );
 	}
@@ -544,7 +568,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	public function test_log_guidance_adds_filter_pointer_for_unmatched_webhook_url() {
 		$method = new ReflectionMethod( $this->addon, 'get_log_guidance_html' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$html = $method->invoke( $this->addon, 'https://example.com/my-own-endpoint' );
 
@@ -557,7 +583,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	public function test_log_guidance_omits_filter_pointer_for_known_service_url() {
 		$method = new ReflectionMethod( $this->addon, 'get_log_guidance_html' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$html = $method->invoke( $this->addon, 'https://discord.com/api/webhooks/1/2' );
 
@@ -569,7 +597,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	public function test_log_guidance_omits_filter_pointer_for_email_test() {
 		$method = new ReflectionMethod( $this->addon, 'get_log_guidance_html' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		$html = $method->invoke( $this->addon, null );
 
@@ -612,7 +642,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	 */
 	private function build_single_email_body( $event, $suppressed, $alert ) {
 		$method = new ReflectionMethod( $this->addon->dispatcher(), 'get_single_email_body' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		return $method->invoke( $this->addon->dispatcher(), $event, $suppressed, $alert );
 	}
@@ -636,7 +668,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$alert          = array( 'type' => 'digest', 'events' => $events, 'fields' => $fields, 'period' => $period, 'overflow' => 0 );
 
 		$method = new ReflectionMethod( $this->addon->dispatcher(), 'get_digest_email_body' );
-		$method->setAccessible( true );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
 
 		return $method->invoke( $this->addon->dispatcher(), $event, $events, $fields, $period, 0, $alert );
 	}
@@ -1171,32 +1205,58 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		}
 		$form['fields'][0]->failed_validation = true;
 
-		$_POST = array(
-			"is_submit_{$form_id}"                => '1',
-			"gform_source_page_number_{$form_id}" => (string) $source_page,
-			"gform_target_page_number_{$form_id}" => (string) $target_page,
-			'input_2'                             => 'Sailor',
-			'input_7'                             => '0',
-			'input_5'                             => 'should not appear',
-			'input_3_4'                           => 'Illinois',
-			'input_3_6'                           => 'United States',
-			'input_12'                            => 'Later page',
-		);
-
-		$method = new ReflectionMethod( $this->addon, 'build_event' );
-		$method->setAccessible( true );
-		$event = $method->invoke(
-			$this->addon,
+		$event = $this->run_build_event(
+			$form,
+			$settings,
 			array(
-				'form'                   => $form,
-				'failed_validation_page' => 1,
-			),
-			'form-submit',
-			$settings
+				"is_submit_{$form_id}"                => '1',
+				"gform_source_page_number_{$form_id}" => (string) $source_page,
+				"gform_target_page_number_{$form_id}" => (string) $target_page,
+				'input_2'                             => 'Sailor',
+				'input_7'                             => '0',
+				'input_5'                             => 'should not appear',
+				'input_3_4'                           => 'Illinois',
+				'input_3_6'                           => 'United States',
+				'input_12'                            => 'Later page',
+			)
 		);
-		$_POST = array();
 
 		return wp_list_pluck( $event['submitted_values'], 'label' );
+	}
+
+	/**
+	 * Runs build_event() for a form-submit failure on page 1 with the given $_POST, and
+	 * restores $_POST afterwards even if it throws.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $form     The form.
+	 * @param array $settings The add-on's form settings.
+	 * @param array $post     The $_POST data.
+	 *
+	 * @return array The event.
+	 */
+	private function run_build_event( $form, $settings, $post ) {
+		$method = new ReflectionMethod( $this->addon, 'build_event' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		$_POST = $post;
+
+		try {
+			return $method->invoke(
+				$this->addon,
+				array(
+					'form'                   => $form,
+					'failed_validation_page' => 1,
+				),
+				'form-submit',
+				$settings
+			);
+		} finally {
+			$_POST = array();
+		}
 	}
 
 	/**
