@@ -63,7 +63,7 @@ class Alert_Dispatcher {
 				array(
 					'id'      => 0,
 					'label'   => esc_html__( 'Sample Field', 'gravityformsvalidationalerts' ),
-					'message' => esc_html__( 'This is a test alert sent from the Validation Alerts settings page; no real submission failed validation.', 'gravityformsvalidationalerts' ),
+					'message' => esc_html__( 'Example message. No real submission failed validation.', 'gravityformsvalidationalerts' ),
 				),
 			),
 			'submitted_values' => array(),
@@ -73,6 +73,7 @@ class Alert_Dispatcher {
 			'type'       => 'single',
 			'event'      => $event,
 			'suppressed' => 0,
+			'test'       => true,
 		);
 
 		if ( 'email' === $channel ) {
@@ -422,6 +423,20 @@ class Alert_Dispatcher {
 			),
 			'colors'           => $this->get_email_colors( $alert ),
 		);
+
+		// A Send Test isn't a failure: say so, and drop the form links (form ID 0 has no
+		// entries page). The template and plain-text body skip the button when entries_url
+		// is empty.
+		if ( ! empty( $alert['test'] ) ) {
+			$vars['heading'] = sprintf(
+				/* translators: %s: site name. */
+				__( 'Test alert from %s', 'gravityformsvalidationalerts' ),
+				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
+			);
+			$vars['intro_text']  = __( 'This is a test. Validation Alerts email reaches this address. A real alert looks like this one, with the form name and the fields that failed validation.', 'gravityformsvalidationalerts' );
+			$vars['intro_html']  = esc_html( $vars['intro_text'] );
+			$vars['entries_url'] = '';
+		}
 
 		/**
 		 * Filters the data handed to the alert email template before rendering.

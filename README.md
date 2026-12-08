@@ -47,7 +47,7 @@ Validation Alerts exists to fill the gap between "There was a problem with your 
 | **Webhook Alerts / Default Webhook URL** | Optional once Webhook Alerts is on; alerts are sent to this URL as a JSON POST request. Leave it blank if every form will set its own URL instead (see below); forms without their own URL then will not send webhook alerts. If filled in, it must be a valid `https://` URL, and an invalid or `http://` URL blocks the whole settings save. |
 | **Email Alert Frequency** / **Webhook Alert Frequency** | Each channel is throttled independently, so e.g. webhooks can fire on every failure while email is digested, or vice versa. Each has its own Frequency setting: <ul><li>**Every failure**: one alert per failed submission event, with a hard cap of 30 alerts per channel per 10 minutes across all forms. Failures over the cap are counted and reported on that form's next alert.</li><li>**Rate limit** (default, 5-minute cooldown): alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.</li><li>**Digest**: failures are queued and a per-form summary is sent on a WP-Cron schedule (every 15 minutes to daily). Submitted values are not stored in the queue or included in digests.</li></ul> |
 | **Enable Validation Alerts by default** | On by default; controls whether a form has alerts enabled when it hasn't been given its own setting on its Form Settings → Validation Alerts tab. |
-| **Send Test Email / Send Test Webhook** | Sends a synthetic test alert using whatever value is currently in the Default Email Recipient(s) or Default Webhook URL field, saved or not, so a destination can be verified before relying on it for a real validation failure. Runs immediately (not throttled, queued, or retried) and reports success or failure inline. |
+| **Send Test Email / Send Test Webhook** | Sends a synthetic test alert using whatever value is currently in the Default Email Recipient(s) or Default Webhook URL field, saved or not, so a destination can be verified before relying on it for a real validation failure. Runs immediately (not throttled, queued, or retried) and reports success or failure inline. The test email says it's a test in its heading and has no link to the form's entries; email filters receive `$alert['test']` set to `true`. |
 
 ### Form settings (per form)
 
@@ -115,7 +115,7 @@ Send Test:
   "context": "form-submit",
   "timestamp": "2026-07-08T15:04:05+00:00",
   "failed_fields": [
-    { "id": 0, "label": "Sample Field", "message": "This is a test alert sent from the Validation Alerts settings page; no real submission failed validation." }
+    { "id": 0, "label": "Sample Field", "message": "Example message. No real submission failed validation." }
   ],
   "test": true
 }

@@ -79,6 +79,7 @@ $l = $vars['labels'];
 <p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['suppressed_notice']; ?></p>
 <?php endif; ?>
 
+<?php if ( ! empty( $vars['entries_url'] ) ) : ?>
 <table role="presentation" cellpadding="0" cellspacing="0">
 <tr>
 <td style="background-color:<?php echo $c['primary']; ?>;border-radius:4px;">
@@ -86,6 +87,7 @@ $l = $vars['labels'];
 </td>
 </tr>
 </table>
+<?php endif; ?>
 </td>
 </tr>
 <tr>

@@ -1194,6 +1194,25 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The Send Test email must read as a test, not as a real failure: its heading says
+	 * so, and it has no link to form ID 0's (nonexistent) entries page.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_send_test_email_reads_as_a_test() {
+		reset_phpmailer_instance();
+
+		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+
+		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
+
+		$this->assertNotFalse( $sent );
+		$this->assertStringContainsString( 'Test alert from', $sent->body );
+		$this->assertStringNotContainsString( 'Validation failure:', $sent->body );
+		$this->assertStringNotContainsString( 'gf_entries', $sent->body );
+	}
+
+	/**
 	 * Short-circuits wp_safe_remote_post() with a canned 200 response.
 	 *
 	 * @since 0.1.0-alpha.1

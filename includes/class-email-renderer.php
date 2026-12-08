@@ -290,7 +290,9 @@ class Email_Renderer {
 		}
 
 		$lines[] = '';
-		$lines[] = $vars['labels']['view_entries'] . ': ' . $vars['entries_url'];
+		if ( ! empty( $vars['entries_url'] ) ) {
+			$lines[] = $vars['labels']['view_entries'] . ': ' . $vars['entries_url'];
+		}
 		$lines[] = $this->source_footer_line( $vars );
 
 		return implode( "\n", $lines );
