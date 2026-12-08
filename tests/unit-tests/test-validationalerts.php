@@ -1360,6 +1360,32 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * An exception from building or filtering the event must not escape into the visitor's
+	 * validation response.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_maybe_alert_contains_exceptions_from_the_event_filter() {
+		list( $form ) = $this->build_form_with_value_fields( 9904, array( array( 'type' => 'text', 'id' => 1, 'label' => 'Name' ) ) );
+
+		$form['gravityformsvalidationalerts'] = array( 'enabled' => '1' );
+		$result                               = array(
+			'is_valid'               => false,
+			'form'                   => $form,
+			'failed_validation_page' => 1,
+		);
+		$throw                                = function () {
+			throw new RuntimeException( 'Broken filter.' );
+		};
+
+		add_filter( 'gform_validationalerts_event', $throw );
+		$returned = $this->addon->maybe_alert( $result );
+		remove_filter( 'gform_validationalerts_event', $throw );
+
+		$this->assertSame( $result, $returned );
+	}
+
+	/**
 	 * A blank override_webhook (written while the toggle wasn't rendered) means "never chosen":
 	 * the form keeps its own URL after a global default is added. An explicit '0' still
 	 * follows the global default.

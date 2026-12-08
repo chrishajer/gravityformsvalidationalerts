@@ -1954,6 +1954,30 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		$this->log_debug( __METHOD__ . sprintf( '(): validation failed for form #%d (context: %s, page: %d).', rgar( $form, 'id' ), $context, rgar( $validation_result, 'failed_validation_page' ) ) );
 
+		// This runs inside the visitor's gform_validation filter. An exception from building
+		// the event, a third-party filter, or dispatch must not break their submission response.
+		try {
+			$this->send_alert( $validation_result, $context, $form, $settings );
+		} catch ( \Throwable $e ) {
+			$this->log_error( __METHOD__ . sprintf( '(): alert for form #%d failed: %s', rgar( $form, 'id' ), $e->getMessage() ) );
+		}
+
+		return $validation_result;
+	}
+
+	/**
+	 * Builds the alert event for a failed validation and hands it to the throttle.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array  $validation_result The validation result.
+	 * @param string $context           The submission context: form-submit or api-submit.
+	 * @param array  $form              The current form.
+	 * @param array  $settings          The form settings for this add-on.
+	 *
+	 * @return void
+	 */
+	private function send_alert( $validation_result, $context, $form, $settings ) {
 		$event = $this->build_event( $validation_result, $context, $settings );
 
 		/**
@@ -1980,7 +2004,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		if ( apply_filters( 'gform_validationalerts_skip_alert', false, $event, $form ) ) {
 			$this->log_debug( __METHOD__ . '(): alert skipped by the gform_validationalerts_skip_alert filter.' );
 
-			return $validation_result;
+			return;
 		}
 
 		$destinations = $this->resolve_destinations( $settings, $form );
@@ -1992,18 +2016,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 		if ( empty( $destinations['email_to'] ) && empty( $destinations['webhook_url'] ) ) {
 			$this->log_debug( __METHOD__ . '(): no alert destinations configured; skipping alert.' );
 
-			return $validation_result;
+			return;
 		}
 
-		try {
-			$this->throttle()->handle( $event, $destinations );
-		} catch ( \Throwable $e ) {
-			// This runs inside the visitor's gform_validation filter; an exception here must
-			// not break their submission response.
-			$this->log_error( __METHOD__ . sprintf( '(): alert dispatch for form #%d failed: %s', rgar( $form, 'id' ), $e->getMessage() ) );
-		}
-
-		return $validation_result;
+		$this->throttle()->handle( $event, $destinations );
 	}
 
 	/**
@@ -2026,7 +2042,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// Every page's inputs are posted on every submission (later pages carry defaults
 		// like an Address field's state/country), but a Next click only submits the
 		// current and earlier pages. Mirrors GFFormDisplay::validate(): the final submit
-		// (target page 0) covers all pages.
+		// (target page 0) covers all pages. Gravity Forms loads GFFormDisplay only when needed.
+		if ( ! class_exists( 'GFFormDisplay' ) ) {
+			require_once \GFCommon::get_base_path() . '/form_display.php';
+		}
+
 		$source_page = \GFFormDisplay::get_source_page( (int) rgar( $form, 'id' ) );
 		$is_final    = 0 === \GFFormDisplay::get_target_page( $form, $source_page, array() );
 
