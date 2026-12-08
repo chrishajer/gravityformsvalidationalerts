@@ -1260,6 +1260,42 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A blank override_webhook (written while the toggle wasn't rendered) means "never chosen":
+	 * the form keeps its own URL after a global default is added. An explicit '0' still
+	 * follows the global default.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_blank_override_webhook_keeps_the_forms_own_url() {
+		$this->addon->update_plugin_settings(
+			array(
+				'webhook_enabled' => '1',
+				'webhook_url'     => 'https://example.com/global-webhook',
+			)
+		);
+
+		$blank = $this->addon->get_form_settings(
+			array(
+				'gravityformsvalidationalerts' => array(
+					'override_webhook' => '',
+					'webhook_url'      => 'https://example.com/form-webhook',
+				),
+			)
+		);
+		$off   = $this->addon->get_form_settings(
+			array(
+				'gravityformsvalidationalerts' => array(
+					'override_webhook' => '0',
+					'webhook_url'      => 'https://example.com/form-webhook',
+				),
+			)
+		);
+
+		$this->assertSame( 'https://example.com/form-webhook', $this->addon->resolve_destinations( $blank )['webhook_url'] );
+		$this->assertSame( 'https://example.com/global-webhook', $this->addon->resolve_destinations( $off )['webhook_url'] );
+	}
+
+	/**
 	 * A Next-button failure on page 1 must not include later pages' posted defaults,
 	 * fields hidden by conditional logic, or a calculated $0.00 total.
 	 *

@@ -1173,7 +1173,9 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'name'          => 'override_webhook',
 				'label'         => esc_html__( 'Override default webhook URL', 'gravityformsvalidationalerts' ),
 				'type'          => 'toggle',
-				'default_value' => '0',
+				// On for a form that saved its own URL before there was a global default, so
+				// the toggle shows what resolve_destinations() actually does for it.
+				'default_value' => ! isset( $form_settings['override_webhook'] ) && ! rgblank( rgar( $form_settings, 'webhook_url' ) ) ? '1' : '0',
 				'dependency'    => array(
 					'live'   => true,
 					'fields' => array(
@@ -1850,6 +1852,31 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 */
 	private function get_new_tab_link_close() {
 		return '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'gravityformsvalidationalerts' ) . '</span></a>';
+	}
+
+	/**
+	 * Returns this add-on's settings for a form, treating a blank `override_webhook` as never set.
+	 *
+	 * While there's no global default webhook URL (or webhook alerts are off globally), the
+	 * override toggle isn't rendered and get_preserved_value_field() posts its stored value,
+	 * which is '' for a form that never had the toggle. A saved '' means "never chosen", not
+	 * "off": the form uses its own URL, so a global default added later must not take over.
+	 * Used for both the settings page values and resolve_destinations().
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $form The form.
+	 *
+	 * @return array|mixed
+	 */
+	public function get_form_settings( $form ) {
+		$settings = parent::get_form_settings( $form );
+
+		if ( is_array( $settings ) && isset( $settings['override_webhook'] ) && '' === (string) $settings['override_webhook'] ) {
+			unset( $settings['override_webhook'] );
+		}
+
+		return $settings;
 	}
 
 	// # VALIDATION LISTENER -------------------------------------------------------------------------------------------
