@@ -337,7 +337,7 @@ class Alert_Dispatcher {
 
 		$vars = array(
 			'alert'            => $alert,
-			'lang'             => esc_attr( get_bloginfo( 'language' ) ),
+			'lang'             => get_bloginfo( 'language' ),
 			'site_url'         => home_url( '/' ),
 			'source_url'       => isset( $event['source_url'] ) ? $event['source_url'] : '',
 			'ip'               => isset( $event['ip'] ) ? $event['ip'] : '',
@@ -432,7 +432,7 @@ class Alert_Dispatcher {
 
 		$vars = array(
 			'alert'        => $alert,
-			'lang'         => esc_attr( get_bloginfo( 'language' ) ),
+			'lang'         => get_bloginfo( 'language' ),
 			'site_url'     => home_url( '/' ),
 			'source_url'   => isset( $last['source_url'] ) ? $last['source_url'] : '',
 			'ip'           => isset( $last['ip'] ) ? $last['ip'] : '',

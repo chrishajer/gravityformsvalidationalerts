@@ -20,7 +20,7 @@ $c = $vars['colors'];
 $l = $vars['labels'];
 ?>
 <!DOCTYPE html>
-<html lang="<?php echo $vars['lang']; ?>">
+<html lang="<?php echo esc_attr( $vars['lang'] ); ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
