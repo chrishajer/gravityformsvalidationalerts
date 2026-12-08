@@ -39,6 +39,14 @@ $l = $vars['labels'];
 <tr>
 <td style="padding:24px;">
 <p style="margin:0 0 4px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
+<?php if ( ! empty( $vars['verdict'] ) || ! empty( $l['overflow_notice'] ) ) : ?>
+<p style="margin:0 0 4px;font-size:15px;line-height:1.5;color:<?php echo $c['text']; ?>;">
+	<?php if ( ! empty( $vars['verdict'] ) ) : ?>
+<strong style="color:<?php echo $c['text_heading']; ?>;"><?php echo esc_html( $vars['verdict'] ); ?></strong><?php echo empty( $l['overflow_notice'] ) ? '' : '<br>'; ?>
+	<?php endif; ?>
+	<?php echo $l['overflow_notice']; ?>
+</p>
+<?php endif; ?>
 <p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><strong><?php echo $l['period_label']; ?></strong> <?php echo esc_html( $vars['period_start'] ); ?> <?php echo $l['period_to']; ?> <?php echo esc_html( $vars['period_end'] ); ?></p>
 
 <p style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></p>
@@ -50,16 +58,12 @@ $l = $vars['labels'];
 </tr>
 <?php foreach ( $vars['fields'] as $field ) : ?>
 <tr>
-<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['label'] ); ?></td>
-<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo (int) $field['count']; ?></td>
-<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['last_message'] ); ?></td>
+<td valign="top" style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['label'] ); ?></td>
+<td valign="top" style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo (int) $field['count']; ?></td>
+<td valign="top" style="padding:10px 12px;word-break:break-word;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['last_message'] ); ?></td>
 </tr>
 <?php endforeach; ?>
 </table>
-
-<?php if ( ! empty( $l['overflow_notice'] ) ) : ?>
-<p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['overflow_notice']; ?></p>
-<?php endif; ?>
 
 <table role="presentation" cellpadding="0" cellspacing="0">
 <tr>
@@ -68,6 +72,7 @@ $l = $vars['labels'];
 </td>
 </tr>
 </table>
+<p style="margin:12px 0 0;font-size:14px;line-height:1.5;"><a href="<?php echo esc_url( $vars['preview_url'] ); ?>" style="color:<?php echo $c['primary']; ?>;"><?php echo $l['preview_form']; ?></a></p>
 </td>
 </tr>
 <tr>

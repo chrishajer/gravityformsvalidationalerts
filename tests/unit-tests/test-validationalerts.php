@@ -850,6 +850,60 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A failed field's submitted value should sit next to its error, other values in their
+	 * own list, and the email should link to the form editor and preview, not the entries
+	 * list (a failed submission never creates an entry).
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_shows_entered_value_and_form_links() {
+		list( $event, $alert )     = $this->sample_single_event();
+		$event['submitted_values'] = array(
+			array( 'id' => '1', 'label' => 'Name', 'value' => 'Jordan' ),
+			array( 'id' => '3', 'label' => 'Email', 'value' => 'jordan@example' ),
+		);
+		$body                      = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringContainsString( 'Please enter a valid email address. (Entered: jordan@example)', $body['text'] );
+		$this->assertStringContainsString( "Other submitted values:\n- Name: Jordan\n", $body['text'] );
+		$this->assertStringContainsString( 'page=gf_edit_forms&#038;id=12', $body['html'] );
+		$this->assertStringContainsString( '?gf_page=preview&#038;id=12', $body['html'] );
+		$this->assertStringNotContainsString( 'gf_entries', $body['html'] );
+	}
+
+	/**
+	 * Digest fields should be sorted by failure count, highest first, and a field that
+	 * failed on every submission should be named in the email.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_digest_sorts_fields_and_names_field_failing_every_time() {
+		list( $event, ) = $this->sample_single_event();
+		$phone          = array( 'id' => 5, 'label' => 'Phone', 'message' => 'This field is required.' );
+		$email          = $event['failed_fields'][0];
+		$events         = array( $event, $event, $event );
+
+		$events[0]['failed_fields'] = array( $phone, $email );
+
+		$aggregate = new ReflectionMethod( $this->addon->dispatcher(), 'aggregate_fields' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$aggregate->setAccessible( true );
+		}
+		$fields = $aggregate->invoke( $this->addon->dispatcher(), $events );
+
+		$this->assertSame( array( 'Email', 'Phone' ), array_column( array_values( $fields ), 'label' ) );
+
+		$method = new ReflectionMethod( $this->addon->dispatcher(), 'get_digest_email_body' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$period = array( $event['time'] - 60, $event['time'] );
+		$body   = $method->invoke( $this->addon->dispatcher(), $event, $events, $fields, $period, 0, array( 'type' => 'digest' ) );
+
+		$this->assertStringContainsString( 'Every submission in this digest failed on Email.', $body['text'] );
+	}
+
+	/**
 	 * The footer should show the site's own URL, not the bare site name, and
 	 * should include the page URL the form was submitted from when the event
 	 * record has one.
@@ -1209,7 +1263,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertNotFalse( $sent );
 		$this->assertStringContainsString( 'Test alert from', $sent->body );
 		$this->assertStringNotContainsString( 'Validation failure:', $sent->body );
-		$this->assertStringNotContainsString( 'gf_entries', $sent->body );
+		$this->assertStringNotContainsString( 'gf_edit_forms', $sent->body );
 	}
 
 	/**

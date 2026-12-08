@@ -102,7 +102,7 @@ Digest:
 }
 ```
 
-`overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values. `last_ip` appears only when "Include the visitor IP address" is enabled on the form settings; it is the IP address from the most recent failure in the digest period, not a list of every failure's IP.
+`fields` is sorted by `count`, highest first. `overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values. `last_ip` appears only when "Include the visitor IP address" is enabled on the form settings; it is the IP address from the most recent failure in the digest period, not a list of every failure's IP.
 
 Send Test:
 

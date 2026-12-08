@@ -38,7 +38,10 @@ $l = $vars['labels'];
 </tr>
 <tr>
 <td style="padding:24px;">
-<p style="margin:0 0 16px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
+<p style="margin:0 0 <?php echo empty( $l['suppressed_notice'] ) ? 16 : 4; ?>px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
+<?php if ( ! empty( $l['suppressed_notice'] ) ) : ?>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $l['suppressed_notice']; ?></strong></p>
+<?php endif; ?>
 
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;line-height:1.6;color:<?php echo $c['text']; ?>;">
 <tr><td style="padding:2px 0;"><strong><?php echo $l['time_label']; ?></strong> <?php echo esc_html( $vars['meta']['time'] ); ?></td></tr>
@@ -50,11 +53,17 @@ $l = $vars['labels'];
 <tr>
 <th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>
 <th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['message']; ?></th>
+<?php if ( ! empty( $vars['show_entered'] ) ) : ?>
+<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['entered']; ?></th>
+<?php endif; ?>
 </tr>
 <?php foreach ( $vars['failed_fields'] as $field ) : ?>
 <tr>
-<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['label'] ); ?></td>
-<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['message'] ); ?></td>
+<td valign="top" style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['label'] ); ?></td>
+<td valign="top" style="padding:10px 12px;word-break:break-word;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['message'] ); ?></td>
+	<?php if ( ! empty( $vars['show_entered'] ) ) : ?>
+<td valign="top" style="padding:10px 12px;word-break:break-word;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( isset( $field['value'] ) ? $field['value'] : '' ); ?></td>
+	<?php endif; ?>
 </tr>
 <?php endforeach; ?>
 </table>
@@ -68,25 +77,22 @@ $l = $vars['labels'];
 </tr>
 	<?php foreach ( $vars['submitted_values'] as $value ) : ?>
 <tr>
-<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $value['label'] ); ?></td>
-<td style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $value['value'] ); ?></td>
+<td valign="top" style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $value['label'] ); ?></td>
+<td valign="top" style="padding:10px 12px;word-break:break-word;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $value['value'] ); ?></td>
 </tr>
 <?php endforeach; ?>
 </table>
 <?php endif; ?>
 
-<?php if ( ! empty( $l['suppressed_notice'] ) ) : ?>
-<p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['suppressed_notice']; ?></p>
-<?php endif; ?>
-
-<?php if ( ! empty( $vars['entries_url'] ) ) : ?>
+<?php if ( ! empty( $vars['edit_url'] ) ) : ?>
 <table role="presentation" cellpadding="0" cellspacing="0">
 <tr>
 <td style="background-color:<?php echo $c['primary']; ?>;border-radius:4px;">
-<a href="<?php echo esc_url( $vars['entries_url'] ); ?>" style="display:inline-block;padding:10px 20px;font-size:14px;font-weight:normal;color:<?php echo $c['primary_contrast']; ?>;text-decoration:none;"><?php echo $l['view_entries']; ?></a>
+<a href="<?php echo esc_url( $vars['edit_url'] ); ?>" style="display:inline-block;padding:10px 20px;font-size:14px;font-weight:normal;color:<?php echo $c['primary_contrast']; ?>;text-decoration:none;"><?php echo $l['edit_form']; ?></a>
 </td>
 </tr>
 </table>
+<p style="margin:12px 0 0;font-size:14px;line-height:1.5;"><a href="<?php echo esc_url( $vars['preview_url'] ); ?>" style="color:<?php echo $c['primary']; ?>;"><?php echo $l['preview_form']; ?></a></p>
 <?php endif; ?>
 </td>
 </tr>

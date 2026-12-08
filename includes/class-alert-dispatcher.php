@@ -349,6 +349,17 @@ class Alert_Dispatcher {
 			}
 		}
 
+		// Most failures first, so the field blocking the most submissions leads. Ties keep
+		// arrival order (PHP 7.4's sort isn't stable, so the original position breaks ties).
+		$position = array_flip( array_keys( $fields ) );
+		uksort(
+			$fields,
+			function ( $a, $b ) use ( $fields, $position ) {
+				$by_count = $fields[ $b ]['count'] - $fields[ $a ]['count'];
+				return 0 !== $by_count ? $by_count : $position[ $a ] - $position[ $b ];
+			}
+		);
+
 		return $fields;
 	}
 
@@ -368,13 +379,33 @@ class Alert_Dispatcher {
 	 * }
 	 */
 	private function get_single_email_body( $event, $suppressed, $alert ) {
-		$entries_url = admin_url( 'admin.php?page=gf_entries&id=' . $event['form_id'] );
+		$colors   = $this->get_email_colors( $alert );
+		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $event['form_id'] );
+		$site     = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 
 		$suppressed_notice = $suppressed > 0 ? sprintf(
-			/* translators: %d: number of suppressed alerts. */
-			esc_html( _n( '%d alert for this form was suppressed since the last alert.', '%d alerts for this form were suppressed since the last alert.', $suppressed, 'gravityformsvalidationalerts' ) ),
+			/* translators: %d: number of failures that didn't get their own alert. */
+			esc_html( _n( 'This form also failed validation %d more time since the last alert.', 'This form also failed validation %d more times since the last alert.', $suppressed, 'gravityformsvalidationalerts' ) ),
 			$suppressed
 		) : '';
+
+		// Show what the visitor entered next to the error it caused, instead of in a second
+		// table the reader has to match up by label. Values for fields that didn't fail stay
+		// in their own table.
+		$values        = array_column( $event['submitted_values'], 'value', 'id' );
+		$failed_fields = $event['failed_fields'];
+		foreach ( $failed_fields as $i => $failed ) {
+			$failed_fields[ $i ]['value'] = isset( $values[ (string) $failed['id'] ] ) ? $values[ (string) $failed['id'] ] : '';
+		}
+		$failed_ids   = array_map( 'strval', array_column( $failed_fields, 'id' ) );
+		$other_values = array_values(
+			array_filter(
+				$event['submitted_values'],
+				function ( $value ) use ( $failed_ids ) {
+					return ! in_array( (string) $value['id'], $failed_ids, true );
+				}
+			)
+		);
 
 		$vars = array(
 			'alert'            => $alert,
@@ -384,58 +415,62 @@ class Alert_Dispatcher {
 			'ip'               => isset( $event['ip'] ) ? $event['ip'] : '',
 			'context'          => $event['context'],
 			'heading'          => sprintf(
-				/* translators: %s: form title. */
-				__( 'Validation failure: %s', 'gravityformsvalidationalerts' ),
-				$event['form_title']
+				/* translators: %s: site name. */
+				__( 'Validation failure on %s', 'gravityformsvalidationalerts' ),
+				$site
 			),
 			'intro_html'       => sprintf(
-				/* translators: 1: linked form title and ID. */
-				__( 'A submission of %1$s failed validation.', 'gravityformsvalidationalerts' ),
-				'<a href="' . esc_url( $entries_url ) . '">' . esc_html( $event['form_title'] ) . ' ID #' . (int) $event['form_id'] . '</a>'
+				/* translators: 1: linked form title, 2: form ID. */
+				__( 'A submission of %1$s (form #%2$d) failed validation.', 'gravityformsvalidationalerts' ),
+				'<a href="' . esc_url( $edit_url ) . '" style="color:' . $colors['primary'] . ';">' . esc_html( $event['form_title'] ) . '</a>',
+				(int) $event['form_id']
 			),
 			'intro_text'       => sprintf(
-				/* translators: 1: form title and ID. */
-				__( 'A submission of %1$s failed validation.', 'gravityformsvalidationalerts' ),
-				$event['form_title'] . ' ID #' . (int) $event['form_id']
+				/* translators: 1: form title, 2: form ID. */
+				__( 'A submission of %1$s (form #%2$d) failed validation.', 'gravityformsvalidationalerts' ),
+				$event['form_title'],
+				(int) $event['form_id']
 			),
 			'meta'             => array(
 				'time' => wp_date( 'Y-m-d H:i:s T', $event['time'] ),
 				'page' => (int) $event['page'],
 			),
-			'failed_fields'    => $event['failed_fields'],
-			'submitted_values' => $event['submitted_values'],
-			'entries_url'      => $entries_url,
+			'failed_fields'    => $failed_fields,
+			// Only values for fields that didn't fail; failed fields carry their own 'value'.
+			'submitted_values' => $other_values,
+			'show_entered'     => ! empty( $event['submitted_values'] ),
+			'edit_url'         => $edit_url,
+			'preview_url'      => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $event['form_id'],
 			'labels'           => array(
 				'time_label'          => esc_html__( 'Time:', 'gravityformsvalidationalerts' ),
 				'page_label'          => esc_html__( 'Page:', 'gravityformsvalidationalerts' ),
 				'field'               => esc_html__( 'Field', 'gravityformsvalidationalerts' ),
-				'message'             => esc_html__( 'Message', 'gravityformsvalidationalerts' ),
+				'message'             => esc_html__( 'Error', 'gravityformsvalidationalerts' ),
+				'entered'             => esc_html__( 'Entered', 'gravityformsvalidationalerts' ),
 				'value'               => esc_html__( 'Value', 'gravityformsvalidationalerts' ),
 				'failed_fields_label' => esc_html__( 'Fields that failed validation:', 'gravityformsvalidationalerts' ),
-				'submitted_values'    => esc_html__( 'Submitted values (collected before validation failed):', 'gravityformsvalidationalerts' ),
+				'submitted_values'    => esc_html__( 'Other submitted values:', 'gravityformsvalidationalerts' ),
 				'suppressed_notice'   => $suppressed_notice,
-				// Not "View this entry": a failed-validation submission never creates an
-				// entry, so this links to the form's entries list, not a specific one.
-				'view_entries'        => esc_html__( "View this form's entries in Gravity Forms", 'gravityformsvalidationalerts' ),
+				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
+				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
 			),
-			'colors'           => $this->get_email_colors( $alert ),
+			'colors'           => $colors,
 		);
 
-		// A Send Test isn't a failure: say so, and drop the form links (form ID 0 has no
-		// entries page). The template and plain-text body skip the button when entries_url
-		// is empty.
+		// A Send Test isn't a failure: say so, and drop the form links (form ID 0 doesn't
+		// exist). The template and plain-text body skip the links when edit_url is empty.
 		if ( ! empty( $alert['test'] ) ) {
 			$vars['heading'] = sprintf(
 				/* translators: %s: site name. */
 				__( 'Test alert from %s', 'gravityformsvalidationalerts' ),
-				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
+				$site
 			);
-			$vars['intro_text']  = __( 'This is a test. Validation Alerts email reaches this address. A real alert looks like this one, with the form name and the fields that failed validation.', 'gravityformsvalidationalerts' );
-			$vars['intro_html']  = esc_html( $vars['intro_text'] );
-			$vars['entries_url'] = '';
+			$vars['intro_text'] = __( 'This is a test. Validation Alerts email reaches this address. A real alert looks like this one, with the form name and the fields that failed validation.', 'gravityformsvalidationalerts' );
+			$vars['intro_html'] = esc_html( $vars['intro_text'] );
+			$vars['edit_url']   = '';
 		}
 
 		/**
@@ -475,12 +510,28 @@ class Alert_Dispatcher {
 	 * }
 	 */
 	private function get_digest_email_body( $first, $events, $fields, $period, $overflow, $alert ) {
+		$colors   = $this->get_email_colors( $alert );
 		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $first['form_id'] );
+		$total    = count( $events );
 
 		$overflow_notice = $overflow > 0 ? sprintf(
 			/* translators: %d: number of unrecorded failures. */
 			esc_html( _n( '%d additional failure for this form was not recorded because the digest queue was full.', '%d additional failures for this form were not recorded because the digest queue was full.', $overflow, 'gravityformsvalidationalerts' ) ),
 			$overflow
+		) : '';
+
+		// A field that failed on every submission is the strongest sign the form itself is
+		// broken (a No Duplicates product, a gateway in test mode), so say it outright.
+		$every_time = array();
+		foreach ( $fields as $field ) {
+			if ( $total > 1 && $field['count'] >= $total ) {
+				$every_time[] = $field['label'];
+			}
+		}
+		$verdict = $every_time ? sprintf(
+			/* translators: %s: one or more field labels, e.g. "Email" or "Email and Phone". */
+			__( 'Every submission in this digest failed on %s.', 'gravityformsvalidationalerts' ),
+			wp_sprintf( '%l', $every_time )
 		) : '';
 
 		$last = end( $events );
@@ -493,42 +544,45 @@ class Alert_Dispatcher {
 			'ip'           => isset( $last['ip'] ) ? $last['ip'] : '',
 			'context'      => $last['context'],
 			'heading'      => sprintf(
-				/* translators: %s: form title. */
-				__( 'Validation digest: %s', 'gravityformsvalidationalerts' ),
-				$first['form_title']
+				/* translators: %s: site name. */
+				__( 'Validation digest for %s', 'gravityformsvalidationalerts' ),
+				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
 			),
 			'intro_html'   => sprintf(
 				/* translators: 1: number of failures, 2: linked form title, 3: form ID. */
-				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', count( $events ), 'gravityformsvalidationalerts' ),
-				count( $events ),
-				'<a href="' . esc_url( $edit_url ) . '">' . esc_html( $first['form_title'] ) . '</a>',
+				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', $total, 'gravityformsvalidationalerts' ),
+				$total,
+				'<a href="' . esc_url( $edit_url ) . '" style="color:' . $colors['primary'] . ';">' . esc_html( $first['form_title'] ) . '</a>',
 				(int) $first['form_id']
 			),
 			'intro_text'   => sprintf(
 				/* translators: 1: number of failures, 2: form title, 3: form ID. */
-				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', count( $events ), 'gravityformsvalidationalerts' ),
-				count( $events ),
+				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', $total, 'gravityformsvalidationalerts' ),
+				$total,
 				$first['form_title'],
 				(int) $first['form_id']
 			),
+			'verdict'      => $verdict,
 			'period_start' => wp_date( 'Y-m-d H:i:s T', $period[0] ),
 			'period_end'   => wp_date( 'Y-m-d H:i:s T', $period[1] ),
 			'fields'       => $fields,
 			'edit_url'     => $edit_url,
+			'preview_url'  => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $first['form_id'],
 			'labels'       => array(
 				'period_label'        => esc_html__( 'Period:', 'gravityformsvalidationalerts' ),
 				'period_to'           => esc_html__( 'to', 'gravityformsvalidationalerts' ),
 				'field'               => esc_html__( 'Field', 'gravityformsvalidationalerts' ),
 				'failed_fields_label' => esc_html__( 'Fields that failed validation:', 'gravityformsvalidationalerts' ),
 				'failures'            => esc_html__( 'Failures', 'gravityformsvalidationalerts' ),
-				'most_recent_message' => esc_html__( 'Most Recent Message', 'gravityformsvalidationalerts' ),
+				'most_recent_message' => esc_html__( 'Most Recent Error', 'gravityformsvalidationalerts' ),
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
+				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
 				'overflow_notice'     => $overflow_notice,
 				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'Last IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Most recently submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
 			),
-			'colors'       => $this->get_email_colors( $alert ),
+			'colors'       => $colors,
 		);
 
 		/** This filter is documented in includes/class-alert-dispatcher.php */

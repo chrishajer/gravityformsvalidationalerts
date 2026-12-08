@@ -266,14 +266,22 @@ class Email_Renderer {
 	 * @return string
 	 */
 	private function build_single_text( $vars ) {
-		$lines   = array( $vars['intro_text'] );
+		$lines = array( $vars['intro_text'] );
+		if ( ! empty( $vars['labels']['suppressed_notice'] ) ) {
+			$lines[] = $vars['labels']['suppressed_notice'];
+		}
 		$lines[] = '';
 		$lines[] = $vars['labels']['time_label'] . ' ' . $vars['meta']['time'];
 		$lines[] = $vars['labels']['page_label'] . ' ' . $vars['meta']['page'];
 		$lines[] = '';
 
+		$lines[] = $vars['labels']['failed_fields_label'];
 		foreach ( $vars['failed_fields'] as $field ) {
-			$lines[] = '- ' . $field['label'] . ': ' . $field['message'];
+			$line = '- ' . $field['label'] . ': ' . $field['message'];
+			if ( ! empty( $vars['show_entered'] ) && isset( $field['value'] ) && '' !== $field['value'] ) {
+				$line .= ' (' . $vars['labels']['entered'] . ': ' . $field['value'] . ')';
+			}
+			$lines[] = $line;
 		}
 
 		if ( ! empty( $vars['submitted_values'] ) ) {
@@ -284,14 +292,10 @@ class Email_Renderer {
 			}
 		}
 
-		if ( ! empty( $vars['labels']['suppressed_notice'] ) ) {
-			$lines[] = '';
-			$lines[] = $vars['labels']['suppressed_notice'];
-		}
-
 		$lines[] = '';
-		if ( ! empty( $vars['entries_url'] ) ) {
-			$lines[] = $vars['labels']['view_entries'] . ': ' . $vars['entries_url'];
+		if ( ! empty( $vars['edit_url'] ) ) {
+			$lines[] = $vars['labels']['edit_form'] . ': ' . $vars['edit_url'];
+			$lines[] = $vars['labels']['preview_form'] . ': ' . $vars['preview_url'];
 		}
 		$lines[] = $this->source_footer_line( $vars );
 
@@ -308,21 +312,24 @@ class Email_Renderer {
 	 * @return string
 	 */
 	private function build_digest_text( $vars ) {
-		$lines   = array( $vars['intro_text'] );
+		$lines = array( $vars['intro_text'] );
+		if ( ! empty( $vars['verdict'] ) ) {
+			$lines[] = $vars['verdict'];
+		}
+		if ( ! empty( $vars['labels']['overflow_notice'] ) ) {
+			$lines[] = $vars['labels']['overflow_notice'];
+		}
 		$lines[] = $vars['labels']['period_label'] . ' ' . $vars['period_start'] . ' ' . $vars['labels']['period_to'] . ' ' . $vars['period_end'];
 		$lines[] = '';
 
+		$lines[] = $vars['labels']['failed_fields_label'];
 		foreach ( $vars['fields'] as $field ) {
 			$lines[] = '- ' . $field['label'] . ' (' . $field['count'] . '): ' . $field['last_message'];
 		}
 
-		if ( ! empty( $vars['labels']['overflow_notice'] ) ) {
-			$lines[] = '';
-			$lines[] = $vars['labels']['overflow_notice'];
-		}
-
 		$lines[] = '';
 		$lines[] = $vars['labels']['edit_form'] . ': ' . $vars['edit_url'];
+		$lines[] = $vars['labels']['preview_form'] . ': ' . $vars['preview_url'];
 		$lines[] = $this->source_footer_line( $vars );
 
 		return implode( "\n", $lines );
