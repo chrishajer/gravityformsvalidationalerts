@@ -720,11 +720,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 				button.addEventListener( 'click', function() {
 					var field = document.getElementById( button.dataset.field );
 
-					if ( ! field ) {
+					// aria-disabled, not disabled: disabling the focused button would drop
+					// keyboard focus to the page body.
+					if ( ! field || 'true' === button.getAttribute( 'aria-disabled' ) ) {
 						return;
 					}
 
-					button.disabled    = true;
+					button.setAttribute( 'aria-disabled', 'true' );
 					result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-info inline';
 					result.textContent = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
 
@@ -747,7 +749,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 							result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-error inline';
 						} )
 						.finally( function() {
-							button.disabled = false;
+							button.removeAttribute( 'aria-disabled' );
 						} );
 				} );
 			} );
@@ -932,7 +934,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'<code>gform_validationalerts_webhook_payload</code>',
 				'<code>gform_validationalerts_webhook_args</code>',
 				'<a href="' . esc_url( $this->get_filter_docs_url() ) . '" target="_blank" rel="noopener noreferrer">',
-				'</a>'
+				$this->get_new_tab_link_close()
 			);
 		}
 
@@ -1076,7 +1078,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$email_fields[] = array(
 				'name'       => 'email_disabled_notice',
 				'type'       => 'html',
-				'html'       => '<div class="alert warning" role="alert">' . sprintf(
+				'html'       => '<div class="alert warning">' . sprintf(
 					// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
 					esc_html__( 'Email alerts are turned off globally. Enable them on the %1$sdefault settings%2$s page to turn this toggle on and configure a recipient.', 'gravityformsvalidationalerts' ),
 					sprintf( '<a href="%s">', $settings_url ),
@@ -1131,7 +1133,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$webhook_fields[]    = array(
 				'name'       => 'webhook_required_notice',
 				'type'       => 'html',
-				'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'No default webhook URL is configured globally. A webhook URL is required for this form\'s webhook alerts to be sent.', 'gravityformsvalidationalerts' ) . '</div>',
+				'html'       => '<div class="alert warning">' . esc_html__( 'No default webhook URL is configured globally. A webhook URL is required for this form\'s webhook alerts to be sent.', 'gravityformsvalidationalerts' ) . '</div>',
 				'dependency' => $webhook_channel_dep,
 			);
 			$webhook_fields[]    = array(
@@ -1226,7 +1228,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$webhook_fields[] = array(
 				'name'       => 'webhook_disabled_notice',
 				'type'       => 'html',
-				'html'       => '<div class="alert warning" role="alert">' . sprintf(
+				'html'       => '<div class="alert warning">' . sprintf(
 					// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
 					esc_html__( 'Webhook alerts are turned off globally. Enable them on the %1$sdefault settings%2$s page to turn this toggle on and configure a URL.', 'gravityformsvalidationalerts' ),
 					sprintf( '<a href="%s">', $settings_url ),
@@ -1274,7 +1276,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$value_fields[] = array(
 				'name'       => 'pii_warning',
 				'type'       => 'html',
-				'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'Warning: submitted values may contain personal or sensitive information (PII). Values are sent in plain text to the alert email recipients and webhook destination. Only select fields you are certain are safe to transmit and store.', 'gravityformsvalidationalerts' ) . '</div>',
+				'html'       => '<div class="alert warning">' . esc_html__( 'Warning: submitted values may contain personal or sensitive information (PII). Values are sent in plain text to the alert email recipients and webhook destination. Only select fields you are certain are safe to transmit and store.', 'gravityformsvalidationalerts' ) . '</div>',
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
@@ -1316,18 +1318,6 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'label'      => esc_html__( 'Fields to include values for:', 'gravityformsvalidationalerts' ),
 				'type'       => 'checkbox',
 				'choices'    => $this->get_value_field_choices( $form ),
-				'dependency' => array(
-					'live'   => true,
-					'fields' => array(
-						array( 'field' => 'enabled', 'values' => $enabled_dep_values ),
-						array( 'field' => 'include_values' ),
-					),
-				),
-			);
-			$value_fields[] = array(
-				'name'       => 'value_fields_required_key',
-				'type'       => 'html',
-				'html'       => '<p class="description">' . esc_html__( '* Required field', 'gravityformsvalidationalerts' ) . '</p>',
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
@@ -1382,7 +1372,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				array(
 					'name'       => 'ip_warning',
 					'type'       => 'html',
-					'html'       => '<div class="alert warning" role="alert">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. By default this is the direct TCP peer address ($_SERVER[\'REMOTE_ADDR\']), which is a reverse proxy or load balancer\'s address rather than the visitor\'s on many hosting setups. Use the gform_validationalerts_event filter to override the \'ip\' value with one resolved from a trusted proxy header (e.g. X-Forwarded-For, CF-Connecting-IP) for your own infrastructure.', 'gravityformsvalidationalerts' ) . '</div>',
+					'html'       => '<div class="alert warning">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. By default this is the direct TCP peer address ($_SERVER[\'REMOTE_ADDR\']), which is a reverse proxy or load balancer\'s address rather than the visitor\'s on many hosting setups. Use the gform_validationalerts_event filter to override the \'ip\' value with one resolved from a trusted proxy header (e.g. X-Forwarded-For, CF-Connecting-IP) for your own infrastructure.', 'gravityformsvalidationalerts' ) . '</div>',
 					'dependency' => array(
 						'live'   => true,
 						'fields' => array(
@@ -1532,7 +1522,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$label = \GFFormsModel::get_label( $field ) . ' (ID ' . $field->id . ')';
 
 			if ( $field->isRequired ) {
-				$label .= ' *';
+				$label .= ' ' . esc_html__( '(required)', 'gravityformsvalidationalerts' );
 			}
 
 			$choices[] = array(
@@ -1542,9 +1532,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		if ( ! empty( $choices ) ) {
-			$choices[] = array(
-				'name'  => 'select_all_value_fields',
-				'label' => esc_html__( 'Select All', 'gravityformsvalidationalerts' ),
+			// First, so keyboard and screen reader users reach it before the fields it controls.
+			array_unshift(
+				$choices,
+				array(
+					'name'  => 'select_all_value_fields',
+					'label' => esc_html__( 'Select All', 'gravityformsvalidationalerts' ),
+				)
 			);
 		}
 
@@ -1836,14 +1830,26 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$service  = $this->get_known_webhook_services()[ $slug ];
 		$docs_url = $this->get_filter_docs_url();
 
-		return '<div class="alert warning" role="alert">' . sprintf(
+		return '<div class="alert warning">' . sprintf(
 			// Translators: 1. Service name (e.g. "Discord"), 2. Filter name, 3. Opening link tag to the filter documentation, 4. Closing link tag.
 			esc_html__( '%1$s expects its own message format and will reject this plugin\'s default JSON payload. Use the %2$s filter to reshape it. See %3$sthe filter documentation%4$s for ready-to-use examples.', 'gravityformsvalidationalerts' ),
 			esc_html( $service['label'] ),
 			'<code>' . esc_html( $service['filter'] ) . '</code>',
 			sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer">', esc_url( $docs_url ) ),
-			'</a>'
+			$this->get_new_tab_link_close()
 		) . '</div>';
+	}
+
+	/**
+	 * Returns the closing tag for a link that opens in a new tab, with screen reader text
+	 * saying so.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return string HTML.
+	 */
+	private function get_new_tab_link_close() {
+		return '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'gravityformsvalidationalerts' ) . '</span></a>';
 	}
 
 	// # VALIDATION LISTENER -------------------------------------------------------------------------------------------
