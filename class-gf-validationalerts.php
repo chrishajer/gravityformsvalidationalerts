@@ -1990,14 +1990,26 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$failed_fields    = array();
 		$submitted_values = array();
 
+		// Every page's inputs are posted on every submission (later pages carry defaults
+		// like an Address field's state/country), but a Next click only submits the
+		// current and earlier pages. Mirrors GFFormDisplay::validate(): the final submit
+		// (target page 0) covers all pages.
+		$source_page = \GFFormDisplay::get_source_page( (int) rgar( $form, 'id' ) );
+		$is_final    = 0 === \GFFormDisplay::get_target_page( $form, $source_page, array() );
+
 		foreach ( rgar( $form, 'fields', array() ) as $field ) {
 			// Submitted values are collected independently of validation status, so a
 			// visitor's already-entered contact fields (name, email, etc.) are captured
 			// even when only a different field on the form failed validation.
-			if ( $include_values && rgar( $settings, 'value_field_' . $field->id ) && ! $this->is_excluded_from_submitted_values( $field ) ) {
+			if ( $include_values && rgar( $settings, 'value_field_' . $field->id ) && ! $this->is_excluded_from_submitted_values( $field ) && $this->is_value_field_submitted( $field, $form, $source_page, $is_final ) ) {
 				$raw_value = \GFFormsModel::get_field_value( $field );
 
-				if ( in_array( $field->get_input_type(), array( 'fileupload', 'post_image' ), true ) ) {
+				if ( \GFCommon::is_empty_array( $raw_value ) || ( 'total' === $field->get_input_type() && 0.0 === (float) \GFCommon::to_number( $raw_value ) ) ) {
+					// Checked on the raw value: formatting adds labels (a product's
+					// "Qty: , Price:") that would make an empty field look filled in.
+					// A $0.00 total is calculated, not entered.
+					$value = '';
+				} elseif ( in_array( $field->get_input_type(), array( 'fileupload', 'post_image' ), true ) ) {
 					// File Upload's and Post Image's own get_value_entry_detail() each need a
 					// saved entry (a download URL keyed to the entry ID; a pipe-delimited
 					// string only assembled when the entry is saved) that doesn't exist yet
@@ -2108,6 +2120,27 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 */
 	private function is_excluded_from_submitted_values( $field ) {
 		return in_array( $field->get_input_type(), $this->get_submitted_values_excluded_input_types(), true );
+	}
+
+	/**
+	 * Whether the visitor actually submitted a field: it's on a page they've reached
+	 * and not hidden by conditional logic.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param \GF_Field $field       The field.
+	 * @param array     $form        The current form.
+	 * @param int       $source_page The page the visitor submitted from.
+	 * @param bool      $is_final    Whether this is the final submit (all pages count).
+	 *
+	 * @return bool
+	 */
+	private function is_value_field_submitted( $field, $form, $source_page, $is_final ) {
+		if ( ! $is_final && (int) $field->pageNumber > $source_page ) {
+			return false;
+		}
+
+		return ! \GFFormsModel::is_field_hidden( $form, $field, array() );
 	}
 
 	/**

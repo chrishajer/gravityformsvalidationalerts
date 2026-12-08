@@ -1115,4 +1115,106 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		return false;
 	}
+	/**
+	 * Builds a 3-page form and runs build_event() with the given source/target pages.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param int $source_page The page submitted from.
+	 * @param int $target_page The page being moved to (0 = final submit).
+	 *
+	 * @return string[] Submitted value labels.
+	 */
+	private function get_submitted_value_labels( $source_page, $target_page ) {
+		$form_id = 9901;
+		$fields  = array(
+			array( 'type' => 'text', 'id' => 1, 'label' => 'Course', 'pageNumber' => 1 ),
+			array( 'type' => 'text', 'id' => 2, 'label' => 'Nickname', 'pageNumber' => 1 ),
+			array( 'type' => 'total', 'id' => 7, 'label' => 'Total', 'pageNumber' => 1 ),
+			array(
+				'type'             => 'text',
+				'id'               => 5,
+				'label'            => 'Hidden',
+				'pageNumber'       => 1,
+				'conditionalLogic' => array(
+					'actionType' => 'show',
+					'logicType'  => 'all',
+					'rules'      => array( array( 'fieldId' => '2', 'operator' => 'is', 'value' => 'nope' ) ),
+				),
+			),
+			array( 'type' => 'page', 'id' => 8, 'pageNumber' => 2 ),
+			array(
+				'type'       => 'address',
+				'id'         => 3,
+				'label'      => 'Address',
+				'pageNumber' => 2,
+				'inputs'     => array(
+					array( 'id' => '3.1', 'label' => 'Street' ),
+					array( 'id' => '3.4', 'label' => 'State' ),
+					array( 'id' => '3.6', 'label' => 'Country' ),
+				),
+			),
+			array( 'type' => 'page', 'id' => 10, 'pageNumber' => 3 ),
+			array( 'type' => 'text', 'id' => 12, 'label' => 'Notes', 'pageNumber' => 3 ),
+		);
+
+		$form     = array(
+			'id'     => $form_id,
+			'title'  => 'Multi-page',
+			'fields' => array(),
+		);
+		$settings = array( 'include_values' => '1' );
+		foreach ( $fields as $props ) {
+			$field                                     = GF_Fields::create( $props + array( 'formId' => $form_id ) );
+			$form['fields'][]                          = $field;
+			$settings[ 'value_field_' . $props['id'] ] = '1';
+		}
+		$form['fields'][0]->failed_validation = true;
+
+		$_POST = array(
+			"is_submit_{$form_id}"                => '1',
+			"gform_source_page_number_{$form_id}" => (string) $source_page,
+			"gform_target_page_number_{$form_id}" => (string) $target_page,
+			'input_2'                             => 'Sailor',
+			'input_7'                             => '0',
+			'input_5'                             => 'should not appear',
+			'input_3_4'                           => 'Illinois',
+			'input_3_6'                           => 'United States',
+			'input_12'                            => 'Later page',
+		);
+
+		$method = new ReflectionMethod( $this->addon, 'build_event' );
+		$method->setAccessible( true );
+		$event = $method->invoke(
+			$this->addon,
+			array(
+				'form'                   => $form,
+				'failed_validation_page' => 1,
+			),
+			'form-submit',
+			$settings
+		);
+		$_POST = array();
+
+		return wp_list_pluck( $event['submitted_values'], 'label' );
+	}
+
+	/**
+	 * A Next-button failure on page 1 must not include later pages' posted defaults,
+	 * fields hidden by conditional logic, or a calculated $0.00 total.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_submitted_values_skip_unreached_pages_hidden_fields_and_zero_total() {
+		$this->assertSame( array( 'Nickname' ), $this->get_submitted_value_labels( 1, 2 ) );
+	}
+
+	/**
+	 * The final submit covers every page.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_submitted_values_include_all_pages_on_final_submit() {
+		$this->assertSame( array( 'Nickname', 'Address', 'Notes' ), $this->get_submitted_value_labels( 3, 0 ) );
+	}
 }
