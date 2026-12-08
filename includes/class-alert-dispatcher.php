@@ -198,7 +198,47 @@ class Alert_Dispatcher {
 			// Dispatched off the request thread via WP-Cron so a slow or unreachable webhook
 			// endpoint can't delay the visitor's validation response. gform_validationalerts_after_alert
 			// fires once delivery is actually attempted, from dispatch_scheduled_webhook().
-			wp_schedule_single_event( time(), Throttle::WEBHOOK_SEND_HOOK, array( $destinations['webhook_url'], $payload, $alert ) );
+			$this->schedule_webhook( $destinations['webhook_url'], $payload, $alert, 0, 0 );
+		}
+	}
+
+	/**
+	 * Schedules a webhook delivery (first try or retry) via Throttle::WEBHOOK_SEND_HOOK.
+	 *
+	 * The URL, payload, and alert are stored in their own non-autoloaded option, and only that
+	 * option's name goes into the cron event's args. Cron args live in the autoloaded `cron`
+	 * option, which would otherwise hold submitted values, the visitor IP, and (for a digest)
+	 * every queued event, and load them on every request until the delivery finishes.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $url     The webhook URL.
+	 * @param array  $payload The alert payload.
+	 * @param array  $alert   The alert context: type (single|digest) plus event data.
+	 * @param int    $attempt Zero-based attempt number for this delivery.
+	 * @param int    $delay   Seconds from now to run it.
+	 *
+	 * @return void
+	 */
+	private function schedule_webhook( $url, $payload, $alert, $attempt, $delay ) {
+		$job_option = Throttle::WEBHOOK_JOB_OPTION_PREFIX . str_replace( '-', '', wp_generate_uuid4() );
+
+		add_option(
+			$job_option,
+			array(
+				'url'     => $url,
+				'payload' => $payload,
+				'alert'   => $alert,
+			),
+			'',
+			false
+		);
+
+		$scheduled = wp_schedule_single_event( time() + $delay, Throttle::WEBHOOK_SEND_HOOK, array( $job_option, $attempt ), true );
+
+		if ( true !== $scheduled ) {
+			delete_option( $job_option );
+			$this->addon->log_error( __METHOD__ . sprintf( '(): could not schedule the webhook alert for form #%d (attempt %d): %s', rgars( $payload, 'form/id' ), $attempt + 1, is_wp_error( $scheduled ) ? $scheduled->get_error_message() : 'unknown error' ) );
 		}
 	}
 
@@ -626,17 +666,35 @@ class Alert_Dispatcher {
 	 * Target for Throttle::WEBHOOK_SEND_HOOK. Delivers a webhook (scheduled by send_single() or
 	 * send_digest(), or a retry of either) off the request thread.
 	 *
+	 * Events scheduled by earlier builds carried ( $url, $payload, $alert, $attempt ) as args
+	 * instead of a job option name; those are still delivered as-is.
+	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @param string $url     The webhook URL.
-	 * @param array  $payload The alert payload.
-	 * @param array  $alert   The alert context: type (single|digest) plus event data.
-	 * @param int    $attempt Zero-based attempt number for this delivery.
+	 * @param string    $job_option     The option holding the job (see schedule_webhook()), or a legacy URL.
+	 * @param int|array $attempt        Zero-based attempt number, or a legacy payload.
+	 * @param array     $legacy_alert   Legacy events only: the alert context.
+	 * @param int       $legacy_attempt Legacy events only: the attempt number.
 	 *
 	 * @return void
 	 */
-	public function dispatch_scheduled_webhook( $url, $payload, $alert, $attempt = 0 ) {
-		$this->dispatch_webhook( $url, $payload, $alert, $attempt );
+	public function dispatch_scheduled_webhook( $job_option, $attempt = 0, $legacy_alert = array(), $legacy_attempt = 0 ) {
+		if ( is_array( $attempt ) ) {
+			$this->dispatch_webhook( $job_option, $attempt, (array) $legacy_alert, (int) $legacy_attempt );
+
+			return;
+		}
+
+		$job = get_option( $job_option );
+		delete_option( $job_option );
+
+		if ( ! is_array( $job ) || empty( $job['url'] ) ) {
+			$this->addon->log_error( __METHOD__ . '(): webhook job not found; alert not sent.' );
+
+			return;
+		}
+
+		$this->dispatch_webhook( $job['url'], (array) $job['payload'], (array) $job['alert'], (int) $attempt );
 	}
 
 	/**
@@ -657,7 +715,7 @@ class Alert_Dispatcher {
 		$outcome = $this->post_webhook( $url, $payload, $alert, $attempt );
 
 		if ( 'retry' === $outcome['status'] && $attempt + 1 < Throttle::WEBHOOK_MAX_ATTEMPTS ) {
-			wp_schedule_single_event( time() + $outcome['delay'], Throttle::WEBHOOK_SEND_HOOK, array( $url, $payload, $alert, $attempt + 1 ) );
+			$this->schedule_webhook( $url, $payload, $alert, $attempt + 1, $outcome['delay'] );
 
 			return;
 		}

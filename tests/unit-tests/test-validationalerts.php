@@ -394,6 +394,97 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A scheduled webhook keeps its URL, payload, and alert in a non-autoloaded option. The
+	 * autoloaded cron option only gets that option's name and the attempt number, never
+	 * submitted values or the visitor IP. Delivery removes the option.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_scheduled_webhook_keeps_alert_data_out_of_cron_args() {
+		global $wpdb;
+
+		$throttle = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+		$event    = array(
+			'form_id'          => 1,
+			'form_title'       => 'Test Form',
+			'page'             => 1,
+			'context'          => 'form-submit',
+			'time'             => time(),
+			'ip'               => '203.0.113.9',
+			'failed_fields'    => array(),
+			'submitted_values' => array(
+				array(
+					'id'    => '2',
+					'label' => 'Email',
+					'value' => 'visitor@example.com',
+				),
+			),
+		);
+
+		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
+
+		$args = null;
+		foreach ( _get_cron_array() as $events ) {
+			if ( ! empty( $events[ $throttle::WEBHOOK_SEND_HOOK ] ) ) {
+				$args = reset( $events[ $throttle::WEBHOOK_SEND_HOOK ] )['args'];
+			}
+		}
+
+		$this->assertCount( 2, $args, 'Cron args should be only the job option name and the attempt.' );
+		$this->assertStringStartsWith( $throttle::WEBHOOK_JOB_OPTION_PREFIX, $args[0] );
+		$this->assertSame( 0, $args[1] );
+		$this->assertStringNotContainsString( 'visitor@example.com', serialize( _get_cron_array() ) );
+		$this->assertStringNotContainsString( '203.0.113.9', serialize( _get_cron_array() ) );
+		$this->assertSame( 'off', $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", $args[0] ) ) );
+
+		$sent = null;
+		$spy  = function ( $pre, $request ) use ( &$sent ) {
+			$sent = $request['body'];
+			return $this->mock_http_response_200();
+		};
+
+		add_filter( 'pre_http_request', $spy, 10, 2 );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( $args[0], $args[1] );
+		remove_filter( 'pre_http_request', $spy, 10 );
+
+		$this->assertStringContainsString( 'visitor@example.com', (string) $sent, 'The stored payload should be what gets delivered.' );
+		$this->assertFalse( get_option( $args[0] ), 'The job option should be removed once delivered.' );
+
+		wp_unschedule_hook( $throttle::WEBHOOK_SEND_HOOK );
+	}
+
+	/**
+	 * If WP-Cron refuses the event, the job option must not be left behind.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_failed_webhook_schedule_removes_job_option() {
+		global $wpdb;
+
+		$block = function () {
+			return new WP_Error( 'blocked', 'Blocked for the test.' );
+		};
+
+		add_filter( 'pre_schedule_event', $block );
+		$this->addon->dispatcher()->send_single(
+			array(
+				'form_id'          => 1,
+				'form_title'       => 'Test Form',
+				'page'             => 1,
+				'context'          => 'form-submit',
+				'time'             => time(),
+				'failed_fields'    => array(),
+				'submitted_values' => array(),
+			),
+			array( 'webhook_url' => 'https://example.com/webhook' )
+		);
+		remove_filter( 'pre_schedule_event', $block );
+
+		$prefix = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_JOB_OPTION_PREFIX;
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $prefix ) . '%' ) ) );
+	}
+
+	/**
 	 * A 429 Retry-After is honored but capped at an hour.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -1157,7 +1248,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Returns the attempt number (4th scheduled arg) of every event scheduled for a hook.
+	 * Returns the attempt number of every event scheduled for a hook: the 2nd arg (after the
+	 * job option name), or the 4th for events scheduled in the legacy format.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -1174,7 +1266,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 			}
 
 			foreach ( $events[ $hook ] as $scheduled ) {
-				$attempts[] = isset( $scheduled['args'][3] ) ? $scheduled['args'][3] : 0;
+				$args       = $scheduled['args'];
+				$attempts[] = isset( $args[3] ) ? $args[3] : ( isset( $args[1] ) && is_int( $args[1] ) ? $args[1] : 0 );
 			}
 		}
 
@@ -1414,6 +1507,35 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * "Submitted from" is built from request data the visitor controls (the Host header, or a
+	 * posted current_page_url on newer Gravity Forms AJAX submissions), so only a URL on this
+	 * site is kept.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_source_url_from_another_site_is_dropped() {
+		list( $form, $settings ) = $this->build_form_with_value_fields( 9903, array( array( 'type' => 'text', 'id' => 1, 'label' => 'Name' ) ) );
+
+		$server = $_SERVER;
+
+		$_SERVER['REQUEST_URI'] = '/contact/';
+		unset( $_SERVER['HTTP_REFERER'], $_SERVER['HTTPS'] );
+
+		try {
+			$_SERVER['HTTP_HOST'] = 'evil.example';
+			$foreign              = $this->run_build_event( $form, $settings, array() );
+
+			$_SERVER['HTTP_HOST'] = wp_parse_url( home_url(), PHP_URL_HOST );
+			$own                  = $this->run_build_event( $form, $settings, array() );
+		} finally {
+			$_SERVER = $server;
+		}
+
+		$this->assertSame( '', $foreign['source_url'] );
+		$this->assertSame( home_url( '/contact/' ), $own['source_url'] );
+	}
+
+	/**
 	 * An exception from building or filtering the event must not escape into the visitor's
 	 * validation response.
 	 *
@@ -1473,6 +1595,70 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertSame( 'https://example.com/form-webhook', $this->addon->resolve_destinations( $blank )['webhook_url'] );
 		$this->assertSame( 'https://example.com/global-webhook', $this->addon->resolve_destinations( $off )['webhook_url'] );
+	}
+
+	/**
+	 * A template that throws must not leave its half-built output in the buffer.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_throwing_template_leaves_no_output_buffer() {
+		$file = wp_tempnam( 'gfva-template' );
+		file_put_contents( $file, '<p>partial alert</p><?php throw new RuntimeException( "Broken template." );' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		$method = new ReflectionMethod( $this->addon->email_renderer(), 'include_template' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		$level = ob_get_level();
+
+		try {
+			$method->invoke( $this->addon->email_renderer(), $file, array() );
+			$this->fail( 'The template exception should be rethrown.' );
+		} catch ( RuntimeException $e ) {
+			$this->assertSame( 'Broken template.', $e->getMessage() );
+		} finally {
+			unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+		}
+
+		$this->assertSame( $level, ob_get_level() );
+	}
+
+	/**
+	 * A custom template path must be inside wp-content, not in a sibling folder whose name
+	 * merely starts with "wp-content".
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_custom_template_path_in_wp_content_sibling_is_ignored() {
+		$dir  = WP_CONTENT_DIR . '-gfva-test';
+		$file = $dir . '/single.php';
+
+		wp_mkdir_p( $dir );
+		file_put_contents( $file, '<?php // Test template.' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		$path_filter = function () use ( $file ) {
+			return $file;
+		};
+
+		$method = new ReflectionMethod( $this->addon->email_renderer(), 'resolve_template_path' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		add_filter( 'gform_validationalerts_email_template_path', $path_filter );
+
+		try {
+			$resolved = $method->invoke( $this->addon->email_renderer(), 'single', array() );
+		} finally {
+			remove_filter( 'gform_validationalerts_email_template_path', $path_filter );
+			unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			rmdir( $dir ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		}
+
+		$this->assertNotSame( realpath( $file ), $resolved );
+		$this->assertStringContainsString( 'templates/modern/single.php', $resolved );
 	}
 
 	/**

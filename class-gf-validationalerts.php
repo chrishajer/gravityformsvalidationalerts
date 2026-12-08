@@ -2109,7 +2109,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// meaningful source page. 'api-submit' (GF_API::submit_form(), REST API, etc.) has no
 		// browser page at all; GFFormsModel::get_current_page_url() would return the API
 		// endpoint itself in that case, which isn't a "submitted from" page and would mislead.
-		$source_url = 'form-submit' === $context ? \GFFormsModel::get_current_page_url() : '';
+		// The URL can come from the visitor (Gravity Forms falls back to a posted
+		// current_page_url on AJAX submissions), so keep it only when it's on this site;
+		// otherwise anyone could put a link to any site in the alert email.
+		$source_url = 'form-submit' === $context ? wp_validate_redirect( \GFFormsModel::get_current_page_url(), '' ) : '';
 		$ip         = (bool) rgar( $settings, 'include_ip' ) ? $this->get_visitor_ip() : '';
 
 		return array(

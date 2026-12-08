@@ -51,6 +51,14 @@ class Throttle {
 	const WEBHOOK_MAX_ATTEMPTS = 4;
 
 	/**
+	 * Name prefix for the non-autoloaded options holding a scheduled webhook's URL, payload,
+	 * and alert (see Alert_Dispatcher::schedule_webhook()).
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	const WEBHOOK_JOB_OPTION_PREFIX = 'gfva_webhook_job_';
+
+	/**
 	 * Backoff delays in seconds between webhook retry attempts, indexed by attempt number
 	 * (0 = delay before the 2nd attempt). The last value repeats for any further attempt.
 	 *
@@ -588,5 +596,13 @@ class Throttle {
 		// args array; every real webhook-send/retry event carries args, so it would never
 		// actually clear anything here. wp_unschedule_hook() clears all events regardless of args.
 		wp_unschedule_hook( self::WEBHOOK_SEND_HOOK );
+
+		global $wpdb;
+
+		$job_options = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( self::WEBHOOK_JOB_OPTION_PREFIX ) . '%' ) );
+
+		foreach ( $job_options as $job_option ) {
+			delete_option( $job_option );
+		}
 	}
 }

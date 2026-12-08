@@ -201,7 +201,7 @@ class Email_Renderer {
 			$resolved     = realpath( $custom );
 			$content_root = realpath( WP_CONTENT_DIR );
 
-			if ( false !== $resolved && false !== $content_root && 0 === strpos( $resolved, $content_root ) ) {
+			if ( false !== $resolved && false !== $content_root && 0 === strpos( $resolved, trailingslashit( $content_root ) ) ) {
 				return $resolved;
 			}
 
@@ -243,7 +243,15 @@ class Email_Renderer {
 		}
 
 		ob_start();
-		include $template_file;
+
+		try {
+			include $template_file;
+		} catch ( \Throwable $e ) {
+			// Discard the half-built email so it can't leak into the visitor's response.
+			ob_end_clean();
+
+			throw $e;
+		}
 
 		return ob_get_clean();
 	}

@@ -164,7 +164,7 @@ add_filter( 'gform_validationalerts_event', 'your_function_name', 10, 3 );
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `source_url`, `ip`, `failed_fields`, `submitted_values`. `ip` is `''` unless "Include the visitor IP address" is enabled on the form settings. |
+| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `source_url`, `ip`, `failed_fields`, `submitted_values`. `ip` is `''` unless "Include the visitor IP address" is enabled on the form settings. `source_url` is `''` for API submissions and for any URL that isn't on this site. |
 | **$form** | array | The current form. |
 | **$context** | string | The submission context: `form-submit` or `api-submit`. |
 
