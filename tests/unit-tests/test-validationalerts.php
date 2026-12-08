@@ -369,9 +369,63 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertTrue( ! empty( $seen['reject_unsafe_urls'] ), 'Webhook must be sent with reject_unsafe_urls (wp_safe_remote_post).' );
 
-		// End to end, no mock: core rejects the loopback URL before any connection is made.
+		// A loopback URL is refused before any request is made.
+		$seen = null;
+		add_filter( 'pre_http_request', $spy, 10, 2 );
 		$result = $this->addon->dispatcher()->send_test( 'webhook', 'https://127.0.0.1/webhook' );
-		$this->assertNotSame( 'success', $result['status'] );
+		remove_filter( 'pre_http_request', $spy, 10 );
+
+		$this->assertNull( $seen, 'A loopback webhook URL must never reach the HTTP API.' );
+		$this->assertSame( 'dropped', $result['status'] );
+		$this->assertStringContainsString( 'refused', $result['message'] );
+	}
+
+	/**
+	 * A refused URL fails the same way every time, so a real alert must not schedule retries.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_unsafe_webhook_url_is_not_retried() {
+		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( 'https://127.0.0.1/webhook', array( 'event' => 'test' ), array( 'type' => 'single' ), 0 );
+
+		$this->assertEmpty( $this->cron_event_attempts( $hook ) );
+	}
+
+	/**
+	 * A 429 Retry-After is honored but capped at an hour.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_429_retry_after_is_capped() {
+		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+		$mock = function () {
+			return array(
+				'response' => array(
+					'code'    => 429,
+					'message' => 'Too Many Requests',
+				),
+				'body'     => '',
+				'headers'  => array( 'retry-after' => '31536000' ),
+			);
+		};
+
+		add_filter( 'pre_http_request', $mock );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( 'https://example.com/webhook', array( 'event' => 'test' ), array( 'type' => 'single' ), 0 );
+		remove_filter( 'pre_http_request', $mock );
+
+		$timestamps = array();
+		foreach ( _get_cron_array() as $timestamp => $events ) {
+			if ( ! empty( $events[ $hook ] ) ) {
+				$timestamps[] = $timestamp;
+			}
+		}
+
+		$this->assertCount( 1, $timestamps );
+		$this->assertLessThanOrEqual( time() + HOUR_IN_SECONDS, $timestamps[0] );
+
+		wp_unschedule_hook( $hook );
 	}
 
 	/**
@@ -1419,6 +1473,35 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertSame( 'https://example.com/form-webhook', $this->addon->resolve_destinations( $blank )['webhook_url'] );
 		$this->assertSame( 'https://example.com/global-webhook', $this->addon->resolve_destinations( $off )['webhook_url'] );
+	}
+
+	/**
+	 * The plain-text body hook is removed even when sending throws, so it can't attach this
+	 * alert's text to a later, unrelated email.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_alt_body_hook_is_removed_when_sending_throws() {
+		$throw = function () {
+			throw new RuntimeException( 'Mailer broke.' );
+		};
+		$count = function () {
+			return isset( $GLOBALS['wp_filter']['phpmailer_init'] ) ? count( $GLOBALS['wp_filter']['phpmailer_init']->callbacks, COUNT_RECURSIVE ) : 0;
+		};
+		$before = $count();
+
+		add_action( 'phpmailer_init', $throw, 99 );
+
+		try {
+			$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+		} catch ( RuntimeException $e ) {
+			// Expected from the hook above.
+			unset( $e );
+		} finally {
+			remove_action( 'phpmailer_init', $throw, 99 );
+		}
+
+		$this->assertSame( $before, $count(), 'No phpmailer_init callback should be left behind.' );
 	}
 
 	/**

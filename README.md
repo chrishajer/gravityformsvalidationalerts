@@ -129,7 +129,7 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 
 - Alerts fire on regular form submissions, AJAX submissions, and REST API submissions.
 - All **webhook** alerts, in every frequency mode, are dispatched via WP-Cron, never synchronously during submission (see [Troubleshooting](#troubleshooting) below for retry/timing details).
-- Webhooks are sent with `wp_safe_remote_post()`, so WordPress refuses URLs that resolve to a loopback or private-network address (for example `127.0.0.1`, `10.x`, `192.168.x`), and ports other than 80, 443 and 8080. This stops a form's webhook setting from being pointed at internal services. To send to your own internal endpoint, allow it with the WordPress core filters `http_request_host_is_external` (host) and `http_allowed_safe_ports` (port), for example `add_filter( 'http_request_host_is_external', fn( $ok, $host ) => $ok || 'n8n.internal' === $host, 10, 2 );`.
+- Webhooks are sent with `wp_safe_remote_post()`, so WordPress refuses URLs that resolve to a loopback or private-network address (for example `127.0.0.1`, `10.x`, `192.168.x`), and ports other than 80, 443 and 8080. This stops a form's webhook setting from being pointed at internal services. A refused URL is logged and not retried. To send to your own internal endpoint, allow it with the WordPress core filters `http_request_host_is_external` (host) and `http_allowed_safe_ports` (port), for example `add_filter( 'http_request_host_is_external', fn( $ok, $host ) => $ok || 'n8n.internal' === $host, 10, 2 );`.
 
 ### Enabling and disabling alerts
 
@@ -874,7 +874,7 @@ Spam-check rejections that mark an entry as spam **without failing validation** 
 ### Webhook alerts are delayed, or never arrive
 
 - All webhook deliveries, in every frequency mode, go through WP-Cron, never synchronously during the original request. Immediate and rate-limit mode schedule a one-off cron event at the moment of failure (typically a sub-minute delay); digest mode was already cron-driven for its periodic send. If real cron isn't being triggered on your host (e.g., very low-traffic sites, or `DISABLE_WP_CRON` without a replacement cron job that hits `wp-cron.php`), delivery can be delayed well beyond that.
-- A transient failure (a `5xx` response, or a network/timeout error) is retried up to 3 more times (4 attempts total), with backoff at 1, 5, then 15 minutes. A `429` response is retried using the endpoint's own `Retry-After` header when present. Any other `4xx` (including `404` "Not Found" for a missing endpoint) is treated as permanent and isn't retried.
+- A transient failure (a `5xx` response, or a network/timeout error) is retried up to 3 more times (4 attempts total), with backoff at 1, 5, then 15 minutes. A `429` response is retried using the endpoint's own `Retry-After` header when present, up to one hour. Any other `4xx` (including `404` "Not Found" for a missing endpoint) is treated as permanent and isn't retried.
 - `gform_validationalerts_after_alert` for a webhook fires once overall: after success, after a permanent failure, or after retries are exhausted; never after an in-progress retry.
 
 ### A webhook POST fails, or the destination rejects it (e.g., Discord returns 400)

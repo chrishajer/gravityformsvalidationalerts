@@ -859,7 +859,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$channel = sanitize_key( rgpost( 'channel' ) );
 
 		if ( 'email' === $channel ) {
-			$recipients = array_filter( array_map( 'trim', explode( ',', (string) rgpost( 'value' ) ) ), 'is_email' );
+			$recipients = array_filter( array_map( 'trim', explode( ',', (string) rgpost( 'value' ) ) ), array( $this, 'is_valid_email_recipient_entry' ) );
 
 			if ( empty( $recipients ) ) {
 				wp_send_json_error( array( 'message' => esc_html__( 'Enter at least one valid email address before sending a test.', 'gravityformsvalidationalerts' ) ) );

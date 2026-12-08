@@ -120,7 +120,7 @@ class Alert_Dispatcher {
 
 		return array(
 			'status'  => 'dropped',
-			'message' => esc_html__( 'The webhook endpoint did not respond successfully.', 'gravityformsvalidationalerts' ),
+			'message' => isset( $outcome['message'] ) ? $outcome['message'] : esc_html__( 'The webhook endpoint did not respond successfully.', 'gravityformsvalidationalerts' ),
 		);
 	}
 
@@ -610,8 +610,12 @@ class Alert_Dispatcher {
 		};
 
 		add_action( 'phpmailer_init', $set_alt_body );
-		$sent = wp_mail( $to, $subject, $html, $headers );
-		remove_action( 'phpmailer_init', $set_alt_body );
+
+		try {
+			$sent = wp_mail( $to, $subject, $html, $headers );
+		} finally {
+			remove_action( 'phpmailer_init', $set_alt_body );
+		}
 
 		$this->addon->log_debug( __METHOD__ . sprintf( '(): wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );
 
@@ -692,6 +696,17 @@ class Alert_Dispatcher {
 			return array( 'status' => 'dropped' );
 		}
 
+		// The same check wp_safe_remote_post() makes below. A refused URL (loopback, private
+		// network, or a blocked port) fails the same way on every try, so don't retry it.
+		if ( ! wp_http_validate_url( $url ) ) {
+			$this->addon->log_error( __METHOD__ . '(): webhook URL was rejected as unsafe (it resolves to a local or private address, or uses a blocked port); alert not sent.' );
+
+			return array(
+				'status'  => 'dropped',
+				'message' => esc_html__( 'WordPress refused this webhook URL because it points to a local or private network address, or uses a blocked port.', 'gravityformsvalidationalerts' ),
+			);
+		}
+
 		/**
 		 * Filters the JSON payload posted to the webhook URL.
 		 *
@@ -744,7 +759,8 @@ class Alert_Dispatcher {
 
 		if ( 429 === $code ) {
 			$retry_after = (int) wp_remote_retrieve_header( $response, 'retry-after' );
-			$delay       = $retry_after > 0 ? $retry_after : $this->webhook_retry_delay( $attempt );
+			// Capped so one response can't park the alert data in the database for days.
+			$delay = $retry_after > 0 ? min( $retry_after, HOUR_IN_SECONDS ) : $this->webhook_retry_delay( $attempt );
 
 			$this->addon->log_debug( __METHOD__ . sprintf( '(): webhook rate-limited (429, attempt %d); retrying after %d seconds.', $attempt + 1, $delay ) );
 
