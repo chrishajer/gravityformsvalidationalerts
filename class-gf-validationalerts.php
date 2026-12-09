@@ -296,6 +296,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return array
 	 */
 	public function plugin_settings_fields() {
+		$every_failure_label = sprintf(
+			/* translators: 1: maximum number of alerts, 2: number of minutes. */
+			esc_html__( 'Every failure: alert on each failed submission, up to %1$d alerts every %2$d minutes across all forms', 'gravityformsvalidationalerts' ),
+			Throttle::IMMEDIATE_CAP,
+			Throttle::IMMEDIATE_WINDOW / MINUTE_IN_SECONDS
+		);
+
 		$sections = array(
 			array(
 				'title'       => esc_html__( 'Email Alerts', 'gravityformsvalidationalerts' ),
@@ -303,7 +310,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'fields'      => array(
 					array(
 						'name'          => 'email_enabled',
-						'label'         => esc_html__( 'Email Alerts', 'gravityformsvalidationalerts' ),
+						'label'         => esc_html__( 'Send email alerts', 'gravityformsvalidationalerts' ),
 						'type'          => 'toggle',
 						'default_value' => '0',
 					),
@@ -363,7 +370,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'default_value' => 'rate_limit',
 						'choices'       => array(
 							array(
-								'label' => esc_html__( 'Every failure: alert on each failed submission', 'gravityformsvalidationalerts' ),
+								'label' => $every_failure_label,
 								'value' => 'immediate',
 							),
 							array(
@@ -477,7 +484,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'fields' => array(
 					array(
 						'name'          => 'webhook_enabled',
-						'label'         => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
+						'label'         => esc_html__( 'Send webhook alerts', 'gravityformsvalidationalerts' ),
 						'type'          => 'toggle',
 						'default_value' => '0',
 					),
@@ -536,7 +543,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'default_value' => 'rate_limit',
 						'choices'       => array(
 							array(
-								'label' => esc_html__( 'Every failure: alert on each failed submission', 'gravityformsvalidationalerts' ),
+								'label' => $every_failure_label,
 								'value' => 'immediate',
 							),
 							array(
@@ -686,13 +693,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		if ( ! $this->get_plugin_setting( 'email_enabled' ) && ! $this->get_plugin_setting( 'webhook_enabled' ) ) {
 			$type    = 'error';
-			$message = __( 'Alerts are off. Turn on Email Alerts or Webhook Alerts below to start receiving them.', 'gravityformsvalidationalerts' );
+			$message = __( 'Alerts are off. Turn on email or webhook alerts below to start receiving them.', 'gravityformsvalidationalerts' );
 		} elseif ( null !== $default_enabled && ! $default_enabled ) {
 			$type    = 'info';
 			$message = __( 'Alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on Enable Validation Alerts by default below to cover the rest.', 'gravityformsvalidationalerts' );
 		} elseif ( ! $this->get_plugin_setting( 'email_enabled' ) && rgblank( $this->get_plugin_setting( 'webhook_url' ) ) ) {
 			$type    = 'info';
-			$message = __( 'Alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on Email Alerts below to cover the rest.', 'gravityformsvalidationalerts' );
+			$message = __( 'Alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on email alerts below to cover the rest.', 'gravityformsvalidationalerts' );
 		} else {
 			$type    = 'success';
 			$message = __( 'Alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab.', 'gravityformsvalidationalerts' );
@@ -1386,6 +1393,28 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'dependency' => $enabled_only_dep,
 				'fields'     => $value_fields,
 			);
+		} elseif ( $this->get_plugin_setting( 'email_enabled' ) || $this->get_plugin_setting( 'webhook_enabled' ) ) {
+			// Every channel that's on is set to Digest, which never carries values. Say why
+			// the setting is missing instead of leaving it to vanish without a word.
+			$sections[] = array(
+				'title'      => esc_html__( 'Submitted Values', 'gravityformsvalidationalerts' ),
+				'dependency' => $enabled_only_dep,
+				'fields'     => array(
+					array(
+						'name' => 'values_digest_notice',
+						'type' => 'html',
+						'html' => sprintf(
+							'<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">%s</span></div>',
+							sprintf(
+								/* translators: 1: opening link tag to the global settings page, 2: closing link tag. */
+								esc_html__( 'Submitted values can\'t be included because every alert channel is set to Digest, and digests never include them. To include them, %1$schange a channel\'s frequency on the Validation Alerts settings page%2$s.', 'gravityformsvalidationalerts' ),
+								'<a href="' . $settings_url . '">',
+								'</a>'
+							)
+						),
+					),
+				),
+			);
 		}
 
 		$sections[] = array(
@@ -1402,7 +1431,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				array(
 					'name'       => 'ip_warning',
 					'type'       => 'html',
-					'html'       => '<div class="alert warning">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. By default this is the direct TCP peer address ($_SERVER[\'REMOTE_ADDR\']), which is a reverse proxy or load balancer\'s address rather than the visitor\'s on many hosting setups. Use the gform_validationalerts_event filter to override the \'ip\' value with one resolved from a trusted proxy header (e.g. X-Forwarded-For, CF-Connecting-IP) for your own infrastructure.', 'gravityformsvalidationalerts' ) . '</div>',
+					'html'       => '<div class="alert warning">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. If your site is behind a proxy, load balancer, or CDN such as Cloudflare, it may be the proxy\'s address instead of the visitor\'s. The add-on\'s README explains how a developer can correct it.', 'gravityformsvalidationalerts' ) . '</div>',
 					'dependency' => array(
 						'live'   => true,
 						'fields' => array(

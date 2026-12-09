@@ -240,6 +240,28 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * When every channel that's on is set to Digest, the form tab says why submitted values
+	 * can't be included instead of dropping the setting without a word.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_form_tab_explains_missing_submitted_values_in_digest_mode() {
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'       => '1',
+				'email_to'            => 'a@example.com',
+				'email_throttle_mode' => 'digest',
+			)
+		);
+
+		$fields = wp_list_pluck( $this->addon->form_settings_fields( array( 'id' => 1, 'title' => 'Contact', 'fields' => array() ) ), 'fields' );
+		$names  = wp_list_pluck( call_user_func_array( 'array_merge', $fields ), 'name' );
+
+		$this->assertContains( 'values_digest_notice', $names );
+		$this->assertNotContains( 'include_values', $names );
+	}
+
+	/**
 	 * The per-form "enabled" setting is a tri-state radio ('1' / '0' / 'default'), with
 	 * '1'/'' also accepted for forms saved before it was a radio (when it was a toggle
 	 * storing only those two values). A form with no 'enabled' key at all (never saved)
