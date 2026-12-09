@@ -164,7 +164,7 @@ add_filter( 'gform_validationalerts_event', 'your_function_name', 10, 3 );
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `source_url`, `ip`, `failed_fields`, `submitted_values`. `ip` is `''` unless "Include the visitor IP address" is enabled on the form settings. `source_url` is `''` for API submissions and for any URL that isn't on this site. |
+| **$event** | array | The event record being filtered: `form_id`, `form_title`, `page`, `context`, `time`, `source_url`, `ip`, `failed_fields`, `submitted_values`, `hints`. `hints` lists likely causes for the alert email (`no_duplicates` and `payment` with the field `label`, or `no_field` when validation failed with no field flagged); it isn't sent in the webhook payload. `ip` is `''` unless "Include the visitor IP address" is enabled on the form settings. `source_url` is `''` for API submissions and for any URL that isn't on this site. |
 | **$form** | array | The current form. |
 | **$context** | string | The submission context: `form-submit` or `api-submit`. |
 
@@ -389,7 +389,7 @@ add_filter( 'gform_validationalerts_email_template_vars', 'your_function_name', 
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$vars** | array | The data to be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `labels`, `colors`, `site_url`, `source_url`, `ip`, `context`, and more depending on `single` vs. `digest`. |
+| **$vars** | array | The data to be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `likely_causes`, `labels`, `colors`, `site_url`, `source_url`, `ip`, `context`, and more depending on `single` vs. `digest`. |
 | **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
 
 #### Example

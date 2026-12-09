@@ -183,25 +183,28 @@ class Throttle {
 
 		$suppressed = $this->locked_update(
 			self::immediate_budget_option( $channel ),
-			function ( $budget ) use ( $channel, $form_id ) {
+			function ( $budget ) use ( $channel, $form_id, $event ) {
 				if ( ! is_array( $budget ) || time() - (int) rgar( $budget, 'window_start' ) >= self::IMMEDIATE_WINDOW ) {
 					$budget = array(
-						'window_start' => time(),
-						'sent'         => 0,
-						'suppressed'   => is_array( rgar( $budget, 'suppressed' ) ) ? $budget['suppressed'] : array(),
+						'window_start'      => time(),
+						'sent'              => 0,
+						'suppressed'        => is_array( rgar( $budget, 'suppressed' ) ) ? $budget['suppressed'] : array(),
+						'suppressed_fields' => is_array( rgar( $budget, 'suppressed_fields' ) ) ? $budget['suppressed_fields'] : array(),
 					);
 				}
 
 				$suppressed = (int) rgar( $budget['suppressed'], $form_id );
+				$fields     = isset( $budget['suppressed_fields'][ $form_id ] ) ? $budget['suppressed_fields'][ $form_id ] : array();
 
 				if ( $budget['sent'] < self::IMMEDIATE_CAP ) {
 					++$budget['sent'];
-					unset( $budget['suppressed'][ $form_id ] );
+					unset( $budget['suppressed'][ $form_id ], $budget['suppressed_fields'][ $form_id ] );
 
-					return array( $budget, $suppressed );
+					return array( $budget, array( $suppressed, $fields ) );
 				}
 
-				$budget['suppressed'][ $form_id ] = $suppressed + 1;
+				$budget['suppressed'][ $form_id ]        = $suppressed + 1;
+				$budget['suppressed_fields'][ $form_id ] = self::count_fields( $fields, $event );
 
 				$this->addon->log_debug( __METHOD__ . sprintf( '(): %s immediate cap of %d per %d seconds reached; suppressed count for form #%d now %d.', $channel, self::IMMEDIATE_CAP, self::IMMEDIATE_WINDOW, $form_id, $suppressed + 1 ) );
 
@@ -210,8 +213,30 @@ class Throttle {
 		);
 
 		if ( false !== $suppressed ) {
-			$this->addon->dispatcher()->send_single( $event, $destinations, $suppressed );
+			$this->addon->dispatcher()->send_single( $event, $destinations, $suppressed[0], $suppressed[1] );
 		}
+	}
+
+	/**
+	 * Adds one to each failed field's count of held-back failures, so the next alert can
+	 * say when the same field failed every time.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $fields Failure counts so far, keyed by field ID.
+	 * @param array $event  The held-back event.
+	 *
+	 * @return array
+	 */
+	private static function count_fields( $fields, $event ) {
+		$fields = is_array( $fields ) ? $fields : array();
+
+		foreach ( (array) rgar( $event, 'failed_fields' ) as $failed ) {
+			$id            = (string) $failed['id'];
+			$fields[ $id ] = (int) rgar( $fields, $id ) + 1;
+		}
+
+		return $fields;
 	}
 
 	/**
@@ -257,7 +282,7 @@ class Throttle {
 
 		$suppressed = $this->locked_update(
 			self::rate_limit_option( $channel ),
-			function ( $state ) use ( $channel, $form_id, $cooldown ) {
+			function ( $state ) use ( $channel, $form_id, $cooldown, $event ) {
 				if ( ! is_array( $state ) ) {
 					$state = array();
 				}
@@ -266,6 +291,7 @@ class Throttle {
 					'last_sent'  => 0,
 					'suppressed' => 0,
 				);
+				$fields     = isset( $form_state['fields'] ) ? $form_state['fields'] : array();
 
 				if ( time() - (int) $form_state['last_sent'] >= $cooldown ) {
 					$state[ $form_id ] = array(
@@ -273,10 +299,11 @@ class Throttle {
 						'suppressed' => 0,
 					);
 
-					return array( $state, (int) $form_state['suppressed'] );
+					return array( $state, array( (int) $form_state['suppressed'], $fields ) );
 				}
 
 				$form_state['suppressed'] = (int) $form_state['suppressed'] + 1;
+				$form_state['fields']     = self::count_fields( $fields, $event );
 				$state[ $form_id ]        = $form_state;
 
 				$this->addon->log_debug( __METHOD__ . sprintf( '(): within %s cooldown for form #%d; suppressed count now %d.', $channel, $form_id, $form_state['suppressed'] ) );
@@ -286,7 +313,7 @@ class Throttle {
 		);
 
 		if ( false !== $suppressed ) {
-			$this->addon->dispatcher()->send_single( $event, $destinations, $suppressed );
+			$this->addon->dispatcher()->send_single( $event, $destinations, $suppressed[0], $suppressed[1] );
 		}
 	}
 

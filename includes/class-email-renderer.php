@@ -270,6 +270,9 @@ class Email_Renderer {
 		if ( ! empty( $vars['labels']['suppressed_notice'] ) ) {
 			$lines[] = $vars['labels']['suppressed_notice'];
 		}
+		foreach ( isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() as $cause ) {
+			$lines[] = $cause;
+		}
 		$lines[] = '';
 		$lines[] = $vars['labels']['time_label'] . ' ' . $vars['meta']['time'];
 		if ( ! empty( $vars['meta']['page'] ) ) {
@@ -320,6 +323,9 @@ class Email_Renderer {
 		$lines = array( $vars['intro_text'] );
 		if ( ! empty( $vars['verdict'] ) ) {
 			$lines[] = $vars['verdict'];
+		}
+		foreach ( isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() as $cause ) {
+			$lines[] = $cause;
 		}
 		if ( ! empty( $vars['labels']['overflow_notice'] ) ) {
 			$lines[] = $vars['labels']['overflow_notice'];

@@ -2116,7 +2116,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		 * @since 0.1.0-alpha.1
 		 *
 		 * @param array  $event   The event record: form_id, form_title, page, context, time,
-		 *                        source_url, ip, failed_fields, submitted_values.
+		 *                        source_url, ip, failed_fields, submitted_values, hints.
 		 * @param array  $form    The current form.
 		 * @param string $context The submission context: form-submit or api-submit.
 		 */
@@ -2168,6 +2168,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$include_values   = (bool) rgar( $settings, 'include_values' );
 		$failed_fields    = array();
 		$submitted_values = array();
+		$hints            = array();
 
 		// Every page's inputs are posted on every submission (later pages carry defaults
 		// like an Address field's state/country), but a Next click only submits the
@@ -2233,6 +2234,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'label'   => \GFFormsModel::get_label( $field ),
 				'message' => (string) $field->validation_message,
 			);
+
+			$hint = $this->get_failure_hint( $field, $form );
+
+			if ( $hint ) {
+				$hints[] = $hint;
+			}
+		}
+
+		// Validation failed but no field says why: something other than a field's own
+		// rules (another plugin's gform_validation filter, a form-level check) blocked it.
+		if ( empty( $failed_fields ) ) {
+			$hints[] = array( 'type' => 'no_field' );
 		}
 
 		// Only a 'form-submit' context (a visitor on a page with the embedded form) has a
@@ -2255,7 +2268,44 @@ class GF_Validation_Alerts extends \GFAddOn {
 			'ip'               => $ip,
 			'failed_fields'    => $failed_fields,
 			'submitted_values' => $submitted_values,
+			// Email-only clues to whether a form setting, not the visitor, caused the failure.
+			// Kept out of failed_fields, which goes into the webhook payload as-is.
+			'hints'            => $hints,
 		);
+	}
+
+	/**
+	 * Returns a clue that a failed field's own settings, not the visitor, likely caused
+	 * the failure: a payment field (gateway mode or a declined card), or No Duplicates
+	 * rejecting a value that was entered.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param \GF_Field $field The failed field.
+	 * @param array     $form  The form.
+	 *
+	 * @return array A hint (type, label), or an empty array.
+	 */
+	private function get_failure_hint( $field, $form ) {
+		$label = \GFFormsModel::get_label( $field );
+
+		// Card fields from Gravity Forms and its payment add-ons. ponytail: fixed list, add
+		// a type here when a new gateway add-on ships its own card field.
+		if ( in_array( $field->type, array( 'creditcard', 'stripe_creditcard', 'square_creditcard', 'paypal', 'mollie' ), true ) ) {
+			return array(
+				'type'  => 'payment',
+				'label' => $label,
+			);
+		}
+
+		if ( ! empty( $field->noDuplicates ) && ! $this->is_unentered_value( $field, $form, \GFFormsModel::get_field_value( $field ) ) ) {
+			return array(
+				'type'  => 'no_duplicates',
+				'label' => $label,
+			);
+		}
+
+		return array();
 	}
 
 	/**

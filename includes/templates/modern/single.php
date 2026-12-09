@@ -41,10 +41,14 @@ $align = is_rtl() ? 'right' : 'left';
 </tr>
 <tr>
 <td style="padding:24px;">
-<p style="margin:0 0 <?php echo empty( $l['suppressed_notice'] ) ? 16 : 4; ?>px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
-<?php if ( ! empty( $l['suppressed_notice'] ) ) : ?>
-<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $l['suppressed_notice']; ?></strong></p>
-<?php endif; ?>
+<?php
+// Bold notes under the intro: the held-back count, then any likely cause.
+$notes = array_filter( array_merge( array( $l['suppressed_notice'] ), array_map( 'esc_html', isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) ) );
+?>
+<p style="margin:0 0 <?php echo empty( $notes ) ? 16 : 4; ?>px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
+<?php foreach ( array_values( $notes ) as $i => $note ) : ?>
+<p style="margin:0 0 <?php echo count( $notes ) - 1 === $i ? 16 : 6; ?>px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $note; ?></strong></p>
+<?php endforeach; ?>
 
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;line-height:1.6;color:<?php echo $c['text']; ?>;">
 <tr><td style="padding:2px 0;"><strong><?php echo $l['time_label']; ?></strong> <?php echo esc_html( $vars['meta']['time'] ); ?></td></tr>

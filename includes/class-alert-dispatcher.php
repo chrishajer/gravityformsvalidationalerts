@@ -133,14 +133,16 @@ class Alert_Dispatcher {
 	 * @param array $event        The alert event record.
 	 * @param array $destinations The resolved alert destinations.
 	 * @param int   $suppressed   Number of alerts suppressed since the last one (rate limit mode).
+	 * @param array $suppressed_fields How many of those suppressed failures each field had, keyed by field ID.
 	 *
 	 * @return void
 	 */
-	public function send_single( $event, $destinations, $suppressed = 0 ) {
+	public function send_single( $event, $destinations, $suppressed = 0, $suppressed_fields = array() ) {
 		$alert = array(
-			'type'       => 'single',
-			'event'      => $event,
-			'suppressed' => $suppressed,
+			'type'              => 'single',
+			'event'             => $event,
+			'suppressed'        => $suppressed,
+			'suppressed_fields' => $suppressed_fields,
 		);
 
 		if ( ! empty( $destinations['email_to'] ) ) {
@@ -383,6 +385,29 @@ class Alert_Dispatcher {
 		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $event['form_id'] );
 		$site     = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 
+		$likely_causes = $this->get_likely_causes( isset( $event['hints'] ) ? $event['hints'] : array() );
+
+		// A field that failed in this submission and in every held-back one since the last
+		// alert is the single-alert version of the digest's "every recorded submission" verdict.
+		if ( $suppressed > 0 && ! empty( $alert['suppressed_fields'] ) ) {
+			$every_time = array();
+
+			foreach ( $event['failed_fields'] as $failed ) {
+				if ( (int) rgar( $alert['suppressed_fields'], (string) $failed['id'] ) >= $suppressed ) {
+					$every_time[] = $failed['label'];
+				}
+			}
+
+			if ( $every_time ) {
+				$likely_causes[] = sprintf(
+					/* translators: 1: one or more field labels, e.g. "Email" or "Email and Phone", 2: number of failures (at least 2). */
+					__( '%1$s failed in all %2$d failures since the last alert.', 'gravityformsvalidationalerts' ),
+					wp_sprintf( '%l', $every_time ),
+					$suppressed + 1
+				);
+			}
+		}
+
 		$suppressed_notice = $suppressed > 0 ? sprintf(
 			/* translators: %d: number of failures that didn't get their own alert. */
 			esc_html( _n( 'This form also failed validation %d more time since the last alert.', 'This form also failed validation %d more times since the last alert.', $suppressed, 'gravityformsvalidationalerts' ) ),
@@ -436,6 +461,7 @@ class Alert_Dispatcher {
 				// 0 hides the "Page:" line: on a single-page form it's always 1 and says nothing.
 				'page' => $this->form_has_pages( $event['form_id'] ) ? (int) $event['page'] : 0,
 			),
+			'likely_causes'    => $likely_causes,
 			'failed_fields'    => $failed_fields,
 			// Only values for fields that didn't fail; failed fields carry their own 'value'.
 			'submitted_values' => $other_values,
@@ -544,47 +570,53 @@ class Alert_Dispatcher {
 			wp_sprintf( '%l', $every_time )
 		) : '';
 
+		$hints = array();
+		foreach ( $events as $event ) {
+			$hints = array_merge( $hints, isset( $event['hints'] ) ? $event['hints'] : array() );
+		}
+
 		$last = end( $events );
 
 		$vars = array(
-			'alert'        => $alert,
-			'lang'         => get_bloginfo( 'language' ),
-			'site_url'     => home_url( '/' ),
-			'source_url'   => isset( $last['source_url'] ) ? $last['source_url'] : '',
-			'ip'           => isset( $last['ip'] ) ? $last['ip'] : '',
-			'context'      => $last['context'],
-			'heading'      => sprintf(
+			'alert'         => $alert,
+			'lang'          => get_bloginfo( 'language' ),
+			'site_url'      => home_url( '/' ),
+			'source_url'    => isset( $last['source_url'] ) ? $last['source_url'] : '',
+			'ip'            => isset( $last['ip'] ) ? $last['ip'] : '',
+			'context'       => $last['context'],
+			'heading'       => sprintf(
 				/* translators: %s: site name. */
 				__( 'Validation digest for %s', 'gravityformsvalidationalerts' ),
 				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
 			),
-			'intro_html'   => sprintf(
+			'intro_html'    => sprintf(
 				/* translators: 1: number of failures, 2: linked form title, 3: form ID. */
 				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', $total, 'gravityformsvalidationalerts' ),
 				$total,
 				'<a href="' . esc_url( $edit_url ) . '" style="color:' . $colors['primary'] . ';">' . esc_html( $first['form_title'] ) . '</a>',
 				(int) $first['form_id']
 			),
-			'intro_text'   => sprintf(
+			'intro_text'    => sprintf(
 				/* translators: 1: number of failures, 2: form title, 3: form ID. */
 				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', $total, 'gravityformsvalidationalerts' ),
 				$total,
 				$first['form_title'],
 				(int) $first['form_id']
 			),
-			'verdict'      => $verdict,
-			'period_start' => $this->format_time( $period[0] ),
-			'period_end'   => $this->format_time( $period[1] ),
-			'fields'       => $fields,
-			'edit_url'     => $edit_url,
-			'preview_url'  => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $first['form_id'],
-			'settings_url' => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $first['form_id'] ),
-			'frequency'    => sprintf(
+			'verdict'       => $verdict,
+			'likely_causes' => $this->get_likely_causes( $hints ),
+			'period_start'  => $this->format_time( $period[0] ),
+			'period_end'    => $this->format_time( $period[1] ),
+			'fields'        => $fields,
+			'edit_url'      => $edit_url,
+			'preview_url'   => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $first['form_id'],
+			'settings_url'  => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $first['form_id'] ),
+			'frequency'     => sprintf(
 				/* translators: %s: how often alerts are sent, e.g. "as a periodic digest". */
 				__( 'Frequency: %s.', 'gravityformsvalidationalerts' ),
 				$this->addon->get_frequency_summary( 'email' )
 			),
-			'labels'       => array(
+			'labels'        => array(
 				'period_label'        => esc_html__( 'Period:', 'gravityformsvalidationalerts' ),
 				'period_to'           => esc_html__( 'to', 'gravityformsvalidationalerts' ),
 				'field'               => esc_html__( 'Field', 'gravityformsvalidationalerts' ),
@@ -599,7 +631,7 @@ class Alert_Dispatcher {
 				'ip_label'            => esc_html__( 'Last IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Most recently submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
 			),
-			'colors'       => $colors,
+			'colors'        => $colors,
 		);
 
 		/** This filter is documented in includes/class-alert-dispatcher.php */
@@ -611,6 +643,46 @@ class Alert_Dispatcher {
 			'html' => $renderer->render( 'digest', $vars ),
 			'text' => $renderer->render_text( 'digest', $vars ),
 		);
+	}
+
+	/**
+	 * Turns an event's hints (see GF_Validation_Alerts::build_event()) into the "likely
+	 * cause" lines shown under an alert email's intro, without duplicates.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $hints Hints with a type and, for field hints, a label.
+	 *
+	 * @return string[] Plain-text lines.
+	 */
+	private function get_likely_causes( $hints ) {
+		$lines = array();
+
+		foreach ( $hints as $hint ) {
+			switch ( rgar( $hint, 'type' ) ) {
+				case 'no_duplicates':
+					$lines[] = sprintf(
+						/* translators: %s: field label. */
+						__( 'Likely a form setting: %s has No Duplicates turned on (field settings, Rules), so each value can only be submitted once.', 'gravityformsvalidationalerts' ),
+						$hint['label']
+					);
+					break;
+
+				case 'payment':
+					$lines[] = sprintf(
+						/* translators: %s: payment field label. */
+						__( 'Payment field: if %s keeps failing, check that your payment gateway is in live mode and review its logs.', 'gravityformsvalidationalerts' ),
+						$hint['label']
+					);
+					break;
+
+				case 'no_field':
+					$lines[] = __( 'No field was flagged. Another plugin or a form-level rule probably blocked this submission.', 'gravityformsvalidationalerts' );
+					break;
+			}
+		}
+
+		return array_values( array_unique( $lines ) );
 	}
 
 	/**

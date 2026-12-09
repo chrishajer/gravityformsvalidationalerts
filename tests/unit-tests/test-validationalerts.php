@@ -1603,6 +1603,112 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * build_event() records email-only hints for failures a form setting likely caused:
+	 * No Duplicates on a field with a value, a payment field, or no field flagged at all.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_build_event_records_likely_cause_hints() {
+		$form_id = 9910;
+		$level   = GF_Fields::create( array( 'type' => 'text', 'id' => 1, 'label' => 'Membership Level', 'noDuplicates' => true, 'formId' => $form_id ) );
+		$card    = GF_Fields::create( array( 'type' => 'creditcard', 'id' => 2, 'label' => 'Card', 'formId' => $form_id ) );
+
+		$level->failed_validation = true;
+		$card->failed_validation  = true;
+
+		$form  = array( 'id' => $form_id, 'title' => 'Join', 'fields' => array( $level, $card ) );
+		$post  = array( "is_submit_{$form_id}" => '1', 'input_1' => 'Gold' );
+		$event = $this->run_build_event( $form, array(), $post );
+
+		$this->assertSame(
+			array(
+				array( 'type' => 'no_duplicates', 'label' => 'Membership Level' ),
+				array( 'type' => 'payment', 'label' => 'Card' ),
+			),
+			$event['hints']
+		);
+
+		$level->failed_validation = false;
+		$card->failed_validation  = false;
+
+		$event = $this->run_build_event( $form, array(), $post );
+
+		$this->assertSame( array( array( 'type' => 'no_field' ) ), $event['hints'] );
+	}
+
+	/**
+	 * Hints become "likely cause" lines in the single alert email, and a field that failed in
+	 * every held-back failure since the last alert is named; the webhook payload is unchanged.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_shows_likely_causes_but_webhook_payload_does_not() {
+		list( $event, $alert )     = $this->sample_single_event();
+		$event['hints']            = array(
+			array( 'type' => 'no_duplicates', 'label' => 'Email' ),
+			array( 'type' => 'no_field' ),
+		);
+		$alert['event']             = $event;
+		$alert['suppressed']        = 3;
+		$alert['suppressed_fields'] = array( '3' => 3 );
+
+		$body = $this->build_single_email_body( $event, 3, $alert );
+
+		$this->assertStringContainsString( 'Likely a form setting: Email has No Duplicates turned on', $body['text'] );
+		$this->assertStringContainsString( 'No field was flagged.', $body['text'] );
+		$this->assertStringContainsString( 'Email failed in all 4 failures since the last alert.', $body['text'] );
+		$this->assertStringContainsString( 'Likely a form setting', $body['html'] );
+
+		// send_single() stores the webhook job (URL, payload, alert) for WP-Cron.
+		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
+		global $wpdb;
+		$job = $wpdb->get_var( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_JOB_OPTION_PREFIX ) . '%' ) );
+
+		$this->assertNotEmpty( $job, 'Precondition: the webhook job should have been stored.' );
+		$this->assertArrayNotHasKey( 'hints', get_option( $job )['payload'] );
+		wp_clear_scheduled_hook( \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK );
+	}
+
+	/**
+	 * Rate limit mode counts each field's held-back failures and hands them to the next alert.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_rate_limit_passes_held_back_field_counts_to_the_next_alert() {
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'             => '1',
+				'email_to'                  => 'a@example.com',
+				'email_throttle_mode'       => 'rate_limit',
+				'email_rate_limit_cooldown' => '60',
+			)
+		);
+		list( $event, ) = $this->sample_single_event();
+		$destinations   = array(
+			'email_to'    => array( 'a@example.com' ),
+			'webhook_url' => '',
+		);
+		$throttle       = $this->addon->throttle();
+		$option         = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::rate_limit_option( 'email' );
+
+		$throttle->handle( $event, $destinations );
+		$throttle->handle( $event, $destinations );
+
+		$state = get_option( $option );
+		$this->assertSame( array( '3' => 1 ), $state[ $event['form_id'] ]['fields'] );
+
+		$state[ $event['form_id'] ]['last_sent'] -= 120;
+		update_option( $option, $state, false );
+		reset_phpmailer_instance();
+
+		$throttle->handle( $event, $destinations );
+
+		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
+		$this->assertNotFalse( $sent );
+		$this->assertStringContainsString( 'Email failed in all 2 failures since the last alert.', $sent->body );
+	}
+
+	/**
 	 * Runs build_event() for a form-submit failure on page 1 with the given $_POST, and
 	 * restores $_POST afterwards even if it throws.
 	 *

@@ -42,13 +42,15 @@ $align = is_rtl() ? 'right' : 'left';
 <tr>
 <td style="padding:24px;">
 <p style="margin:0 0 4px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
-<?php if ( ! empty( $vars['verdict'] ) || ! empty( $l['overflow_notice'] ) ) : ?>
-<p style="margin:0 0 4px;font-size:15px;line-height:1.5;color:<?php echo $c['text']; ?>;">
-	<?php if ( ! empty( $vars['verdict'] ) ) : ?>
-<strong style="color:<?php echo $c['text_heading']; ?>;"><?php echo esc_html( $vars['verdict'] ); ?></strong><?php echo empty( $l['overflow_notice'] ) ? '' : '<br>'; ?>
-	<?php endif; ?>
-	<?php echo $l['overflow_notice']; ?>
-</p>
+<?php
+// Bold notes: the verdict, then any likely cause; the overflow count follows in plain text.
+$notes = array_filter( array_map( 'esc_html', array_merge( array( $vars['verdict'] ), isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) ) );
+?>
+<?php foreach ( $notes as $note ) : ?>
+<p style="margin:0 0 4px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $note; ?></strong></p>
+<?php endforeach; ?>
+<?php if ( ! empty( $l['overflow_notice'] ) ) : ?>
+<p style="margin:0 0 4px;font-size:15px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['overflow_notice']; ?></p>
 <?php endif; ?>
 <p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><strong><?php echo $l['period_label']; ?></strong> <?php echo esc_html( $vars['period_start'] ); ?> <?php echo $l['period_to']; ?> <?php echo esc_html( $vars['period_end'] ); ?></p>
 
