@@ -279,7 +279,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'name' => 'labs_notice',
 				'type' => 'html',
 				'html' => sprintf(
-					'<div class="gform-alert gform-alert--info"><span class="gform-alert__message">%s</span></div>',
+					'<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">%s</span></div>',
 					esc_html__( 'This is a Gravity Labs project and is not officially supported.', 'gravityformsvalidationalerts' )
 				),
 			),
