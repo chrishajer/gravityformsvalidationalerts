@@ -116,7 +116,10 @@ class Alert_Dispatcher {
 		$outcome = $this->post_webhook( $destination, $payload, $alert );
 
 		if ( 'success' === $outcome['status'] ) {
-			return array( 'status' => 'success' );
+			return array(
+				'status' => 'success',
+				'code'   => (int) rgar( $outcome, 'code' ),
+			);
 		}
 
 		return array(
@@ -401,7 +404,7 @@ class Alert_Dispatcher {
 			if ( $every_time ) {
 				$likely_causes[] = sprintf(
 					/* translators: 1: one or more field labels, e.g. "Email" or "Email and Phone", 2: number of failures (at least 2). */
-					__( '%1$s failed in all %2$d failures since the last alert.', 'gravityformsvalidationalerts' ),
+					__( '%1$s failed all %2$d times since the last alert.', 'gravityformsvalidationalerts' ),
 					wp_sprintf( '%l', $every_time ),
 					$suppressed + 1
 				);
@@ -470,6 +473,7 @@ class Alert_Dispatcher {
 			'preview_url'      => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $event['form_id'],
 			// Where the recipient can turn this form's alerts down, and how often they come now.
 			'settings_url'     => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $event['form_id'] ),
+			'frequency_url'    => admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ),
 			'frequency'        => sprintf(
 				/* translators: %s: how often alerts are sent, e.g. "every failure, up to 30 alerts every 10 minutes across all forms". */
 				__( 'Frequency: %s.', 'gravityformsvalidationalerts' ),
@@ -487,7 +491,8 @@ class Alert_Dispatcher {
 				'suppressed_notice'   => $suppressed_notice,
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
-				'change_alerts'       => esc_html__( 'Change alerts for this form', 'gravityformsvalidationalerts' ),
+				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
+				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
@@ -611,6 +616,7 @@ class Alert_Dispatcher {
 			'edit_url'      => $edit_url,
 			'preview_url'   => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $first['form_id'],
 			'settings_url'  => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $first['form_id'] ),
+			'frequency_url' => admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ),
 			'frequency'     => sprintf(
 				/* translators: %s: how often alerts are sent, e.g. "as a periodic digest". */
 				__( 'Frequency: %s.', 'gravityformsvalidationalerts' ),
@@ -625,7 +631,8 @@ class Alert_Dispatcher {
 				'most_recent_message' => esc_html__( 'Most Recent Error', 'gravityformsvalidationalerts' ),
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
-				'change_alerts'       => esc_html__( 'Change alerts for this form', 'gravityformsvalidationalerts' ),
+				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
+				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
 				'overflow_notice'     => $overflow_notice,
 				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'Last IP address:', 'gravityformsvalidationalerts' ),
@@ -663,7 +670,7 @@ class Alert_Dispatcher {
 				case 'no_duplicates':
 					$lines[] = sprintf(
 						/* translators: %s: field label. */
-						__( 'Likely a form setting: %s has No Duplicates turned on (field settings, Rules), so each value can only be submitted once.', 'gravityformsvalidationalerts' ),
+						__( 'No Duplicates is turned on for %s, so each value can only be submitted once. If it should accept repeats, turn it off in the field settings under Rules.', 'gravityformsvalidationalerts' ),
 						$hint['label']
 					);
 					break;
@@ -1008,7 +1015,10 @@ class Alert_Dispatcher {
 		if ( $code >= 200 && $code < 300 ) {
 			$this->addon->log_debug( __METHOD__ . sprintf( '(): webhook responded with code %d', $code ) );
 
-			return array( 'status' => 'success' );
+			return array(
+				'status' => 'success',
+				'code'   => (int) $code,
+			);
 		}
 
 		if ( 429 === $code ) {

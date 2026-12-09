@@ -915,7 +915,23 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		if ( 'success' === $result['status'] ) {
-			wp_send_json_success( array( 'message' => esc_html__( 'Test alert sent.', 'gravityformsvalidationalerts' ) ) );
+			// Say where it went and what to do next: the test used the field as typed, which
+			// may not be saved, and an email can still land in spam.
+			if ( 'email' === $channel ) {
+				$message = sprintf(
+					/* translators: %s: email address(es) the test was sent to. */
+					esc_html__( 'Test email sent to %s. If it doesn\'t arrive in a few minutes, check spam. If you changed this field, click Save Settings to keep it.', 'gravityformsvalidationalerts' ),
+					esc_html( implode( ', ', $recipients ) )
+				);
+			} else {
+				$message = sprintf(
+					/* translators: %d: HTTP status code returned by the webhook endpoint. */
+					esc_html__( 'The webhook endpoint accepted the test (HTTP %d). If you changed this field, click Save Settings to keep it.', 'gravityformsvalidationalerts' ),
+					(int) rgar( $result, 'code' )
+				);
+			}
+
+			wp_send_json_success( array( 'message' => $message ) );
 		}
 
 		$message = isset( $result['message'] ) ? $result['message'] : esc_html__( 'Could not send the test alert.', 'gravityformsvalidationalerts' );
@@ -1012,7 +1028,15 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		if ( 'digest' === $mode ) {
-			return __( 'as a periodic digest', 'gravityformsvalidationalerts' );
+			$digests  = array(
+				Throttle::CRON_INTERVAL => __( 'as a digest every 15 minutes', 'gravityformsvalidationalerts' ),
+				'hourly'                => __( 'as an hourly digest', 'gravityformsvalidationalerts' ),
+				'twicedaily'            => __( 'as a digest twice a day', 'gravityformsvalidationalerts' ),
+				'daily'                 => __( 'as a daily digest', 'gravityformsvalidationalerts' ),
+			);
+			$interval = $this->get_plugin_setting( $channel . '_digest_interval' );
+
+			return isset( $digests[ $interval ] ) ? $digests[ $interval ] : __( 'as a periodic digest', 'gravityformsvalidationalerts' );
 		}
 
 		$cooldown = (int) $this->get_plugin_setting( $channel . '_rate_limit_cooldown' );

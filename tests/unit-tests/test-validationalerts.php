@@ -436,6 +436,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		remove_filter( 'pre_http_request', array( $this, 'mock_http_response_200' ) );
 
 		$this->assertSame( 'success', $result['status'] );
+		$this->assertSame( 200, $result['code'], 'The HTTP status is shown in the Send Test result.' );
 		$this->assertEmpty( $this->cron_event_attempts( $hook ), 'Send Test should run synchronously, not via cron.' );
 	}
 
@@ -1026,6 +1027,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( '?gf_page=preview&#038;id=12', $body['html'] );
 		$this->assertStringContainsString( 'subview=gravityformsvalidationalerts&#038;id=12', $body['html'] );
 		$this->assertStringContainsString( 'Frequency: ', $body['text'] );
+		$this->assertStringContainsString( 'Change frequency for all forms: ', $body['text'] );
 		$this->assertStringNotContainsString( 'gf_entries', $body['html'] );
 	}
 
@@ -1654,10 +1656,10 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$body = $this->build_single_email_body( $event, 3, $alert );
 
-		$this->assertStringContainsString( 'Likely a form setting: Email has No Duplicates turned on', $body['text'] );
+		$this->assertStringContainsString( 'No Duplicates is turned on for Email', $body['text'] );
 		$this->assertStringContainsString( 'No field was flagged.', $body['text'] );
-		$this->assertStringContainsString( 'Email failed in all 4 failures since the last alert.', $body['text'] );
-		$this->assertStringContainsString( 'Likely a form setting', $body['html'] );
+		$this->assertStringContainsString( 'Email failed all 4 times since the last alert.', $body['text'] );
+		$this->assertStringContainsString( 'No Duplicates is turned on', $body['html'] );
 
 		// send_single() stores the webhook job (URL, payload, alert) for WP-Cron.
 		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
@@ -1705,7 +1707,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
 		$this->assertNotFalse( $sent );
-		$this->assertStringContainsString( 'Email failed in all 2 failures since the last alert.', $sent->body );
+		$this->assertStringContainsString( 'Email failed all 2 times since the last alert.', $sent->body );
 	}
 
 	/**
