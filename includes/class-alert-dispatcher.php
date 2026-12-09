@@ -287,11 +287,12 @@ class Alert_Dispatcher {
 			// block the webhook digest below.
 			try {
 				// Not esc_html()/esc_html_n(): a mail header, not HTML; see send_test()'s comment.
+				// "Validation failure" like a single alert, so one mail rule catches both.
 				$subject = sprintf(
 					/* translators: 1: site name, 2: number of failures, 3: form title. */
-					_n( '[%1$s] Validation alert digest: %2$d failure for %3$s', '[%1$s] Validation alert digest: %2$d failures for %3$s', count( $events ), 'gravityformsvalidationalerts' ),
+					_n( '[%1$s] Validation failure digest: %2$d failure for %3$s', '[%1$s] Validation failure digest: %2$d failures for %3$s', count( $events ) + $overflow, 'gravityformsvalidationalerts' ),
 					wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
-					count( $events ),
+					count( $events ) + $overflow,
 					$first['form_title']
 				);
 				$tag = $this->describe_causes( $this->collect_hints( $events ) )['tag'];
@@ -562,26 +563,28 @@ class Alert_Dispatcher {
 	private function get_digest_email_body( $first, $events, $fields, $period, $overflow, $alert ) {
 		$colors   = $this->get_email_colors( $alert );
 		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $first['form_id'] );
-		$total    = count( $events );
+		$listed   = count( $events );
+		// The headline counts every failure, including ones past the digest's size limit.
+		$total = $listed + $overflow;
 
 		$overflow_notice = $overflow > 0 ? sprintf(
-			/* translators: 1: number of failures not listed, 2: total failures in this digest. */
-			esc_html( _n( '%1$d more failure isn\'t listed because the digest was full (%2$d in total).', '%1$d more failures aren\'t listed because the digest was full (%2$d in total).', $overflow, 'gravityformsvalidationalerts' ) ),
-			$overflow,
-			count( $events ) + $overflow
+			/* translators: 1: number of failures listed below, 2: number that arrived after the digest was full. */
+			esc_html( _n( 'Details below cover %1$d of them; %2$d more arrived after the digest was full.', 'Details below cover %1$d of them; %2$d more arrived after the digest was full.', $overflow, 'gravityformsvalidationalerts' ) ),
+			$listed,
+			$overflow
 		) : '';
 
 		// A field that failed on every submission is the strongest sign the form itself is
 		// broken (a No Duplicates product, a gateway in test mode), so say it outright.
 		$every_time = array();
 		foreach ( $fields as $field ) {
-			if ( $total > 1 && $field['count'] >= $total ) {
+			if ( $listed > 1 && $field['count'] >= $listed ) {
 				$every_time[] = $field['label'];
 			}
 		}
 		$verdict = $every_time ? sprintf(
 			/* translators: %s: one or more field labels, e.g. "Email" or "Email and Phone". */
-			__( 'Every recorded submission failed on %s.', 'gravityformsvalidationalerts' ),
+			__( 'Every listed submission failed on %s.', 'gravityformsvalidationalerts' ),
 			wp_sprintf( '%l', $every_time )
 		) : '';
 

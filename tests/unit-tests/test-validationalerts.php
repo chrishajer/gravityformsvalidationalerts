@@ -1094,7 +1094,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$period = array( $event['time'] - 60, $event['time'] );
 		$body   = $method->invoke( $this->addon->dispatcher(), $event, $events, $fields, $period, 0, array( 'type' => 'digest' ) );
 
-		$this->assertStringContainsString( 'Every recorded submission failed on Email.', $body['text'] );
+		$this->assertStringContainsString( 'Every listed submission failed on Email.', $body['text'] );
 	}
 
 	/**
@@ -1750,6 +1750,24 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( "Likely cause:\n- Email failed all 3 times since the last alert.", $body['text'] );
 		$this->assertStringNotContainsString( 'more times since the last alert', $body['text'] );
+	}
+
+	/**
+	 * A digest's subject and intro count every failure, including ones past the digest's
+	 * size limit, and its subject shares the "Validation failure" prefix with single alerts.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_digest_counts_overflow_and_shares_the_subject_prefix() {
+		list( $event, ) = $this->sample_single_event();
+
+		reset_phpmailer_instance();
+		$this->addon->dispatcher()->send_digest( array( $event, $event ), array( 'email_to' => array( 'a@example.com' ) ), 3 );
+		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
+
+		$this->assertStringContainsString( 'Validation failure digest: 5 failures for Contact', $sent->subject );
+		$this->assertStringContainsString( '5 submissions of Contact (form #12) failed validation.', $sent->body );
+		$this->assertStringContainsString( 'Details below cover 2 of them; 3 more arrived after the digest was full.', $sent->body );
 	}
 
 	/**
