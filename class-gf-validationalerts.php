@@ -675,7 +675,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			),
 		);
 
-		return array_merge( array( array( 'fields' => array_merge( $top_fields, $this->get_labs_notice_fields() ) ) ), $sections );
+		return array_merge( array( array( 'fields' => array_merge( $this->get_labs_notice_fields(), $top_fields ) ) ), $sections );
 	}
 
 	/**

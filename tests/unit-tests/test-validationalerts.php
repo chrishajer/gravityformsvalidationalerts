@@ -265,6 +265,17 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The Labs disclaimer is the first thing on the plugin settings page, above the status line.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_labs_notice_is_first_on_settings_page() {
+		$fields = $this->addon->plugin_settings_fields();
+
+		$this->assertSame( array( 'labs_notice', 'alerts_status' ), array_column( $fields[0]['fields'], 'name' ) );
+	}
+
+	/**
 	 * The form tab's summary line states where this form's alerts go and how often, and
 	 * says when a webhook won't be sent for lack of a URL.
 	 *
