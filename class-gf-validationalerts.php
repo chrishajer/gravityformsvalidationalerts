@@ -252,14 +252,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Returns the Labs disclaimer as the first plugin settings section, matching other Labs add-ons:
-	 * a non-dismissible Gravity Forms alert at the top of the page.
+	 * Returns the Labs disclaimer field for the top of the plugin settings page, matching other Labs
+	 * add-ons: a non-dismissible Gravity Forms alert.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
 	 * @return array An empty array when the notice is filtered off.
 	 */
-	private function get_labs_notice_section() {
+	private function get_labs_notice_fields() {
 		/**
 		 * Filters whether the "not officially supported" Labs disclaimer is shown on this
 		 * add-on's plugin settings page.
@@ -276,15 +276,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		return array(
 			array(
-				'fields' => array(
-					array(
-						'name' => 'labs_notice',
-						'type' => 'html',
-						'html' => sprintf(
-							'<div class="gform-alert gform-alert--notice" role="status"><span class="gform-alert__message">%s</span></div>',
-							esc_html__( 'This is a Gravity Labs project and is not officially supported.', 'gravityformsvalidationalerts' )
-						),
-					),
+				'name' => 'labs_notice',
+				'type' => 'html',
+				'html' => sprintf(
+					'<div class="gform-alert gform-alert--notice" role="status"><span class="gform-alert__message">%s</span></div>',
+					esc_html__( 'This is a Gravity Labs project and is not officially supported.', 'gravityformsvalidationalerts' )
 				),
 			),
 		);
@@ -302,20 +298,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 	public function plugin_settings_fields() {
 		$sections = array(
 			array(
-				'title'       => esc_html__( 'Validation Alerts by Default', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Applies to new forms, and any form that hasn\'t had its own Validation Alerts setting saved yet. Saving a value on a form\'s own Validation Alerts tab locks that form to its own setting from then on, regardless of changes made here.', 'gravityformsvalidationalerts' ),
-				'fields'      => array(
-					array(
-						'name'          => 'default_enabled',
-						'type'          => 'toggle',
-						'label'         => esc_html__( 'Enable Validation Alerts by default', 'gravityformsvalidationalerts' ),
-						'default_value' => '1',
-					),
-				),
-			),
-			array(
 				'title'       => esc_html__( 'Email Alerts', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Alerts include the form name and ID, and which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Email and webhook alerts include the form name and ID, and which fields failed validation and why. Submitted values are left out unless you turn them on for a form on its own Validation Alerts tab.', 'gravityformsvalidationalerts' ),
 				'fields'      => array(
 					array(
 						'name'          => 'email_enabled',
@@ -489,9 +473,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 				),
 			),
 			array(
-				'title'       => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Alerts include the form name and ID, and which fields failed validation and why, but do not include submitted values by default; submitted values can be opted into per form on the form\'s Validation Alerts settings tab.', 'gravityformsvalidationalerts' ),
-				'fields'      => array(
+				'title'  => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
+				'fields' => array(
 					array(
 						'name'          => 'webhook_enabled',
 						'label'         => esc_html__( 'Webhook Alerts', 'gravityformsvalidationalerts' ),
@@ -660,6 +643,18 @@ class GF_Validation_Alerts extends \GFAddOn {
 							),
 						),
 					),
+				),
+			),
+			array(
+				'title'       => esc_html__( 'Validation Alerts by Default', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Applies to new forms, and any form that hasn\'t had its own Validation Alerts setting saved yet. Saving a value on a form\'s own Validation Alerts tab locks that form to its own setting from then on, regardless of changes made here.', 'gravityformsvalidationalerts' ),
+				'fields'      => array(
+					array(
+						'name'          => 'default_enabled',
+						'type'          => 'toggle',
+						'label'         => esc_html__( 'Enable Validation Alerts by default', 'gravityformsvalidationalerts' ),
+						'default_value' => '1',
+					),
 					array(
 						'type' => 'save',
 					),
@@ -667,7 +662,43 @@ class GF_Validation_Alerts extends \GFAddOn {
 			),
 		);
 
-		return array_merge( $this->get_labs_notice_section(), $sections );
+		$top_fields = array(
+			array(
+				'name' => 'alerts_status',
+				'type' => 'html',
+				'html' => $this->get_alerts_status_markup(),
+			),
+		);
+
+		return array_merge( array( array( 'fields' => array_merge( $top_fields, $this->get_labs_notice_fields() ) ) ), $sections );
+	}
+
+	/**
+	 * Returns a one-line summary of whether alerts will be sent, built from the saved
+	 * settings, so a site with both channels off doesn't look set up.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return string
+	 */
+	private function get_alerts_status_markup() {
+		$default_enabled = $this->get_plugin_setting( 'default_enabled' );
+
+		if ( ! $this->get_plugin_setting( 'email_enabled' ) && ! $this->get_plugin_setting( 'webhook_enabled' ) ) {
+			$type    = 'error';
+			$message = __( 'Alerts are off. Turn on Email Alerts or Webhook Alerts below to start receiving them.', 'gravityformsvalidationalerts' );
+		} elseif ( null !== $default_enabled && ! $default_enabled ) {
+			$type    = 'info';
+			$message = __( 'Alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on Enable Validation Alerts by default below to cover the rest.', 'gravityformsvalidationalerts' );
+		} elseif ( ! $this->get_plugin_setting( 'email_enabled' ) && rgblank( $this->get_plugin_setting( 'webhook_url' ) ) ) {
+			$type    = 'info';
+			$message = __( 'Alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on Email Alerts below to cover the rest.', 'gravityformsvalidationalerts' );
+		} else {
+			$type    = 'success';
+			$message = __( 'Alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab.', 'gravityformsvalidationalerts' );
+		}
+
+		return sprintf( '<div class="gform-alert gform-alert--%s"><span class="gform-alert__message">%s</span></div>', esc_attr( $type ), esc_html( $message ) );
 	}
 
 	/**

@@ -562,6 +562,31 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The status line at the top of the plugin settings page should say plainly when no
+	 * alerts will be sent, and when they only cover some forms.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_plugin_settings_status_line_reflects_saved_settings() {
+		$method = new ReflectionMethod( $this->addon, 'get_alerts_status_markup' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		$cases = array(
+			'gform-alert--error'            => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
+			'only for forms set to Enabled' => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
+			'their own webhook URL'         => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
+			'gform-alert--success'          => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ),
+		);
+
+		foreach ( $cases as $expected => $settings ) {
+			$this->addon->update_plugin_settings( $settings );
+			$this->assertStringContainsString( $expected, $method->invoke( $this->addon ), $expected );
+		}
+	}
+
+	/**
 	 * @since 0.1.0-alpha.1
 	 *
 	 * @return array[] Each row: webhook URL, expected detected service slug ('' for none).
