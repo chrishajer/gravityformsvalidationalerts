@@ -929,7 +929,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						} )
 						.then( function( response ) {
 							result.innerHTML = response.data && response.data.message ? response.data.message : '';
-							result.className = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' gform-alert ' + ( response.success ? 'gform-alert--success' : 'gform-alert--error' );
+							result.className = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' gform-alert ' + ( response.success ? ( 'notice' === response.data.type ? 'gform-alert--notice' : 'gform-alert--success' ) : 'gform-alert--error' );
 						} )
 						.catch( function() {
 							result.textContent = <?php echo wp_json_encode( esc_html__( 'Request failed.', 'gravityformsvalidationalerts' ) ); ?>;
@@ -1083,12 +1083,21 @@ class GF_Validation_Alerts extends \GFAddOn {
 			}
 
 			// The test ignores every on/off setting, so a pass can hide that nothing real
-			// will be sent; say so when that's the case.
-			if ( 'error' === $this->get_alerts_status()['type'] ) {
-				$message .= ' ' . esc_html__( 'Note: with the saved settings, no real alerts are sent yet.', 'gravityformsvalidationalerts' );
+			// will be sent. Then it isn't a green success: say why nothing will be sent.
+			$status = $this->get_alerts_status();
+			$type   = 'success';
+
+			if ( 'error' === $status['type'] ) {
+				$type     = 'notice';
+				$message .= ' ' . esc_html__( 'But no real alerts will be sent yet:', 'gravityformsvalidationalerts' ) . ' ' . esc_html( $status['message'] );
 			}
 
-			wp_send_json_success( array( 'message' => $message ) );
+			wp_send_json_success(
+				array(
+					'message' => $message,
+					'type'    => $type,
+				)
+			);
 		}
 
 		$message = isset( $result['message'] ) ? $result['message'] : esc_html__( 'Could not send the test alert.', 'gravityformsvalidationalerts' );

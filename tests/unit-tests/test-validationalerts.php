@@ -1470,12 +1470,16 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'webhook_enabled' => '0' ) );
 		reset_phpmailer_instance();
 		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
-		$this->assertStringContainsString( 'no real alerts are sent yet', tests_retrieve_phpmailer_instance()->get_sent( 0 )->body );
+		$body = tests_retrieve_phpmailer_instance()->get_sent( 0 )->body;
+		$this->assertStringContainsString( 'Saved settings: alerts are off.', $body, 'The reason nothing real is sent.' );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>Saved settings: alerts are off\./', $body, 'The inbox preview says it too.' );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ) );
 		reset_phpmailer_instance();
 		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
-		$this->assertStringNotContainsString( 'no real alerts are sent yet', tests_retrieve_phpmailer_instance()->get_sent( 0 )->body );
+		$body = tests_retrieve_phpmailer_instance()->get_sent( 0 )->body;
+		$this->assertStringNotContainsString( 'Saved settings:', $body );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>This is a test\./', $body, 'A test\'s preview is its intro, not the sample field.' );
 	}
 
 	/**
