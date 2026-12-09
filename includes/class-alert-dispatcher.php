@@ -455,13 +455,13 @@ class Alert_Dispatcher {
 				$site
 			),
 			'intro_html'       => sprintf(
-				/* translators: 1: linked form title, 2: form ID. */
+				/* translators: 1: form title (linked in HTML), 2: form ID. */
 				__( 'A submission of %1$s (form #%2$d) failed validation.', 'gravityformsvalidationalerts' ),
 				'<a href="' . esc_url( $edit_url ) . '" style="color:' . $colors['primary'] . ';">' . esc_html( $event['form_title'] ) . '</a>',
 				(int) $event['form_id']
 			),
 			'intro_text'       => sprintf(
-				/* translators: 1: form title, 2: form ID. */
+				/* translators: 1: form title (linked in HTML), 2: form ID. */
 				__( 'A submission of %1$s (form #%2$d) failed validation.', 'gravityformsvalidationalerts' ),
 				$event['form_title'],
 				(int) $event['form_id']
@@ -484,7 +484,7 @@ class Alert_Dispatcher {
 			'settings_url'     => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $event['form_id'] ),
 			'frequency_url'    => admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ),
 			'frequency'        => sprintf(
-				/* translators: %s: how often alerts are sent, e.g. "every failure, up to 30 alerts every 10 minutes across all forms". */
+				/* translators: %s: how often alerts are sent, e.g. "every failure, up to 30 alerts every 10 minutes across all forms" or "as an hourly digest". */
 				__( 'Frequency: %s.', 'gravityformsvalidationalerts' ),
 				$this->addon->get_frequency_summary( 'email' )
 			),
@@ -650,7 +650,7 @@ class Alert_Dispatcher {
 			'settings_url'  => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $first['form_id'] ),
 			'frequency_url' => admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ),
 			'frequency'     => sprintf(
-				/* translators: %s: how often alerts are sent, e.g. "as a periodic digest". */
+				/* translators: %s: how often alerts are sent, e.g. "every failure, up to 30 alerts every 10 minutes across all forms" or "as an hourly digest". */
 				__( 'Frequency: %s.', 'gravityformsvalidationalerts' ),
 				$this->addon->get_frequency_summary( 'email' )
 			),
