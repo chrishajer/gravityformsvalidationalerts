@@ -205,6 +205,41 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With webhook alerts on but no default webhook URL, a form's own webhook URL is
+	 * optional: blank means no webhook for that form, so it must not block saving the
+	 * form's other settings. A bad URL is still refused.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_form_webhook_url_is_optional_without_a_default() {
+		$this->addon->update_plugin_settings(
+			array(
+				'webhook_enabled' => '1',
+				'webhook_url'     => '',
+			)
+		);
+
+		$fields   = wp_list_pluck( $this->addon->form_settings_fields( array( 'id' => 1, 'title' => 'Contact', 'fields' => array() ) ), 'fields' );
+		$url      = wp_list_filter( call_user_func_array( 'array_merge', $fields ), array( 'name' => 'webhook_url' ) );
+		$callback = reset( $url )['validation_callback'];
+
+		$blank = new class() {
+			public $error = '';
+			public function set_error( $message ) {
+				$this->error = $message;
+			}
+		};
+		$bad   = clone $blank;
+
+		call_user_func( $callback, $blank, '' );
+		call_user_func( $callback, $bad, 'http://example.com/hook' );
+
+		$this->assertSame( '', $blank->error );
+		$this->assertNotSame( '', $bad->error );
+		$this->assertSame( '', $this->addon->resolve_destinations( array() )['webhook_url'] );
+	}
+
+	/**
 	 * The per-form "enabled" setting is a tri-state radio ('1' / '0' / 'default'), with
 	 * '1'/'' also accepted for forms saved before it was a radio (when it was a toggle
 	 * storing only those two values). A form with no 'enabled' key at all (never saved)

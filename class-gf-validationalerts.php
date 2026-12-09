@@ -1161,28 +1161,25 @@ class GF_Validation_Alerts extends \GFAddOn {
 					array( 'field' => 'webhook_channel_enabled' ),
 				),
 			);
-			$webhook_fields[]    = array(
-				'name'       => 'webhook_required_notice',
-				'type'       => 'html',
-				'html'       => '<div class="alert warning">' . esc_html__( 'No default webhook URL is configured globally. A webhook URL is required for this form\'s webhook alerts to be sent.', 'gravityformsvalidationalerts' ) . '</div>',
-				'dependency' => $webhook_channel_dep,
-			);
-			$webhook_fields[]    = array(
+			// Optional: a blank URL just means this form sends no webhook alerts (see
+			// resolve_destinations()), so it mustn't block saving the form's other settings.
+			$webhook_fields[] = array(
 				'name'                => 'webhook_url',
 				'label'               => esc_html__( 'Webhook URL', 'gravityformsvalidationalerts' ),
 				'type'                => 'text',
 				'class'               => 'medium',
+				'description'         => esc_html__( 'Optional. There\'s no default webhook URL, so this form sends webhook alerts only if you enter a URL here.', 'gravityformsvalidationalerts' ),
 				'feedback_callback'   => array( $this, 'is_valid_webhook_url' ),
-				'validation_callback' => array( $this, 'validate_webhook_url_required' ),
+				'validation_callback' => array( $this, 'validate_webhook_url_optional' ),
 				'dependency'          => $webhook_channel_dep,
 			);
-			$webhook_fields[]    = array(
+			$webhook_fields[] = array(
 				'name'       => 'webhook_service_hint',
 				'type'       => 'html',
 				'html'       => $this->get_webhook_service_notice_markup( rgar( $form_settings, 'webhook_url' ) ),
 				'dependency' => $webhook_channel_dep,
 			);
-			$webhook_fields[]    = array(
+			$webhook_fields[] = array(
 				'name'       => 'send_test_webhook_tools',
 				'type'       => 'html',
 				'html'       => $this->get_form_send_test_markup( 'webhook', 'webhook_url' ),
@@ -2396,8 +2393,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 			if ( rgblank( $global_webhook_url ) ) {
 				// No global default: the form-level field is the only source, whether or
-				// not "override" is checked, since form_settings_fields() shows it as a
-				// required field (no toggle) in this case.
+				// not "override" is checked, since form_settings_fields() shows it directly
+				// (no override toggle) in this case. Blank means no webhook for this form.
 				$webhook_url = rgar( $form_settings, 'webhook_url' );
 			} elseif ( isset( $form_settings['override_webhook'] ) ) {
 				$webhook_url = (bool) $form_settings['override_webhook'] ? rgar( $form_settings, 'webhook_url' ) : $global_webhook_url;
