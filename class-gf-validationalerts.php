@@ -671,7 +671,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 			array(
 				'name' => 'alerts_status',
 				'type' => 'html',
-				'html' => $this->get_alerts_status_markup(),
+				// A callable runs at render time, after a save; these fields are built before it.
+				'html' => function () {
+					return $this->get_alerts_status_markup();
+				},
 			),
 		);
 
@@ -1315,7 +1318,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 					array(
 						'name' => 'form_status',
 						'type' => 'html',
-						'html' => $this->get_form_status_markup( $form_settings, $form ),
+						// A callable runs at render time, after a save; these fields are built before it.
+						'html' => function () use ( $form ) {
+							$saved_form = \GFAPI::get_form( $form['id'] );
+							$saved_form = is_array( $saved_form ) ? $saved_form : $form;
+
+							return $this->get_form_status_markup( $this->get_form_settings( $saved_form ), $saved_form );
+						},
 					),
 					array(
 						'name'          => 'enabled',

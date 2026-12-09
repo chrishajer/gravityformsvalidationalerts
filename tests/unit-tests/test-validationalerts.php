@@ -276,6 +276,31 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Both status lines describe the settings as saved by the current request: Gravity Forms
+	 * builds the fields before it saves, so the markup must be built at render time.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_status_lines_reflect_settings_saved_after_fields_are_built() {
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ) );
+		$form_id = GFAPI::add_form( array( 'title' => 'Donate', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'enabled' => '1' ) ) );
+
+		$form_field   = $this->addon->form_settings_fields( GFAPI::get_form( $form_id ) )[0]['fields'][0];
+		$global_field = $this->addon->plugin_settings_fields()[0]['fields'][1];
+
+		// Simulate the save that follows field construction.
+		$form = GFAPI::get_form( $form_id );
+		$form['gravityformsvalidationalerts']['enabled'] = '0';
+		GFAPI::update_form( $form );
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'default_enabled' => '1' ) );
+
+		$this->assertSame( 'form_status', $form_field['name'] );
+		$this->assertStringContainsString( 'set to Disabled below', call_user_func( $form_field['html'] ) );
+		$this->assertSame( 'alerts_status', $global_field['name'] );
+		$this->assertStringNotContainsString( 'a@example.com', call_user_func( $global_field['html'] ) );
+	}
+
+	/**
 	 * The form tab's summary line states where this form's alerts go and how often, and
 	 * says when a webhook won't be sent for lack of a URL.
 	 *
