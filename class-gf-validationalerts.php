@@ -933,12 +933,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * Never tells someone to "check the log" without saying where, or points at Logging
 	 * settings that wouldn't actually have anything in them.
 	 *
-	 * For a webhook failure against a URL that didn't match a known chat/notification
-	 * service, also points at the reshaping filters: the log only records the endpoint's
-	 * response, never the payload sent, so someone whose own endpoint rejects the default
-	 * JSON has no other way to find the fix. Skipped for a known service (Discord, Slack,
-	 * etc.) since get_webhook_service_notice_markup() already shows that same pointer
-	 * inline on the settings page — repeating it here would be redundant.
+	 * For a webhook failure, also points at the reshaping filters: the log only records the
+	 * endpoint's response, never the payload sent, so someone whose endpoint rejects the
+	 * default JSON has no other way to find the fix. Shown for known services (Discord,
+	 * Slack, etc.) too: their inline notice is built from the saved URL, so it isn't on
+	 * the page yet when a newly typed URL is tested before saving.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -963,7 +962,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			);
 		}
 
-		if ( null !== $webhook_url && '' === $this->detect_known_webhook_service( $webhook_url ) ) {
+		if ( null !== $webhook_url ) {
 			$html .= ' ' . sprintf(
 				// Translators: 1. Filter name "gform_validationalerts_webhook_payload", 2. Filter name "gform_validationalerts_webhook_args", 3. Opening link tag to the filter documentation, 4. Closing link tag.
 				esc_html__( 'If the endpoint expects something other than this plugin\'s default JSON payload, reshape it with the %1$s or %2$s filter. See %3$sthe filter documentation%4$s for examples.', 'gravityformsvalidationalerts' ),
@@ -1069,6 +1068,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$email_fields[] = array(
 				'name'          => 'override_email',
 				'label'         => esc_html__( 'Override default email recipient(s)', 'gravityformsvalidationalerts' ),
+				'description'   => sprintf(
+					/* translators: %s: the default email recipient(s) from the plugin settings. */
+					esc_html__( 'Default: %s', 'gravityformsvalidationalerts' ),
+					esc_html( $this->get_plugin_setting( 'email_to' ) )
+				),
 				'type'          => 'toggle',
 				'default_value' => '0',
 				'dependency'    => array(
@@ -1205,6 +1209,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$webhook_fields[] = array(
 				'name'          => 'override_webhook',
 				'label'         => esc_html__( 'Override default webhook URL', 'gravityformsvalidationalerts' ),
+				'description'   => sprintf(
+					/* translators: %s: the default webhook URL from the plugin settings. */
+					esc_html__( 'Default: %s', 'gravityformsvalidationalerts' ),
+					esc_html( $this->get_plugin_setting( 'webhook_url' ) )
+				),
 				'type'          => 'toggle',
 				// On for a form that saved its own URL before there was a global default, so
 				// the toggle shows what resolve_destinations() actually does for it.

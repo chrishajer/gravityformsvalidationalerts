@@ -808,15 +808,39 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	/**
 	 * @since 0.1.0-alpha.1
 	 */
-	public function test_log_guidance_omits_filter_pointer_for_known_service_url() {
+	public function test_log_guidance_adds_filter_pointer_for_known_service_url() {
 		$method = new ReflectionMethod( $this->addon, 'get_log_guidance_html' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$method->setAccessible( true );
 		}
 
+		// A known service's inline notice only shows for a saved URL, so the failure message
+		// must carry the pointer for one typed in and tested before saving.
 		$html = $method->invoke( $this->addon, 'https://discord.com/api/webhooks/1/2' );
 
-		$this->assertStringNotContainsString( 'gform_validationalerts_webhook_payload', $html );
+		$this->assertStringContainsString( 'gform_validationalerts_webhook_payload', $html );
+	}
+
+	/**
+	 * Each override toggle on the form tab shows the global default it would replace.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_override_toggles_show_the_default_destination() {
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'   => '1',
+				'email_to'        => 'global@example.com',
+				'webhook_enabled' => '1',
+				'webhook_url'     => 'https://example.com/global-webhook',
+			)
+		);
+
+		$fields = wp_list_pluck( $this->addon->form_settings_fields( array( 'id' => 1, 'title' => 'Contact', 'fields' => array() ) ), 'fields' );
+		$fields = array_column( call_user_func_array( 'array_merge', $fields ), null, 'name' );
+
+		$this->assertSame( 'Default: global@example.com', $fields['override_email']['description'] );
+		$this->assertSame( 'Default: https://example.com/global-webhook', $fields['override_webhook']['description'] );
 	}
 
 	/**

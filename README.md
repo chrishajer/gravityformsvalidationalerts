@@ -879,7 +879,7 @@ Spam-check rejections that mark an entry as spam **without failing validation** 
 
 ### A webhook POST fails, or the destination rejects it (e.g., Discord returns 400)
 
-If the webhook URL matches a known chat/notification service (Discord, Slack, ntfy, Google Chat, Microsoft Teams), the settings page and the form's Validation Alerts tab already show a notice naming the filter needed to reshape the payload. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md). These services reject the plugin's default JSON payload shape outright unless `gform_validationalerts_webhook_payload` / `gform_validationalerts_webhook_args` reshapes it first. For any other endpoint, a failed **Send Test** lists the same reshaping filters in its error message, since the log records only the endpoint's response, not the payload that was sent.
+If the webhook URL matches a known chat/notification service (Discord, Slack, ntfy, Google Chat, Microsoft Teams), the settings page and the form's Validation Alerts tab already show a notice naming the filter needed to reshape the payload. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md). These services reject the plugin's default JSON payload shape outright unless `gform_validationalerts_webhook_payload` / `gform_validationalerts_webhook_args` reshapes it first. A failed **Send Test Webhook** also lists the reshaping filters in its error message, for any endpoint, since the log records only the endpoint's response, not the payload that was sent.
 
 ### Send Test succeeds, but a real alert doesn't send (or the reverse)
 
