@@ -28,13 +28,17 @@ This is a **Gravity Forms General Add-On** that extends `GFAddOn`.
 
 ## Verification
 
-Run syntax checks after edits:
+One-time setup (fresh clone, or after `tmp/` is cleared):
 
 ```bash
-php -l validationalerts.php
-php -l class-gf-validationalerts.php
 composer install
 composer install-tests
+```
+
+After every edit:
+
+```bash
+git ls-files '*.php' ':!tests/' | xargs -n1 php -l
 composer phpunit
 composer phpcs
 ```
