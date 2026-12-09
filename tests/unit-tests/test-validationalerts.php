@@ -240,6 +240,31 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The plugin settings status line lists the forms set to Enabled or Disabled on their own
+	 * tab, linked, so nobody has to open each form to find them.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_status_line_lists_forms_with_their_own_setting() {
+		$on  = GFAPI::add_form( array( 'title' => 'Donate', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'enabled' => '1' ) ) );
+		$off = GFAPI::add_form( array( 'title' => 'Newsletter', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'enabled' => '0' ) ) );
+		GFAPI::add_form( array( 'title' => 'Plain', 'fields' => array() ) );
+
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
+
+		$method = new ReflectionMethod( $this->addon, 'get_alerts_status_markup' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$html = $method->invoke( $this->addon );
+
+		$this->assertMatchesRegularExpression( '/Set to Enabled on their own tab: <a href="[^"]*id=' . $on . '">Donate<\/a>\./', $html );
+		$this->assertMatchesRegularExpression( '/Set to Disabled on their own tab: <a href="[^"]*id=' . $off . '">Newsletter<\/a>\./', $html );
+		$this->assertStringNotContainsString( 'Plain', $html );
+		$this->assertStringContainsString( 'data-gfva-status', $html );
+	}
+
+	/**
 	 * The form tab's summary line states where this form's alerts go and how often, and
 	 * says when a webhook won't be sent for lack of a URL.
 	 *

@@ -703,7 +703,86 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$message = __( 'Saved settings: alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab.', 'gravityformsvalidationalerts' );
 		}
 
-		return sprintf( '<div class="gform-alert gform-alert--%s"><span class="gform-alert__message">%s</span></div>', esc_attr( $type ), esc_html( $message ) );
+		return $this->get_status_box( $type, esc_html( $message ) . $this->get_own_setting_forms_html() );
+	}
+
+	/**
+	 * Returns a status line box for the top of a settings page. It describes the saved
+	 * settings, so once any control changes it says so until the page is saved.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $type Gravity Forms alert type: notice, success, error, or info.
+	 * @param string $html The message, already escaped.
+	 *
+	 * @return string HTML.
+	 */
+	private function get_status_box( $type, $html ) {
+		ob_start();
+		?>
+		<div class="gform-alert gform-alert--<?php echo esc_attr( $type ); ?>" data-gfva-status aria-live="polite"><span class="gform-alert__message"><?php echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the callers. ?></span></div>
+		<script>
+		( function() {
+			document.addEventListener( 'DOMContentLoaded', function() {
+				var form = document.getElementById( 'gform-settings' );
+				var box  = document.querySelector( '[data-gfva-status] .gform-alert__message' );
+
+				if ( ! form || ! box ) {
+					return;
+				}
+
+				form.addEventListener( 'change', function() {
+					if ( box.querySelector( '.gfva-unsaved' ) ) {
+						return;
+					}
+
+					var note         = document.createElement( 'strong' );
+					note.className   = 'gfva-unsaved';
+					note.textContent = ' ' + <?php echo wp_json_encode( __( 'You have unsaved changes; this summary updates after you save.', 'gravityformsvalidationalerts' ) ); ?>;
+					box.appendChild( note );
+				} );
+			} );
+		} )();
+		</script>
+		<?php
+		return ob_get_clean();
+	}
+
+	/**
+	 * Lists the forms set to Enabled or Disabled on their own Validation Alerts tab, so the
+	 * status line can say which forms ignore "Enable Validation Alerts by default".
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return string HTML, or '' when no form has its own setting.
+	 */
+	private function get_own_setting_forms_html() {
+		$groups = array(
+			'1' => array(),
+			'0' => array(),
+		);
+
+		foreach ( \GFAPI::get_forms() as $form ) {
+			$enabled = (string) rgars( $form, $this->get_slug() . '/enabled' );
+
+			if ( isset( $groups[ $enabled ] ) ) {
+				$url                  = admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=' . $this->get_slug() . '&id=' . (int) $form['id'] );
+				$groups[ $enabled ][] = '<a href="' . esc_url( $url ) . '">' . esc_html( $form['title'] ) . '</a>';
+			}
+		}
+
+		$lines = array();
+		// ponytail: lists every form; cap the list if a site with hundreds of overrides shows up.
+		if ( $groups['1'] ) {
+			/* translators: %s: comma-separated links to forms. */
+			$lines[] = sprintf( esc_html__( 'Set to Enabled on their own tab: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['1'] ) );
+		}
+		if ( $groups['0'] ) {
+			/* translators: %s: comma-separated links to forms. */
+			$lines[] = sprintf( esc_html__( 'Set to Disabled on their own tab: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['0'] ) );
+		}
+
+		return $lines ? '<br>' . implode( '<br>', $lines ) : '';
 	}
 
 	/**
@@ -1103,7 +1182,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			}
 		}
 
-		return sprintf( '<div class="gform-alert gform-alert--%s"><span class="gform-alert__message">%s</span></div>', esc_attr( $type ), implode( '<br>', $lines ) );
+		return $this->get_status_box( $type, implode( '<br>', $lines ) );
 	}
 
 	/**
