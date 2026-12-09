@@ -1231,8 +1231,19 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$lines         = array();
 
 		if ( ! $this->is_enabled_for_form( $form_settings ) ) {
-			$type    = 'info';
-			$lines[] = esc_html__( 'Saved settings: this form sends no validation alerts.', 'gravityformsvalidationalerts' );
+			// Say which switch is responsible: this form's own Disabled, or the global default.
+			if ( isset( $form_settings['enabled'] ) && '0' === (string) $form_settings['enabled'] ) {
+				$type    = 'info';
+				$lines[] = esc_html__( 'Saved settings: this form sends no validation alerts because it\'s set to Disabled below.', 'gravityformsvalidationalerts' );
+			} else {
+				$type    = 'notice';
+				$lines[] = sprintf(
+					/* translators: 1: opening link tag to the "Enable Validation Alerts by default" setting, 2: closing link tag. */
+					esc_html__( 'Saved settings: this form sends no validation alerts because %1$sEnable Validation Alerts by default%2$s is off. Choose Enabled for this form below to turn them on.', 'gravityformsvalidationalerts' ),
+					'<a href="' . esc_url( admin_url( 'admin.php?page=gf_settings&subview=' . $this->get_slug() ) . '#gform_setting_default_enabled' ) . '">',
+					'</a>'
+				);
+			}
 		} else {
 			$destinations = $this->resolve_destinations( $form_settings, $form );
 

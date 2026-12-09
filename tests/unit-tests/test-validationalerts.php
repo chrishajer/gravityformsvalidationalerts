@@ -293,7 +293,11 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'gform-alert--success', $on );
 
 		$off = $method->invoke( $this->addon, array( 'enabled' => '0' ), $form );
-		$this->assertStringContainsString( 'sends no validation alerts', $off );
+		$this->assertStringContainsString( 'sends no validation alerts because it&#039;s set to Disabled below', $off );
+
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
+		$inherited = $method->invoke( $this->addon, array(), $form );
+		$this->assertMatchesRegularExpression( '/because <a href="[^"]*#gform_setting_default_enabled">Enable Validation Alerts by default<\/a> is off/', $inherited );
 	}
 
 	/**
