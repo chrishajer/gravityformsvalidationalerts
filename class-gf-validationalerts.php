@@ -948,10 +948,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 	/**
 	 * Builds the fields for a per-form channel toggle shown when that channel is off globally.
 	 *
-	 * The toggle is rendered disabled (so it can't be flipped on here, since the global
-	 * setting is the ceiling — see resolve_destinations()), but it still shows this form's
-	 * saved on/off state rather than disappearing. A second, separate `html` field carries a
-	 * hidden input with that same value so Save Settings doesn't wipe it out (a plain HTML
+	 * The toggle is rendered disabled and off (it can't be flipped on here, since the global
+	 * setting is the ceiling — see resolve_destinations()), rather than disappearing. A
+	 * second, separate `html` field carries a hidden input with this form's saved value so
+	 * Save Settings doesn't wipe it out (a plain HTML
 	 * `disabled` input is never included in a form submission). This can't be done with the
 	 * toggle field's own `after_input` property: GF's Settings\Fields\Base declares it
 	 * `protected`, but Toggle::markup() reads it via the global `rgobj()` helper, which can
@@ -981,11 +981,13 @@ class GF_Validation_Alerts extends \GFAddOn {
 		);
 
 		return array(
+			// Shown off, under its own name: with the channel off globally nothing is sent,
+			// so showing the saved "on" would mislead. The carrier below keeps the saved value.
 			array(
-				'name'          => $name,
+				'name'          => $name . '_inert',
 				'label'         => $label,
 				'type'          => 'toggle',
-				'default_value' => '1',
+				'default_value' => '0',
 				'disabled'      => true,
 				'description'   => $description,
 				'dependency'    => $enabled_only_dep,
@@ -1088,7 +1090,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 			if ( 'error' === $status['type'] ) {
 				$type     = 'notice';
-				$message .= ' ' . esc_html__( 'But no real alerts will be sent yet:', 'gravityformsvalidationalerts' ) . ' ' . esc_html( $status['message'] );
+				$message .= ' ' . esc_html__( 'But no real alerts will be sent yet.', 'gravityformsvalidationalerts' ) . ' ' . esc_html( $status['message'] );
 			}
 
 			wp_send_json_success(

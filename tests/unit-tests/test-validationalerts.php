@@ -333,6 +333,39 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With a channel off globally, the form's toggle is shown disabled and off, while the
+	 * saved per-form value is still carried through a save.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_globally_off_channel_toggle_shows_off_and_keeps_saved_value() {
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'webhook_enabled' => '0' ) );
+		$form_id = GFAPI::add_form(
+			array(
+				'title'                        => 'Donate',
+				'fields'                       => array(),
+				'gravityformsvalidationalerts' => array( 'enabled' => '1', 'webhook_channel_enabled' => '1' ),
+			)
+		);
+
+		$fields  = array();
+		$collect = function ( $items ) use ( &$collect, &$fields ) {
+			foreach ( $items as $item ) {
+				if ( isset( $item['name'] ) ) {
+					$fields[ $item['name'] ] = $item;
+				}
+				$collect( isset( $item['fields'] ) ? $item['fields'] : array() );
+			}
+		};
+		$collect( $this->addon->form_settings_fields( GFAPI::get_form( $form_id ) ) );
+
+		$this->assertArrayNotHasKey( 'webhook_channel_enabled', $fields );
+		$this->assertSame( '0', $fields['webhook_channel_enabled_inert']['default_value'] );
+		$this->assertTrue( $fields['webhook_channel_enabled_inert']['disabled'] );
+		$this->assertStringContainsString( 'name="_gform_setting_webhook_channel_enabled" value="1"', $fields['webhook_channel_enabled_preserved_value']['html'] );
+	}
+
+	/**
 	 * The form tab's summary line states where this form's alerts go and how often, and
 	 * says when a webhook won't be sent for lack of a URL.
 	 *
