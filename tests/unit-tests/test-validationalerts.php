@@ -1624,8 +1624,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertSame(
 			array(
-				array( 'type' => 'no_duplicates', 'label' => 'Membership Level' ),
-				array( 'type' => 'payment', 'label' => 'Card' ),
+				array( 'type' => 'no_duplicates', 'id' => '1', 'label' => 'Membership Level' ),
+				array( 'type' => 'payment', 'id' => '2', 'label' => 'Card' ),
 			),
 			$event['hints']
 		);
@@ -1669,6 +1669,27 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertNotEmpty( $job, 'Precondition: the webhook job should have been stored.' );
 		$this->assertArrayNotHasKey( 'hints', get_option( $job )['payload'] );
 		wp_clear_scheduled_hook( \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK );
+	}
+
+	/**
+	 * When a likely cause exists, it shows in the inbox before the email is opened: as a tag
+	 * after the unchanged subject prefix and as the hidden preview line, and the field it
+	 * names moves to the top of the failed-fields table.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_likely_cause_reaches_subject_preview_and_leads_the_table() {
+		list( $event, )            = $this->sample_single_event();
+		$event['failed_fields'][]  = array( 'id' => '9', 'label' => 'Membership Level', 'message' => 'This field requires a unique entry.' );
+		$event['hints']            = array( array( 'type' => 'no_duplicates', 'id' => '9', 'label' => 'Membership Level' ) );
+
+		reset_phpmailer_instance();
+		$this->addon->dispatcher()->send_single( $event, array( 'email_to' => array( 'a@example.com' ) ) );
+		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
+
+		$this->assertStringContainsString( 'Validation failure: Contact ID #12 - No Duplicates on Membership Level', $sent->subject );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>No Duplicates is turned on for Membership Level/', $sent->body );
+		$this->assertLessThan( strpos( $sent->body, '>Email</td>' ), strpos( $sent->body, '>Membership Level</td>' ), 'The field the cause names comes first.' );
 	}
 
 	/**

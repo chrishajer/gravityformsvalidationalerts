@@ -161,6 +161,12 @@ class Alert_Dispatcher {
 					$event['form_title'],
 					$event['form_id']
 				);
+				// The likely cause goes after the unchanged prefix, so mail rules keyed on
+				// "Validation failure" still match.
+				$tag = $this->get_single_causes( $event, $suppressed, $suppressed_fields )['tag'];
+				if ( '' !== $tag ) {
+					$subject .= ' - ' . $tag;
+				}
 
 				$this->send_email( $destinations['email_to'], $subject, $this->get_single_email_body( $event, $suppressed, $alert ), $alert );
 
@@ -288,6 +294,10 @@ class Alert_Dispatcher {
 					count( $events ),
 					$first['form_title']
 				);
+				$tag = $this->describe_causes( $this->collect_hints( $events ) )['tag'];
+				if ( '' !== $tag ) {
+					$subject .= ' - ' . $tag;
+				}
 
 				$this->send_email( $destinations['email_to'], $subject, $this->get_digest_email_body( $first, $events, $fields, $period, $overflow, $alert ), $alert );
 
@@ -388,28 +398,8 @@ class Alert_Dispatcher {
 		$edit_url = admin_url( 'admin.php?page=gf_edit_forms&id=' . $event['form_id'] );
 		$site     = wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
 
-		$likely_causes = $this->get_likely_causes( isset( $event['hints'] ) ? $event['hints'] : array() );
-
-		// A field that failed in this submission and in every held-back one since the last
-		// alert is the single-alert version of the digest's "every recorded submission" verdict.
-		if ( $suppressed > 0 && ! empty( $alert['suppressed_fields'] ) ) {
-			$every_time = array();
-
-			foreach ( $event['failed_fields'] as $failed ) {
-				if ( (int) rgar( $alert['suppressed_fields'], (string) $failed['id'] ) >= $suppressed ) {
-					$every_time[] = $failed['label'];
-				}
-			}
-
-			if ( $every_time ) {
-				$likely_causes[] = sprintf(
-					/* translators: 1: one or more field labels, e.g. "Email" or "Email and Phone", 2: number of failures (at least 2). */
-					__( '%1$s failed all %2$d times since the last alert.', 'gravityformsvalidationalerts' ),
-					wp_sprintf( '%l', $every_time ),
-					$suppressed + 1
-				);
-			}
-		}
+		$causes        = $this->get_single_causes( $event, $suppressed, isset( $alert['suppressed_fields'] ) ? $alert['suppressed_fields'] : array() );
+		$likely_causes = $causes['lines'];
 
 		$suppressed_notice = $suppressed > 0 ? sprintf(
 			/* translators: %d: number of failures that didn't get their own alert. */
@@ -425,8 +415,23 @@ class Alert_Dispatcher {
 		foreach ( $failed_fields as $i => $failed ) {
 			$failed_fields[ $i ]['value'] = isset( $values[ (string) $failed['id'] ] ) ? $values[ (string) $failed['id'] ] : '';
 		}
-		$failed_ids   = array_map( 'strval', array_column( $failed_fields, 'id' ) );
-		$other_values = array_values(
+		// The fields a likely cause names come first, so the culprit isn't the last row.
+		$failed_fields = array_merge(
+			array_filter(
+				$failed_fields,
+				function ( $failed ) use ( $causes ) {
+					return in_array( (string) $failed['id'], $causes['ids'], true );
+				}
+			),
+			array_filter(
+				$failed_fields,
+				function ( $failed ) use ( $causes ) {
+					return ! in_array( (string) $failed['id'], $causes['ids'], true );
+				}
+			)
+		);
+		$failed_ids    = array_map( 'strval', array_column( $failed_fields, 'id' ) );
+		$other_values  = array_values(
 			array_filter(
 				$event['submitted_values'],
 				function ( $value ) use ( $failed_ids ) {
@@ -465,6 +470,8 @@ class Alert_Dispatcher {
 				'page' => $this->form_has_pages( $event['form_id'] ) ? (int) $event['page'] : 0,
 			),
 			'likely_causes'    => $likely_causes,
+			// Inbox preview text: the likely cause when there is one, else the intro.
+			'preheader'        => $likely_causes ? $likely_causes[0] : '',
 			'failed_fields'    => $failed_fields,
 			// Only values for fields that didn't fail; failed fields carry their own 'value'.
 			'submitted_values' => $other_values,
@@ -575,10 +582,7 @@ class Alert_Dispatcher {
 			wp_sprintf( '%l', $every_time )
 		) : '';
 
-		$hints = array();
-		foreach ( $events as $event ) {
-			$hints = array_merge( $hints, isset( $event['hints'] ) ? $event['hints'] : array() );
-		}
+		$digest_causes = $this->describe_causes( $this->collect_hints( $events ) );
 
 		$last = end( $events );
 
@@ -609,7 +613,8 @@ class Alert_Dispatcher {
 				(int) $first['form_id']
 			),
 			'verdict'       => $verdict,
-			'likely_causes' => $this->get_likely_causes( $hints ),
+			'likely_causes' => $digest_causes['lines'],
+			'preheader'     => $verdict ? $verdict : ( $digest_causes['lines'] ? $digest_causes['lines'][0] : '' ),
 			'period_start'  => $this->format_time( $period[0] ),
 			'period_end'    => $this->format_time( $period[1] ),
 			'fields'        => $fields,
@@ -653,19 +658,89 @@ class Alert_Dispatcher {
 	}
 
 	/**
-	 * Turns an event's hints (see GF_Validation_Alerts::build_event()) into the "likely
-	 * cause" lines shown under an alert email's intro, without duplicates.
+	 * Works out a single alert's likely causes: the event's hints (see
+	 * GF_Validation_Alerts::build_event()) plus any field that failed in this submission
+	 * and in every failure held back since the last alert.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @param array $hints Hints with a type and, for field hints, a label.
+	 * @param array $event             The alert event record.
+	 * @param int   $suppressed        Failures held back since the last alert.
+	 * @param array $suppressed_fields How many of those each field had, keyed by field ID.
 	 *
-	 * @return string[] Plain-text lines.
+	 * @return array { @type string[] $lines Plain-text lines. @type string $tag Short subject tag. @type string[] $ids Field IDs named. }
 	 */
-	private function get_likely_causes( $hints ) {
+	private function get_single_causes( $event, $suppressed, $suppressed_fields ) {
+		$every_time = array();
+
+		if ( $suppressed > 0 ) {
+			foreach ( $event['failed_fields'] as $failed ) {
+				if ( (int) rgar( $suppressed_fields, (string) $failed['id'] ) >= $suppressed ) {
+					$every_time[ (string) $failed['id'] ] = $failed['label'];
+				}
+			}
+		}
+
+		return $this->describe_causes( isset( $event['hints'] ) ? $event['hints'] : array(), $every_time, $suppressed + 1 );
+	}
+
+	/**
+	 * Returns every hint from a digest's events.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $events The queued event records.
+	 *
+	 * @return array
+	 */
+	private function collect_hints( $events ) {
+		$hints = array();
+
+		foreach ( $events as $event ) {
+			$hints = array_merge( $hints, isset( $event['hints'] ) ? $event['hints'] : array() );
+		}
+
+		return $hints;
+	}
+
+	/**
+	 * Turns hints, and fields that failed every time, into the "likely cause" lines shown at
+	 * the top of an alert email, plus a short tag for the subject line.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $hints      Hints with a type and, for field hints, an id and label.
+	 * @param array $every_time Labels of fields that failed every time, keyed by field ID.
+	 * @param int   $count      How many failures "every time" covers.
+	 *
+	 * @return array { @type string[] $lines Plain-text lines. @type string $tag Short subject tag. @type string[] $ids Field IDs named. }
+	 */
+	private function describe_causes( $hints, $every_time = array(), $count = 0 ) {
 		$lines = array();
+		$tags  = array();
+		$ids   = array_map( 'strval', array_keys( $every_time ) );
+
+		if ( $every_time ) {
+			$names   = wp_sprintf( '%l', array_values( $every_time ) );
+			$lines[] = sprintf(
+				/* translators: 1: one or more field labels, e.g. "Email" or "Email and Phone", 2: number of failures (at least 2). */
+				__( '%1$s failed all %2$d times since the last alert.', 'gravityformsvalidationalerts' ),
+				$names,
+				$count
+			);
+			$tags[] = sprintf(
+				/* translators: 1: one or more field labels, 2: number of failures. */
+				__( '%1$s failed %2$d times', 'gravityformsvalidationalerts' ),
+				$names,
+				$count
+			);
+		}
 
 		foreach ( $hints as $hint ) {
+			if ( isset( $hint['id'] ) ) {
+				$ids[] = (string) $hint['id'];
+			}
+
 			switch ( rgar( $hint, 'type' ) ) {
 				case 'no_duplicates':
 					$lines[] = sprintf(
@@ -673,6 +748,8 @@ class Alert_Dispatcher {
 						__( 'No Duplicates is turned on for %s, so each value can only be submitted once. If it should accept repeats, turn it off in the field settings under Rules.', 'gravityformsvalidationalerts' ),
 						$hint['label']
 					);
+					/* translators: %s: field label. */
+					$tags[] = sprintf( __( 'No Duplicates on %s', 'gravityformsvalidationalerts' ), $hint['label'] );
 					break;
 
 				case 'payment':
@@ -681,15 +758,22 @@ class Alert_Dispatcher {
 						__( 'Payment field: if %s keeps failing, check that your payment gateway is in live mode and review its logs.', 'gravityformsvalidationalerts' ),
 						$hint['label']
 					);
+					/* translators: %s: payment field label. */
+					$tags[] = sprintf( __( 'payment field %s', 'gravityformsvalidationalerts' ), $hint['label'] );
 					break;
 
 				case 'no_field':
 					$lines[] = __( 'No field was flagged. Another plugin or a form-level rule probably blocked this submission.', 'gravityformsvalidationalerts' );
+					$tags[]  = __( 'no field flagged', 'gravityformsvalidationalerts' );
 					break;
 			}
 		}
 
-		return array_values( array_unique( $lines ) );
+		return array(
+			'lines' => array_values( array_unique( $lines ) ),
+			'tag'   => $tags ? $tags[0] : '',
+			'ids'   => array_values( array_unique( $ids ) ),
+		);
 	}
 
 	/**

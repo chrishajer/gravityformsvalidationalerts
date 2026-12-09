@@ -30,6 +30,9 @@ $align = is_rtl() ? 'right' : 'left';
 <title><?php echo esc_html( $vars['heading'] ); ?></title>
 </head>
 <body style="margin:0;padding:0;background-color:<?php echo $c['background']; ?>;font-family:Helvetica,Arial,sans-serif;">
+<?php if ( ! empty( $vars['preheader'] ) ) : ?>
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;"><?php echo esc_html( $vars['preheader'] ); ?></div>
+<?php endif; ?>
 <table role="presentation" dir="<?php echo $dir; ?>" width="100%" cellpadding="0" cellspacing="0" style="background-color:<?php echo $c['background']; ?>;">
 <tr>
 <td align="center" style="padding:24px 16px;">
@@ -42,13 +45,23 @@ $align = is_rtl() ? 'right' : 'left';
 <tr>
 <td style="padding:24px;">
 <?php
-// Bold notes under the intro: the held-back count, then any likely cause.
-$notes = array_filter( array_merge( array( $l['suppressed_notice'] ), array_map( 'esc_html', isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) ) );
+// The likely causes lead, in a box with a danger-color border; the held-back count follows.
+$causes     = array_filter( array_map( 'esc_html', isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) );
+$box_margin = empty( $l['suppressed_notice'] ) ? 16 : 8;
 ?>
-<p style="margin:0 0 <?php echo empty( $notes ) ? 16 : 4; ?>px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
-<?php foreach ( array_values( $notes ) as $i => $note ) : ?>
-<p style="margin:0 0 <?php echo count( $notes ) - 1 === $i ? 16 : 6; ?>px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $note; ?></strong></p>
+<p style="margin:0 0 <?php echo $causes || ! empty( $l['suppressed_notice'] ) ? 12 : 16; ?>px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
+<?php if ( $causes ) : ?>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 <?php echo $box_margin; ?>px;border:1px solid <?php echo $c['danger']; ?>;border-radius:4px;">
+<tr><td style="padding:12px 14px;">
+	<?php foreach ( array_values( $causes ) as $i => $cause ) : ?>
+<p style="margin:0 0 <?php echo count( $causes ) - 1 === $i ? 0 : 6; ?>px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $cause; ?></strong></p>
 <?php endforeach; ?>
+</td></tr>
+</table>
+<?php endif; ?>
+<?php if ( ! empty( $l['suppressed_notice'] ) ) : ?>
+<p style="margin:0 0 16px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $l['suppressed_notice']; ?></strong></p>
+<?php endif; ?>
 
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;line-height:1.6;color:<?php echo $c['text']; ?>;">
 <tr><td style="padding:2px 0;"><strong><?php echo $l['time_label']; ?></strong> <?php echo esc_html( $vars['meta']['time'] ); ?></td></tr>

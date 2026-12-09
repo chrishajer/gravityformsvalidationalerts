@@ -249,7 +249,7 @@ add_filter( 'gform_validationalerts_email_subject', 'your_function_name', 10, 2 
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$subject** | string | The email subject. |
+| **$subject** | string | The email subject. When the alert has a likely cause (No Duplicates, a payment field, no field flagged, or a field that failed every time), a short tag follows the usual subject after " - ", for example `[Site] Validation failure: Contact ID #5 - No Duplicates on Membership Level`. |
 | **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
 
 #### Example

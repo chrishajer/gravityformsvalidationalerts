@@ -2318,6 +2318,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		if ( in_array( $field->type, array( 'creditcard', 'stripe_creditcard', 'square_creditcard', 'paypal', 'mollie' ), true ) ) {
 			return array(
 				'type'  => 'payment',
+				'id'    => (string) $field->id,
 				'label' => $label,
 			);
 		}
@@ -2325,6 +2326,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		if ( ! empty( $field->noDuplicates ) && ! $this->is_unentered_value( $field, $form, \GFFormsModel::get_field_value( $field ) ) ) {
 			return array(
 				'type'  => 'no_duplicates',
+				'id'    => (string) $field->id,
 				'label' => $label,
 			);
 		}

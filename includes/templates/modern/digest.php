@@ -30,6 +30,9 @@ $align = is_rtl() ? 'right' : 'left';
 <title><?php echo esc_html( $vars['heading'] ); ?></title>
 </head>
 <body style="margin:0;padding:0;background-color:<?php echo $c['background']; ?>;font-family:Helvetica,Arial,sans-serif;">
+<?php if ( ! empty( $vars['preheader'] ) ) : ?>
+<div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;"><?php echo esc_html( $vars['preheader'] ); ?></div>
+<?php endif; ?>
 <table role="presentation" dir="<?php echo $dir; ?>" width="100%" cellpadding="0" cellspacing="0" style="background-color:<?php echo $c['background']; ?>;">
 <tr>
 <td align="center" style="padding:24px 16px;">
@@ -41,14 +44,22 @@ $align = is_rtl() ? 'right' : 'left';
 </tr>
 <tr>
 <td style="padding:24px;">
-<p style="margin:0 0 4px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
 <?php
-// Bold notes: the verdict, then any likely cause; the overflow count follows in plain text.
-$notes = array_filter( array_map( 'esc_html', array_merge( array( $vars['verdict'] ), isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) ) );
+// Same order as a single alert: the verdict and likely causes lead, in a box with a
+// danger-color border; the overflow count follows in plain text.
+$causes     = array_filter( array_map( 'esc_html', array_merge( array( $vars['verdict'] ), isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) ) );
+$box_margin = 8;
 ?>
-<?php foreach ( $notes as $note ) : ?>
-<p style="margin:0 0 4px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $note; ?></strong></p>
+<p style="margin:0 0 <?php echo $causes ? 12 : 4; ?>px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>
+<?php if ( $causes ) : ?>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 <?php echo $box_margin; ?>px;border:1px solid <?php echo $c['danger']; ?>;border-radius:4px;">
+<tr><td style="padding:12px 14px;">
+	<?php foreach ( array_values( $causes ) as $i => $cause ) : ?>
+<p style="margin:0 0 <?php echo count( $causes ) - 1 === $i ? 0 : 6; ?>px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $cause; ?></strong></p>
 <?php endforeach; ?>
+</td></tr>
+</table>
+<?php endif; ?>
 <?php if ( ! empty( $l['overflow_notice'] ) ) : ?>
 <p style="margin:0 0 4px;font-size:15px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['overflow_notice']; ?></p>
 <?php endif; ?>
