@@ -272,14 +272,16 @@ class Email_Renderer {
 		}
 		$lines[] = '';
 		$lines[] = $vars['labels']['time_label'] . ' ' . $vars['meta']['time'];
-		$lines[] = $vars['labels']['page_label'] . ' ' . $vars['meta']['page'];
+		if ( ! empty( $vars['meta']['page'] ) ) {
+			$lines[] = $vars['labels']['page_label'] . ' ' . $vars['meta']['page'];
+		}
 		$lines[] = '';
 
 		$lines[] = $vars['labels']['failed_fields_label'];
 		foreach ( $vars['failed_fields'] as $field ) {
 			$line = '- ' . $field['label'] . ': ' . $field['message'];
 			if ( ! empty( $vars['show_entered'] ) && isset( $field['value'] ) && '' !== $field['value'] ) {
-				$line .= ' (' . $vars['labels']['entered'] . ': ' . $field['value'] . ')';
+				$line .= ' (' . $vars['labels']['entered'] . ': ' . $this->indent( $field['value'] ) . ')';
 			}
 			$lines[] = $line;
 		}
@@ -288,7 +290,7 @@ class Email_Renderer {
 			$lines[] = '';
 			$lines[] = $vars['labels']['submitted_values'];
 			foreach ( $vars['submitted_values'] as $value ) {
-				$lines[] = '- ' . $value['label'] . ': ' . $value['value'];
+				$lines[] = '- ' . $value['label'] . ': ' . $this->indent( $value['value'] );
 			}
 		}
 
@@ -333,6 +335,20 @@ class Email_Renderer {
 		$lines[] = $this->source_footer_line( $vars );
 
 		return implode( "\n", $lines );
+	}
+
+	/**
+	 * Indents the continuation lines of a multi-line value (a Paragraph field, an address)
+	 * so it stays inside its "- Label: value" list item in the plain-text body.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $value The value.
+	 *
+	 * @return string
+	 */
+	private function indent( $value ) {
+		return (string) preg_replace( '/\R/', "\n  ", (string) $value );
 	}
 
 	/**

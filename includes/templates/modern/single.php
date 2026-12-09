@@ -18,16 +18,19 @@ defined( 'ABSPATH' ) || die();
 /** @var array $vars Provided by Email_Renderer::include_template(). */
 $c = $vars['colors'];
 $l = $vars['labels'];
+// Gmail and others drop the <html> element's attributes, so the outer table repeats dir.
+$dir   = is_rtl() ? 'rtl' : 'ltr';
+$align = is_rtl() ? 'right' : 'left';
 ?>
 <!DOCTYPE html>
-<html lang="<?php echo esc_attr( $vars['lang'] ); ?>">
+<html lang="<?php echo esc_attr( $vars['lang'] ); ?>" dir="<?php echo $dir; ?>">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?php echo esc_html( $vars['heading'] ); ?></title>
 </head>
 <body style="margin:0;padding:0;background-color:<?php echo $c['background']; ?>;font-family:Helvetica,Arial,sans-serif;">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:<?php echo $c['background']; ?>;">
+<table role="presentation" dir="<?php echo $dir; ?>" width="100%" cellpadding="0" cellspacing="0" style="background-color:<?php echo $c['background']; ?>;">
 <tr>
 <td align="center" style="padding:24px 16px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background-color:<?php echo $c['secondary']; ?>;border-radius:8px;overflow:hidden;">
@@ -45,16 +48,18 @@ $l = $vars['labels'];
 
 <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;line-height:1.6;color:<?php echo $c['text']; ?>;">
 <tr><td style="padding:2px 0;"><strong><?php echo $l['time_label']; ?></strong> <?php echo esc_html( $vars['meta']['time'] ); ?></td></tr>
+<?php if ( ! empty( $vars['meta']['page'] ) ) : ?>
 <tr><td style="padding:2px 0;"><strong><?php echo $l['page_label']; ?></strong> <?php echo (int) $vars['meta']['page']; ?></td></tr>
+<?php endif; ?>
 </table>
 
 <p style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></p>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
 <tr>
-<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>
-<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['message']; ?></th>
+<th scope="col" align="<?php echo $align; ?>" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>
+<th scope="col" align="<?php echo $align; ?>" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['message']; ?></th>
 <?php if ( ! empty( $vars['show_entered'] ) ) : ?>
-<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['entered']; ?></th>
+<th scope="col" align="<?php echo $align; ?>" width="30%" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['entered']; ?></th>
 <?php endif; ?>
 </tr>
 <?php foreach ( $vars['failed_fields'] as $field ) : ?>
@@ -72,8 +77,8 @@ $l = $vars['labels'];
 <p style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['submitted_values']; ?></p>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
 <tr>
-<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>
-<th scope="col" align="left" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['value']; ?></th>
+<th scope="col" align="<?php echo $align; ?>" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>
+<th scope="col" align="<?php echo $align; ?>" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['value']; ?></th>
 </tr>
 	<?php foreach ( $vars['submitted_values'] as $value ) : ?>
 <tr>

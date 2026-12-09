@@ -432,8 +432,9 @@ class Alert_Dispatcher {
 				(int) $event['form_id']
 			),
 			'meta'             => array(
-				'time' => wp_date( 'Y-m-d H:i:s T', $event['time'] ),
-				'page' => (int) $event['page'],
+				'time' => $this->format_time( $event['time'] ),
+				// 0 hides the "Page:" line: on a single-page form it's always 1 and says nothing.
+				'page' => $this->form_has_pages( $event['form_id'] ) ? (int) $event['page'] : 0,
 			),
 			'failed_fields'    => $failed_fields,
 			// Only values for fields that didn't fail; failed fields carry their own 'value'.
@@ -563,8 +564,8 @@ class Alert_Dispatcher {
 				(int) $first['form_id']
 			),
 			'verdict'      => $verdict,
-			'period_start' => wp_date( 'Y-m-d H:i:s T', $period[0] ),
-			'period_end'   => wp_date( 'Y-m-d H:i:s T', $period[1] ),
+			'period_start' => $this->format_time( $period[0] ),
+			'period_end'   => $this->format_time( $period[1] ),
 			'fields'       => $fields,
 			'edit_url'     => $edit_url,
 			'preview_url'  => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $first['form_id'],
@@ -594,6 +595,36 @@ class Alert_Dispatcher {
 			'html' => $renderer->render( 'digest', $vars ),
 			'text' => $renderer->render_text( 'digest', $vars ),
 		);
+	}
+
+	/**
+	 * Formats a timestamp for an alert email with the site's own date and time formats
+	 * (Settings > General), the way the rest of wp-admin and Gravity Forms show dates.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param int $timestamp Unix timestamp.
+	 *
+	 * @return string
+	 */
+	private function format_time( $timestamp ) {
+		return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
+	}
+
+	/**
+	 * Returns whether a form has more than one page, so single-page alerts can leave out
+	 * the "Page:" line.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param int $form_id The form ID.
+	 *
+	 * @return bool
+	 */
+	private function form_has_pages( $form_id ) {
+		$form = $form_id ? \GFAPI::get_form( $form_id ) : false;
+
+		return is_array( $form ) && \GFCommon::has_pages( $form );
 	}
 
 	/**

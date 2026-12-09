@@ -910,6 +910,24 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A single-page form's alert leaves out "Page:" (always 1), and a multi-line submitted
+	 * value stays indented inside its list item in the plain-text body.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_single_email_omits_page_and_indents_multiline_values() {
+		list( $event, $alert )     = $this->sample_single_event();
+		$event['submitted_values'] = array(
+			array( 'id' => '7', 'label' => 'Message', 'value' => "First line\r\nSecond line" ),
+		);
+		$body                      = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringNotContainsString( 'Page:', $body['text'] );
+		$this->assertStringNotContainsString( 'Page:', $body['html'] );
+		$this->assertStringContainsString( "- Message: First line\n  Second line", $body['text'] );
+	}
+
+	/**
 	 * A failed field's submitted value should sit next to its error, other values in their
 	 * own list, and the email should link to the form editor and preview, not the entries
 	 * list (a failed submission never creates an entry).
