@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T16:14:50+00:00\n"
+"POT-Creation-Date: 2026-12-09T16:15:34+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -621,7 +621,7 @@ msgstr ""
 #. translators: %s: how often alerts are sent, e.g. "every failure, up to 30 alerts every 10 minutes across all forms".
 #. translators: %s: how often alerts are sent, e.g. "as a periodic digest".
 #: includes/class-alert-dispatcher.php:488
-#: includes/class-alert-dispatcher.php:643
+#: includes/class-alert-dispatcher.php:654
 #, php-format
 msgid "Frequency: %s."
 msgstr ""
@@ -635,7 +635,7 @@ msgid "Page:"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:494
-#: includes/class-alert-dispatcher.php:649
+#: includes/class-alert-dispatcher.php:660
 msgid "Field"
 msgstr ""
 
@@ -652,7 +652,7 @@ msgid "Value"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:498
-#: includes/class-alert-dispatcher.php:650
+#: includes/class-alert-dispatcher.php:661
 msgid "Fields that failed validation:"
 msgstr ""
 
@@ -661,27 +661,27 @@ msgid "Other submitted values:"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:501
-#: includes/class-alert-dispatcher.php:653
+#: includes/class-alert-dispatcher.php:664
 msgid "Edit this form in Gravity Forms"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:502
-#: includes/class-alert-dispatcher.php:654
+#: includes/class-alert-dispatcher.php:665
 msgid "Preview this form"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:503
-#: includes/class-alert-dispatcher.php:655
+#: includes/class-alert-dispatcher.php:666
 msgid "Likely cause"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:504
-#: includes/class-alert-dispatcher.php:656
+#: includes/class-alert-dispatcher.php:667
 msgid "Turn off alerts for this form"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:505
-#: includes/class-alert-dispatcher.php:657
+#: includes/class-alert-dispatcher.php:668
 msgid "Change frequency for all forms"
 msgstr ""
 
@@ -711,108 +711,112 @@ msgstr ""
 msgid "Real alerts aren't being sent yet"
 msgstr ""
 
-#. translators: 1: number of failures listed below, 2: number that arrived after the digest was full.
-#: includes/class-alert-dispatcher.php:582
+#. translators: 1: number of submissions with details, 2: one or more field labels, e.g. "Email" or "Email and Phone".
+#: includes/class-alert-dispatcher.php:596
 #, php-format
-msgid "Details below cover %1$d of them; %2$d more arrived after the digest was full."
-msgid_plural "Details below cover %1$d of them; %2$d more arrived after the digest was full."
+msgid "All %1$d detailed submissions failed on %2$s."
+msgstr ""
+
+#. translators: 1: number of submissions, 2: one or more field labels, e.g. "Email" or "Email and Phone".
+#: includes/class-alert-dispatcher.php:603
+#, php-format
+msgid "All %1$d submissions failed on %2$s."
+msgstr ""
+
+#. translators: 1: number of failures, 2: form title (linked in HTML), 3: form ID, 4: number of failures with details below.
+#: includes/class-alert-dispatcher.php:613
+#, php-format
+msgid "%1$d submission of %2$s (form #%3$d) failed validation; details cover the first %4$d."
+msgid_plural "%1$d submissions of %2$s (form #%3$d) failed validation; details cover the first %4$d."
 msgstr[0] ""
 msgstr[1] ""
 
-#. translators: %s: one or more field labels, e.g. "Email" or "Email and Phone".
-#: includes/class-alert-dispatcher.php:597
-#, php-format
-msgid "Every listed submission failed on %s."
-msgstr ""
-
-#. translators: %s: site name.
-#: includes/class-alert-dispatcher.php:614
-#, php-format
-msgid "Validation digest for %s"
-msgstr ""
-
-#. translators: 1: number of failures, 2: linked form title, 3: form ID.
-#. translators: 1: number of failures, 2: form title, 3: form ID.
-#: includes/class-alert-dispatcher.php:619
-#: includes/class-alert-dispatcher.php:626
+#. translators: 1: number of failures, 2: form title (linked in HTML), 3: form ID.
+#: includes/class-alert-dispatcher.php:615
 #, php-format
 msgid "%1$d submission of %2$s (form #%3$d) failed validation."
 msgid_plural "%1$d submissions of %2$s (form #%3$d) failed validation."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/class-alert-dispatcher.php:647
+#. translators: %s: site name.
+#: includes/class-alert-dispatcher.php:630
+#, php-format
+msgid "Validation digest for %s"
+msgstr ""
+
+#: includes/class-alert-dispatcher.php:658
 msgid "Period:"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:648
+#: includes/class-alert-dispatcher.php:659
 msgid "to"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:651
+#: includes/class-alert-dispatcher.php:662
 msgid "Failures"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:652
+#: includes/class-alert-dispatcher.php:663
 msgid "Most Recent Error"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:659
+#: includes/class-alert-dispatcher.php:670
 msgid "Last submitted from:"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:660
+#: includes/class-alert-dispatcher.php:671
 msgid "Last IP address:"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:661
+#: includes/class-alert-dispatcher.php:672
 msgid "Most recently submitted via the Gravity Forms API."
 msgstr ""
 
 #. translators: %s: field label.
-#: includes/class-alert-dispatcher.php:763
+#: includes/class-alert-dispatcher.php:774
 #, php-format
 msgid "No Duplicates is turned on for %s, so each value can only be submitted once. If it should accept repeats, turn it off in the field settings under Rules."
 msgstr ""
 
 #. translators: %s: field label.
-#: includes/class-alert-dispatcher.php:767
+#: includes/class-alert-dispatcher.php:778
 #, php-format
 msgid "No Duplicates on %s"
 msgstr ""
 
 #. translators: %s: payment field label.
-#: includes/class-alert-dispatcher.php:773
+#: includes/class-alert-dispatcher.php:784
 #, php-format
 msgid "Payment field: if %s keeps failing, check that your payment gateway is in live mode and review its logs."
 msgstr ""
 
 #. translators: %s: payment field label.
-#: includes/class-alert-dispatcher.php:777
+#: includes/class-alert-dispatcher.php:788
 #, php-format
 msgid "Payment field %s"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:781
+#: includes/class-alert-dispatcher.php:792
 msgid "No field was flagged. Another plugin or a form-level rule probably blocked this submission."
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:782
+#: includes/class-alert-dispatcher.php:793
 msgid "No field flagged"
 msgstr ""
 
 #. translators: 1: one or more field labels, e.g. "Email" or "Email and Phone", 2: number of failures (at least 2).
-#: includes/class-alert-dispatcher.php:791
+#: includes/class-alert-dispatcher.php:802
 #, php-format
 msgid "%1$s failed all %2$d times since the last alert."
 msgstr ""
 
 #. translators: 1: one or more field labels, 2: number of failures.
-#: includes/class-alert-dispatcher.php:797
+#: includes/class-alert-dispatcher.php:808
 #, php-format
 msgid "%1$s failed %2$d times"
 msgstr ""
 
-#: includes/class-alert-dispatcher.php:1084
+#: includes/class-alert-dispatcher.php:1095
 msgid "WordPress refused this webhook URL because it points to a local or private network address, or uses a blocked port."
 msgstr ""

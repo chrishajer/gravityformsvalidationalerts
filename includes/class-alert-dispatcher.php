@@ -577,12 +577,8 @@ class Alert_Dispatcher {
 		// The headline counts every failure, including ones past the digest's size limit.
 		$total = $listed + $overflow;
 
-		$overflow_notice = $overflow > 0 ? sprintf(
-			/* translators: 1: number of failures listed below, 2: number that arrived after the digest was full. */
-			esc_html( _n( 'Details below cover %1$d of them; %2$d more arrived after the digest was full.', 'Details below cover %1$d of them; %2$d more arrived after the digest was full.', $overflow, 'gravityformsvalidationalerts' ) ),
-			$listed,
-			$overflow
-		) : '';
+		// The intro says how many of the failures have details, so no separate notice.
+		$overflow_notice = '';
 
 		// A field that failed on every submission is the strongest sign the form itself is
 		// broken (a No Duplicates product, a gateway in test mode), so say it outright.
@@ -592,11 +588,31 @@ class Alert_Dispatcher {
 				$every_time[] = $field['label'];
 			}
 		}
-		$verdict = $every_time ? sprintf(
-			/* translators: %s: one or more field labels, e.g. "Email" or "Email and Phone". */
-			__( 'Every listed submission failed on %s.', 'gravityformsvalidationalerts' ),
-			wp_sprintf( '%l', $every_time )
-		) : '';
+		if ( ! $every_time ) {
+			$verdict = '';
+		} elseif ( $overflow > 0 ) {
+			$verdict = sprintf(
+				/* translators: 1: number of submissions with details, 2: one or more field labels, e.g. "Email" or "Email and Phone". */
+				__( 'All %1$d detailed submissions failed on %2$s.', 'gravityformsvalidationalerts' ),
+				$listed,
+				wp_sprintf( '%l', $every_time )
+			);
+		} else {
+			$verdict = sprintf(
+				/* translators: 1: number of submissions, 2: one or more field labels, e.g. "Email" or "Email and Phone". */
+				__( 'All %1$d submissions failed on %2$s.', 'gravityformsvalidationalerts' ),
+				$listed,
+				wp_sprintf( '%l', $every_time )
+			);
+		}
+
+		// Past the digest's size limit, the headline still counts every failure and says
+		// how many have details below.
+		$intro_format = $overflow > 0
+			/* translators: 1: number of failures, 2: form title (linked in HTML), 3: form ID, 4: number of failures with details below. */
+			? _n( '%1$d submission of %2$s (form #%3$d) failed validation; details cover the first %4$d.', '%1$d submissions of %2$s (form #%3$d) failed validation; details cover the first %4$d.', $total, 'gravityformsvalidationalerts' )
+			/* translators: 1: number of failures, 2: form title (linked in HTML), 3: form ID. */
+			: _n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', $total, 'gravityformsvalidationalerts' );
 
 		$digest_causes = $this->describe_causes( $this->collect_hints( $events ) );
 
@@ -615,22 +631,17 @@ class Alert_Dispatcher {
 				wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES )
 			),
 			'intro_html'    => sprintf(
-				/* translators: 1: number of failures, 2: linked form title, 3: form ID. */
-				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', $total, 'gravityformsvalidationalerts' ),
+				$intro_format,
 				$total,
 				'<a href="' . esc_url( $edit_url ) . '" style="color:' . $colors['primary'] . ';">' . esc_html( $first['form_title'] ) . '</a>',
-				(int) $first['form_id']
+				(int) $first['form_id'],
+				$listed
 			),
-			'intro_text'    => sprintf(
-				/* translators: 1: number of failures, 2: form title, 3: form ID. */
-				_n( '%1$d submission of %2$s (form #%3$d) failed validation.', '%1$d submissions of %2$s (form #%3$d) failed validation.', $total, 'gravityformsvalidationalerts' ),
-				$total,
-				$first['form_title'],
-				(int) $first['form_id']
-			),
+			'intro_text'    => sprintf( $intro_format, $total, $first['form_title'], (int) $first['form_id'], $listed ),
 			'verdict'       => $verdict,
 			'likely_causes' => $digest_causes['lines'],
-			'preheader'     => $verdict ? $verdict : ( $digest_causes['lines'] ? $digest_causes['lines'][0] : '' ),
+			// The cause leads, as in a single alert; the verdict is the evidence after it.
+			'preheader'     => $digest_causes['lines'] ? $digest_causes['lines'][0] : $verdict,
 			'period_start'  => $this->format_time( $period[0] ),
 			'period_end'    => $this->format_time( $period[1] ),
 			'fields'        => $fields,

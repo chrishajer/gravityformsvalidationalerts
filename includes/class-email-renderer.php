@@ -329,13 +329,14 @@ class Email_Renderer {
 	 */
 	private function build_digest_text( $vars ) {
 		$lines  = array( $vars['intro_text'] );
-		$causes = array_filter( array_merge( array( $vars['verdict'] ), isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) );
+		$causes = array_filter( array_merge( isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array(), array( $vars['verdict'] ) ) );
 		if ( $causes ) {
 			$lines[] = '';
 			$lines[] = $vars['labels']['likely_cause'] . ':';
 			foreach ( $causes as $cause ) {
 				$lines[] = '- ' . $cause;
 			}
+			$lines[] = '';
 		}
 		if ( ! empty( $vars['labels']['overflow_notice'] ) ) {
 			$lines[] = $vars['labels']['overflow_notice'];

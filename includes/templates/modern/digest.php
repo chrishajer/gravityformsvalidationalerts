@@ -45,9 +45,9 @@ $align = is_rtl() ? 'right' : 'left';
 <tr>
 <td style="padding:24px;">
 <?php
-// Same order as a single alert: the verdict and likely causes lead, in a box with a
-// danger-color border; the overflow count follows in plain text.
-$causes     = array_filter( array_map( 'esc_html', array_merge( array( $vars['verdict'] ), isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) ) );
+// Same order as a single alert: the likely cause leads, then the verdict as evidence,
+// in a box with a danger-color border.
+$causes     = array_filter( array_map( 'esc_html', array_merge( isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array(), array( $vars['verdict'] ) ) ) );
 $box_margin = 8;
 ?>
 <p style="margin:0 0 <?php echo $causes ? 12 : 4; ?>px;font-size:16px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $vars['intro_html']; ?></p>

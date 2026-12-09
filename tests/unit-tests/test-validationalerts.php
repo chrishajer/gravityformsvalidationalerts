@@ -1098,7 +1098,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$period = array( $event['time'] - 60, $event['time'] );
 		$body   = $method->invoke( $this->addon->dispatcher(), $event, $events, $fields, $period, 0, array( 'type' => 'digest' ) );
 
-		$this->assertStringContainsString( 'Every listed submission failed on Email.', $body['text'] );
+		$this->assertStringContainsString( 'All 3 submissions failed on Email.', $body['text'] );
 	}
 
 	/**
@@ -1792,8 +1792,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
 
 		$this->assertStringContainsString( 'Validation failure digest: 5 failures for Contact', $sent->subject );
-		$this->assertStringContainsString( '5 submissions of Contact (form #12) failed validation.', $sent->body );
-		$this->assertStringContainsString( 'Details below cover 2 of them; 3 more arrived after the digest was full.', $sent->body );
+		$this->assertStringContainsString( '5 submissions of Contact (form #12) failed validation; details cover the first 2.', $sent->body );
 	}
 
 	/**
