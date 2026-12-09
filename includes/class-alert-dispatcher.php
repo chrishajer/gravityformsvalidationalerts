@@ -95,7 +95,7 @@ class Alert_Dispatcher {
 
 			return array(
 				'status'  => 'dropped',
-				'message' => esc_html__( 'wp_mail() reported failure; check your site\'s mail configuration.', 'gravityformsvalidationalerts' ),
+				'message' => esc_html__( 'WordPress couldn\'t send the email. Check your site\'s mail or SMTP plugin settings.', 'gravityformsvalidationalerts' ),
 			);
 		}
 
@@ -531,7 +531,7 @@ class Alert_Dispatcher {
 		}
 		$verdict = $every_time ? sprintf(
 			/* translators: %s: one or more field labels, e.g. "Email" or "Email and Phone". */
-			__( 'Every submission in this digest failed on %s.', 'gravityformsvalidationalerts' ),
+			__( 'Every recorded submission failed on %s.', 'gravityformsvalidationalerts' ),
 			wp_sprintf( '%l', $every_time )
 		) : '';
 
@@ -608,7 +608,15 @@ class Alert_Dispatcher {
 	 * @return string
 	 */
 	private function format_time( $timestamp ) {
-		return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp );
+		$format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
+
+		// Alerts are often read in another timezone, so name the site's own unless the
+		// site's time format already does (e, T, O, or P, not backslash-escaped).
+		if ( ! preg_match( '/(?<!\\\\)[eTOP]/', get_option( 'time_format' ) ) ) {
+			$format .= ' T';
+		}
+
+		return wp_date( $format, $timestamp );
 	}
 
 	/**

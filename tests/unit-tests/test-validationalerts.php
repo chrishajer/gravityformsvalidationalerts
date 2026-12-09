@@ -765,7 +765,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	/**
 	 * @since 0.1.0-alpha.1
 	 */
-	public function test_webhook_service_notice_names_the_filter_and_links_to_docs() {
+	public function test_webhook_service_notice_names_the_service_and_filter() {
 		$method = new ReflectionMethod( $this->addon, 'get_webhook_service_notice_markup' );
 		if ( PHP_VERSION_ID < 80100 ) {
 			$method->setAccessible( true );
@@ -775,7 +775,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'Discord', $html );
 		$this->assertStringContainsString( 'gform_validationalerts_webhook_payload', $html );
-		$this->assertStringContainsString( 'href="https://labs.gravity.com/downloads/validation-alerts/#developer-hooks"', $html );
+		$this->assertStringNotContainsString( 'href=', $html, 'No link until the add-on has a published docs page.' );
 	}
 
 	/**
@@ -1024,7 +1024,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$period = array( $event['time'] - 60, $event['time'] );
 		$body   = $method->invoke( $this->addon->dispatcher(), $event, $events, $fields, $period, 0, array( 'type' => 'digest' ) );
 
-		$this->assertStringContainsString( 'Every submission in this digest failed on Email.', $body['text'] );
+		$this->assertStringContainsString( 'Every recorded submission failed on Email.', $body['text'] );
 	}
 
 	/**

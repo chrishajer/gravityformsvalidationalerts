@@ -320,7 +320,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'type'                => 'text',
 						'class'               => 'medium',
 						'default_value'       => get_option( 'admin_email' ),
-						'placeholder'         => esc_attr__( 'you@example.com, someone@gmail.com, test@mailinator.com', 'gravityformsvalidationalerts' ),
+						'placeholder'         => esc_attr__( 'you@example.com, team@example.com', 'gravityformsvalidationalerts' ),
 						'description'         => esc_html__( 'Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ),
 						'validation_callback' => array( $this, 'validate_email_recipients' ),
 						'dependency'          => array(
@@ -652,7 +652,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			),
 			array(
 				'title'       => esc_html__( 'Validation Alerts by Default', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Applies to new forms, and any form that hasn\'t had its own Validation Alerts setting saved yet. Saving a value on a form\'s own Validation Alerts tab locks that form to its own setting from then on, regardless of changes made here.', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Applies to new forms and to forms set to "Use the global default" on their own Validation Alerts tab. A form set to Enabled or Disabled there keeps that setting.', 'gravityformsvalidationalerts' ),
 				'fields'      => array(
 					array(
 						'name'          => 'default_enabled',
@@ -964,12 +964,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		if ( null !== $webhook_url ) {
 			$html .= ' ' . sprintf(
-				// Translators: 1. Filter name "gform_validationalerts_webhook_payload", 2. Filter name "gform_validationalerts_webhook_args", 3. Opening link tag to the filter documentation, 4. Closing link tag.
-				esc_html__( 'If the endpoint expects something other than this plugin\'s default JSON payload, reshape it with the %1$s or %2$s filter. See %3$sthe filter documentation%4$s for examples.', 'gravityformsvalidationalerts' ),
+				// Translators: 1. Filter name "gform_validationalerts_webhook_payload", 2. Filter name "gform_validationalerts_webhook_args".
+				esc_html__( 'If the endpoint expects something other than this plugin\'s default JSON payload, reshape it with the %1$s or %2$s filter.', 'gravityformsvalidationalerts' ),
 				'<code>gform_validationalerts_webhook_payload</code>',
-				'<code>gform_validationalerts_webhook_args</code>',
-				'<a href="' . esc_url( $this->get_filter_docs_url() ) . '" target="_blank" rel="noopener noreferrer">',
-				$this->get_new_tab_link_close()
+				'<code>gform_validationalerts_webhook_args</code>'
 			);
 		}
 
@@ -1088,7 +1086,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'label'               => esc_html__( 'Email Recipient(s)', 'gravityformsvalidationalerts' ),
 				'type'                => 'text',
 				'class'               => 'medium',
-				'placeholder'         => esc_attr__( 'you@example.com, someone@gmail.com, test@mailinator.com', 'gravityformsvalidationalerts' ),
+				'placeholder'         => esc_attr__( 'you@example.com, team@example.com', 'gravityformsvalidationalerts' ),
 				'description'         => esc_html__( 'Separate multiple addresses with commas.', 'gravityformsvalidationalerts' ),
 				'feedback_callback'   => array( $this, 'is_valid_email_list' ),
 				'validation_callback' => array( $this, 'validate_email_recipients' ),
@@ -1438,7 +1436,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				array(
 					'name'       => 'ip_warning',
 					'type'       => 'html',
-					'html'       => '<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. If your site is behind a proxy, load balancer, or CDN such as Cloudflare, it may be the proxy\'s address instead of the visitor\'s. The add-on\'s README explains how a developer can correct it.', 'gravityformsvalidationalerts' ) . '</span></div>',
+					'html'       => '<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. If your site is behind a proxy, load balancer, or CDN such as Cloudflare, it may be the proxy\'s address instead of the visitor\'s. A developer can correct it with the gform_validationalerts_event filter.', 'gravityformsvalidationalerts' ) . '</span></div>',
 					'dependency' => array(
 						'live'   => true,
 						'fields' => array(
@@ -1860,21 +1858,6 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Best-guess link to the filter documentation. labs.gravity.com doesn't have a
-	 * published page for this add-on yet, and no Labs add-on's live page currently
-	 * documents filter usage in any depth — the README's own "Developer hooks" section
-	 * (which this anchor targets) is what's actually ready today. Update this once the
-	 * real page and anchor exist.
-	 *
-	 * @since 0.1.0-alpha.1
-	 *
-	 * @return string
-	 */
-	private function get_filter_docs_url() {
-		return 'https://labs.gravity.com/downloads/validation-alerts/#developer-hooks';
-	}
-
-	/**
 	 * Renders a notice pointing to the right reshaping filter when a webhook URL field's
 	 * current value matches a known chat/notification service, so someone whose test
 	 * alert fails (or whose message arrives malformed, e.g. ntfy accepting raw JSON as a
@@ -1893,29 +1876,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 			return '';
 		}
 
-		$service  = $this->get_known_webhook_services()[ $slug ];
-		$docs_url = $this->get_filter_docs_url();
+		$service = $this->get_known_webhook_services()[ $slug ];
 
 		return '<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">' . sprintf(
-			// Translators: 1. Service name (e.g. "Discord"), 2. Filter name, 3. Opening link tag to the filter documentation, 4. Closing link tag.
-			esc_html__( '%1$s expects its own message format and will reject this plugin\'s default JSON payload. Use the %2$s filter to reshape it. See %3$sthe filter documentation%4$s for ready-to-use examples.', 'gravityformsvalidationalerts' ),
+			// Translators: 1. Service name (e.g. "Discord"), 2. Filter name.
+			esc_html__( '%1$s expects its own message format and will reject this plugin\'s default JSON payload. Use the %2$s filter to reshape it.', 'gravityformsvalidationalerts' ),
 			esc_html( $service['label'] ),
-			'<code>' . esc_html( $service['filter'] ) . '</code>',
-			sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer">', esc_url( $docs_url ) ),
-			$this->get_new_tab_link_close()
+			'<code>' . esc_html( $service['filter'] ) . '</code>'
 		) . '</span></div>';
-	}
-
-	/**
-	 * Returns the closing tag for a link that opens in a new tab, with screen reader text
-	 * saying so.
-	 *
-	 * @since 0.1.0-alpha.1
-	 *
-	 * @return string HTML.
-	 */
-	private function get_new_tab_link_close() {
-		return '<span class="screen-reader-text"> ' . esc_html__( '(opens in a new tab)', 'gravityformsvalidationalerts' ) . '</span></a>';
 	}
 
 	/**
