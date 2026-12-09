@@ -1114,12 +1114,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$email_fields[] = array(
 				'name'       => 'email_disabled_notice',
 				'type'       => 'html',
-				'html'       => '<div class="alert warning">' . sprintf(
+				'html'       => '<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">' . sprintf(
 					// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
 					esc_html__( 'Email alerts are turned off globally. Enable them on the %1$sdefault settings%2$s page to turn this toggle on and configure a recipient.', 'gravityformsvalidationalerts' ),
 					sprintf( '<a href="%s">', $settings_url ),
 					'</a>'
-				) . '</div>',
+				) . '</span></div>',
 				'dependency' => $enabled_only_dep,
 			);
 			$email_fields   = array_merge(
@@ -1263,12 +1263,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$webhook_fields[] = array(
 				'name'       => 'webhook_disabled_notice',
 				'type'       => 'html',
-				'html'       => '<div class="alert warning">' . sprintf(
+				'html'       => '<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">' . sprintf(
 					// Translators: 1. Opening link tag to the Validation Alerts default settings page, 2. Closing link tag.
 					esc_html__( 'Webhook alerts are turned off globally. Enable them on the %1$sdefault settings%2$s page to turn this toggle on and configure a URL.', 'gravityformsvalidationalerts' ),
 					sprintf( '<a href="%s">', $settings_url ),
 					'</a>'
-				) . '</div>',
+				) . '</span></div>',
 				'dependency' => $enabled_only_dep,
 			);
 			$webhook_fields   = array_merge(
@@ -1311,7 +1311,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$value_fields[] = array(
 				'name'       => 'pii_warning',
 				'type'       => 'html',
-				'html'       => '<div class="alert warning">' . esc_html__( 'Warning: submitted values may contain personal or sensitive information (PII). Values are sent in plain text to the alert email recipients and webhook destination. Only select fields you are certain are safe to transmit and store.', 'gravityformsvalidationalerts' ) . '</div>',
+				'html'       => '<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">' . esc_html__( 'Warning: submitted values may contain personal or sensitive information (PII). Values are sent in plain text to the alert email recipients and webhook destination. Only select fields you are certain are safe to transmit and store.', 'gravityformsvalidationalerts' ) . '</span></div>',
 				'dependency' => array(
 					'live'   => true,
 					'fields' => array(
@@ -1429,7 +1429,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				array(
 					'name'       => 'ip_warning',
 					'type'       => 'html',
-					'html'       => '<div class="alert warning">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. If your site is behind a proxy, load balancer, or CDN such as Cloudflare, it may be the proxy\'s address instead of the visitor\'s. The add-on\'s README explains how a developer can correct it.', 'gravityformsvalidationalerts' ) . '</div>',
+					'html'       => '<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">' . esc_html__( 'Warning: the IP address is sent in plain text to the alert email recipients and webhook destination. If your site is behind a proxy, load balancer, or CDN such as Cloudflare, it may be the proxy\'s address instead of the visitor\'s. The add-on\'s README explains how a developer can correct it.', 'gravityformsvalidationalerts' ) . '</span></div>',
 					'dependency' => array(
 						'live'   => true,
 						'fields' => array(
@@ -1887,14 +1887,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$service  = $this->get_known_webhook_services()[ $slug ];
 		$docs_url = $this->get_filter_docs_url();
 
-		return '<div class="alert warning">' . sprintf(
+		return '<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">' . sprintf(
 			// Translators: 1. Service name (e.g. "Discord"), 2. Filter name, 3. Opening link tag to the filter documentation, 4. Closing link tag.
 			esc_html__( '%1$s expects its own message format and will reject this plugin\'s default JSON payload. Use the %2$s filter to reshape it. See %3$sthe filter documentation%4$s for ready-to-use examples.', 'gravityformsvalidationalerts' ),
 			esc_html( $service['label'] ),
 			'<code>' . esc_html( $service['filter'] ) . '</code>',
 			sprintf( '<a href="%s" target="_blank" rel="noopener noreferrer">', esc_url( $docs_url ) ),
 			$this->get_new_tab_link_close()
-		) . '</div>';
+		) . '</span></div>';
 	}
 
 	/**
