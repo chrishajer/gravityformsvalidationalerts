@@ -1266,7 +1266,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						$this->get_frequency_summary( 'webhook' )
 					)
 				);
-			} elseif ( $this->get_plugin_setting( 'webhook_enabled' ) && '0' !== ( isset( $form_settings['webhook_channel_enabled'] ) ? (string) $form_settings['webhook_channel_enabled'] : '1' ) ) {
+			} elseif ( $this->get_plugin_setting( 'webhook_enabled' ) && '1' === ( isset( $form_settings['webhook_channel_enabled'] ) ? (string) $form_settings['webhook_channel_enabled'] : '1' ) ) {
 				$lines[] = esc_html__( 'No webhook alerts: there\'s no webhook URL for this form.', 'gravityformsvalidationalerts' );
 			}
 
@@ -1752,7 +1752,44 @@ class GF_Validation_Alerts extends \GFAddOn {
 			),
 		);
 
-		return $sections;
+		return $this->default_to_saved_values( $sections, is_array( $form_settings ) ? $form_settings : array() );
+	}
+
+	/**
+	 * Sets each field's and checkbox choice's default to its saved value.
+	 *
+	 * Gravity Forms skips a field whose dependency is unmet when saving, and an unchecked
+	 * toggle posts nothing. It keeps the stored value, but the page drawn after saving a form
+	 * as Disabled shows those hidden toggles at their defaults (on), and the next save would
+	 * store that. Defaulting to the saved value shows them as they were.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $items         Sections, fields or choices.
+	 * @param array $form_settings The form's saved Validation Alerts settings.
+	 *
+	 * @return array
+	 */
+	private function default_to_saved_values( $items, $form_settings ) {
+		foreach ( $items as $key => $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+
+			$name = isset( $item['name'] ) && is_string( $item['name'] ) ? $item['name'] : '';
+
+			if ( '' !== $name && isset( $form_settings[ $name ] ) && ! is_array( $form_settings[ $name ] ) ) {
+				$items[ $key ]['default_value'] = (string) $form_settings[ $name ];
+			}
+
+			foreach ( array( 'fields', 'choices' ) as $children ) {
+				if ( isset( $item[ $children ] ) && is_array( $item[ $children ] ) ) {
+					$items[ $key ][ $children ] = $this->default_to_saved_values( $item[ $children ], $form_settings );
+				}
+			}
+		}
+
+		return $items;
 	}
 
 	/**

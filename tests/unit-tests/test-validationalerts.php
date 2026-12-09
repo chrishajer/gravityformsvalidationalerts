@@ -301,6 +301,38 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Toggles hidden by a Disabled save keep their saved value on the page drawn after the
+	 * save, so enabling the form again doesn't silently turn its channels back on.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_fields_default_to_saved_values() {
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'webhook_enabled' => '1' ) );
+		$form_id = GFAPI::add_form(
+			array(
+				'title'                        => 'Donate',
+				'fields'                       => array(),
+				'gravityformsvalidationalerts' => array( 'enabled' => '0', 'email_channel_enabled' => '0', 'webhook_channel_enabled' => '' ),
+			)
+		);
+
+		$defaults = array();
+		$collect  = function ( $items ) use ( &$collect, &$defaults ) {
+			foreach ( $items as $item ) {
+				if ( isset( $item['name'], $item['default_value'] ) ) {
+					$defaults[ $item['name'] ] = $item['default_value'];
+				}
+				$collect( isset( $item['fields'] ) ? $item['fields'] : array() );
+			}
+		};
+		$collect( $this->addon->form_settings_fields( GFAPI::get_form( $form_id ) ) );
+
+		$this->assertSame( '0', $defaults['email_channel_enabled'] );
+		$this->assertSame( '', $defaults['webhook_channel_enabled'] );
+		$this->assertSame( '0', $defaults['enabled'] );
+	}
+
+	/**
 	 * The form tab's summary line states where this form's alerts go and how often, and
 	 * says when a webhook won't be sent for lack of a URL.
 	 *
