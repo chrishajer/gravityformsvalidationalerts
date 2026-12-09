@@ -990,6 +990,99 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
+	 * Returns how often a channel sends alerts, in words, matching Throttle::get_mode()
+	 * (an unset or unknown mode is Rate limit).
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel The channel: email or webhook.
+	 *
+	 * @return string Plain text.
+	 */
+	public function get_frequency_summary( $channel ) {
+		$mode = $this->get_plugin_setting( $channel . '_throttle_mode' );
+
+		if ( 'immediate' === $mode ) {
+			return sprintf(
+				/* translators: 1: maximum number of alerts, 2: number of minutes. */
+				__( 'every failure, up to %1$d alerts every %2$d minutes across all forms', 'gravityformsvalidationalerts' ),
+				Throttle::IMMEDIATE_CAP,
+				Throttle::IMMEDIATE_WINDOW / MINUTE_IN_SECONDS
+			);
+		}
+
+		if ( 'digest' === $mode ) {
+			return __( 'as a periodic digest', 'gravityformsvalidationalerts' );
+		}
+
+		$cooldown = (int) $this->get_plugin_setting( $channel . '_rate_limit_cooldown' );
+		$minutes  = max( 1, intdiv( $cooldown > 0 ? $cooldown : 300, MINUTE_IN_SECONDS ) );
+
+		return sprintf(
+			/* translators: %d: number of minutes. */
+			_n( 'at most one alert every %d minute', 'at most one alert every %d minutes', $minutes, 'gravityformsvalidationalerts' ),
+			$minutes
+		);
+	}
+
+	/**
+	 * Returns a summary, from the saved settings, of where this form's alerts go and how
+	 * often, so nobody has to combine the global and per-form settings in their head.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array|string $form_settings This form's saved settings ('' if never saved).
+	 * @param array        $form          The form.
+	 *
+	 * @return string HTML.
+	 */
+	private function get_form_status_markup( $form_settings, $form ) {
+		$form_settings = is_array( $form_settings ) ? $form_settings : array();
+		$lines         = array();
+
+		if ( ! $this->is_enabled_for_form( $form_settings ) ) {
+			$type    = 'info';
+			$lines[] = esc_html__( 'Saved settings: this form sends no validation alerts.', 'gravityformsvalidationalerts' );
+		} else {
+			$destinations = $this->resolve_destinations( $form_settings, $form );
+
+			if ( ! empty( $destinations['email_to'] ) ) {
+				$lines[] = esc_html(
+					sprintf(
+						/* translators: 1: email address(es), 2: how often, e.g. "every failure". */
+						__( 'Email to %1$s, %2$s.', 'gravityformsvalidationalerts' ),
+						implode( ', ', $destinations['email_to'] ),
+						$this->get_frequency_summary( 'email' )
+					)
+				);
+			}
+
+			if ( '' !== $destinations['webhook_url'] ) {
+				$lines[] = esc_html(
+					sprintf(
+						/* translators: 1: webhook host name, 2: how often, e.g. "every failure". */
+						__( 'Webhook to %1$s, %2$s.', 'gravityformsvalidationalerts' ),
+						wp_parse_url( $destinations['webhook_url'], PHP_URL_HOST ),
+						$this->get_frequency_summary( 'webhook' )
+					)
+				);
+			} elseif ( $this->get_plugin_setting( 'webhook_enabled' ) && '0' !== ( isset( $form_settings['webhook_channel_enabled'] ) ? (string) $form_settings['webhook_channel_enabled'] : '1' ) ) {
+				$lines[] = esc_html__( 'No webhook alerts: there\'s no webhook URL for this form.', 'gravityformsvalidationalerts' );
+			}
+
+			$type = ( empty( $destinations['email_to'] ) && '' === $destinations['webhook_url'] ) ? 'error' : 'success';
+
+			if ( 'error' === $type ) {
+				array_unshift( $lines, esc_html__( 'Saved settings: this form is enabled, but its alerts have nowhere to go.', 'gravityformsvalidationalerts' ) );
+			} else {
+				array_unshift( $lines, esc_html__( 'Saved settings for this form:', 'gravityformsvalidationalerts' ) );
+			}
+		}
+
+		return sprintf( '<div class="gform-alert gform-alert--%s"><span class="gform-alert__message">%s</span></div>', esc_attr( $type ), implode( '<br>', $lines ) );
+	}
+
+	/**
 	 * Defines form settings fields.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -1022,6 +1115,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 			array(
 				'title'  => esc_html__( 'Validation Alerts', 'gravityformsvalidationalerts' ),
 				'fields' => array(
+					array(
+						'name' => 'form_status',
+						'type' => 'html',
+						'html' => $this->get_form_status_markup( $form_settings, $form ),
+					),
 					array(
 						'name'          => 'enabled',
 						'label'         => esc_html__( 'Enable Validation Alerts for this form', 'gravityformsvalidationalerts' ),

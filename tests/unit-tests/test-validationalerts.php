@@ -240,6 +240,38 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The form tab's summary line states where this form's alerts go and how often, and
+	 * says when a webhook won't be sent for lack of a URL.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_form_status_line_summarizes_destinations() {
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'       => '1',
+				'email_to'            => 'global@example.com',
+				'email_throttle_mode' => 'immediate',
+				'webhook_enabled'     => '1',
+				'webhook_url'         => '',
+			)
+		);
+
+		$method = new ReflectionMethod( $this->addon, 'get_form_status_markup' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$form = array( 'id' => 1, 'title' => 'Contact', 'fields' => array() );
+
+		$on = $method->invoke( $this->addon, array( 'enabled' => '1' ), $form );
+		$this->assertStringContainsString( 'Email to global@example.com, every failure', $on );
+		$this->assertStringContainsString( 'No webhook alerts', $on );
+		$this->assertStringContainsString( 'gform-alert--success', $on );
+
+		$off = $method->invoke( $this->addon, array( 'enabled' => '0' ), $form );
+		$this->assertStringContainsString( 'sends no validation alerts', $off );
+	}
+
+	/**
 	 * When every channel that's on is set to Digest, the form tab says why submitted values
 	 * can't be included instead of dropping the setting without a word.
 	 *
