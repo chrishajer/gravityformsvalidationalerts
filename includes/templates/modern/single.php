@@ -70,7 +70,7 @@ $box_margin = empty( $l['suppressed_notice'] ) ? 16 : 8;
 <?php endif; ?>
 </table>
 
-<p style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></p>
+<h2 style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></h2>
 <?php // Nothing follows this table in a Send Test email, so it needs no bottom margin there. ?>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 <?php echo empty( $vars['submitted_values'] ) && empty( $vars['edit_url'] ) ? 0 : 20; ?>px;font-size:14px;">
 <tr>
@@ -92,7 +92,7 @@ $box_margin = empty( $l['suppressed_notice'] ) ? 16 : 8;
 </table>
 
 <?php if ( ! empty( $vars['submitted_values'] ) ) : ?>
-<p style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['submitted_values']; ?></p>
+<h2 style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['submitted_values']; ?></h2>
 <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
 <tr>
 <th scope="col" align="<?php echo $align; ?>" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>

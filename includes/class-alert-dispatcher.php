@@ -563,9 +563,10 @@ class Alert_Dispatcher {
 		$total    = count( $events );
 
 		$overflow_notice = $overflow > 0 ? sprintf(
-			/* translators: %d: number of unrecorded failures. */
-			esc_html( _n( '%d additional failure for this form was not recorded because the digest queue was full.', '%d additional failures for this form were not recorded because the digest queue was full.', $overflow, 'gravityformsvalidationalerts' ) ),
-			$overflow
+			/* translators: 1: number of failures not listed, 2: total failures in this digest. */
+			esc_html( _n( '%1$d more failure isn\'t listed because the digest was full (%2$d in total).', '%1$d more failures aren\'t listed because the digest was full (%2$d in total).', $overflow, 'gravityformsvalidationalerts' ) ),
+			$overflow,
+			count( $events ) + $overflow
 		) : '';
 
 		// A field that failed on every submission is the strongest sign the form itself is
