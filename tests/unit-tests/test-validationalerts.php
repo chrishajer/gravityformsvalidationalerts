@@ -689,16 +689,25 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		}
 
 		$cases = array(
-			'gform-alert--error'            => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
-			'only for forms set to Enabled' => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
-			'their own webhook URL'         => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
-			'gform-alert--success'          => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ),
+			'alerts are off'                       => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
+			'no form sends alerts. <a href'        => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
+			'neither a Default Webhook URL nor any' => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
+			'gform-alert--success'                 => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ),
 		);
 
 		foreach ( $cases as $expected => $settings ) {
 			$this->addon->update_plugin_settings( $settings );
 			$this->assertStringContainsString( $expected, $method->invoke( $this->addon ), $expected );
 		}
+
+		// With a form set to Enabled (or with its own webhook URL), those forms do alert.
+		GFAPI::add_form( array( 'title' => 'Donate', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'enabled' => '1', 'webhook_url' => 'https://example.com/hook' ) ) );
+
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
+		$this->assertStringContainsString( 'only for forms set to Enabled', $method->invoke( $this->addon ) );
+
+		$this->addon->update_plugin_settings( array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ) );
+		$this->assertStringContainsString( 'only for forms with their own webhook URL', $method->invoke( $this->addon ) );
 	}
 
 	/**

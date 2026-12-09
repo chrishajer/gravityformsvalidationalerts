@@ -687,23 +687,76 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return string
 	 */
 	private function get_alerts_status_markup() {
+		$forms  = $this->get_own_setting_forms();
+		$status = $this->get_alerts_status( $forms );
+
+		// "Enable Validation Alerts by default" is the last card on the page; link to it.
+		$message = str_replace(
+			esc_html__( 'Enable Validation Alerts by default', 'gravityformsvalidationalerts' ),
+			'<a href="#gform_setting_default_enabled">' . esc_html__( 'Enable Validation Alerts by default', 'gravityformsvalidationalerts' ) . '</a>',
+			esc_html( $status['message'] )
+		);
+
+		return $this->get_status_box( $status['type'], $message . $this->get_own_setting_forms_html( $forms ) );
+	}
+
+	/**
+	 * Works out, from the saved settings, whether any alert can be sent and to which forms.
+	 * "Off" includes the cases where the switches are on but no form qualifies: the
+	 * default is off and no form is set to Enabled, or only webhooks are on and no form
+	 * has a URL.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array|null $forms Forms with their own setting (see get_own_setting_forms()).
+	 *
+	 * @return array { @type string $type Gravity Forms alert type. @type string $message Plain text. }
+	 */
+	public function get_alerts_status( $forms = null ) {
+		$forms           = null === $forms ? $this->get_own_setting_forms() : $forms;
 		$default_enabled = $this->get_plugin_setting( 'default_enabled' );
+		$default_off     = null !== $default_enabled && ! $default_enabled;
+		$webhook_only    = ! $this->get_plugin_setting( 'email_enabled' ) && rgblank( $this->get_plugin_setting( 'webhook_url' ) );
 
 		if ( ! $this->get_plugin_setting( 'email_enabled' ) && ! $this->get_plugin_setting( 'webhook_enabled' ) ) {
-			$type    = 'error';
-			$message = __( 'Saved settings: alerts are off. Turn on email or webhook alerts below to start receiving them.', 'gravityformsvalidationalerts' );
-		} elseif ( null !== $default_enabled && ! $default_enabled ) {
-			$type    = 'notice';
-			$message = __( 'Saved settings: alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on Enable Validation Alerts by default below to cover the rest.', 'gravityformsvalidationalerts' );
-		} elseif ( ! $this->get_plugin_setting( 'email_enabled' ) && rgblank( $this->get_plugin_setting( 'webhook_url' ) ) ) {
-			$type    = 'notice';
-			$message = __( 'Saved settings: alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on email alerts below to cover the rest.', 'gravityformsvalidationalerts' );
-		} else {
-			$type    = 'success';
-			$message = __( 'Saved settings: alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab.', 'gravityformsvalidationalerts' );
+			return array(
+				'type'    => 'error',
+				'message' => __( 'Saved settings: alerts are off. Turn on email or webhook alerts below to start receiving them.', 'gravityformsvalidationalerts' ),
+			);
 		}
 
-		return $this->get_status_box( $type, esc_html( $message ) . $this->get_own_setting_forms_html() );
+		if ( $default_off && empty( $forms['1'] ) ) {
+			return array(
+				'type'    => 'error',
+				'message' => __( 'Saved settings: no form sends alerts. Enable Validation Alerts by default is off, and no form is set to Enabled on its own Validation Alerts tab.', 'gravityformsvalidationalerts' ),
+			);
+		}
+
+		if ( $webhook_only && empty( $forms['webhook'] ) ) {
+			return array(
+				'type'    => 'error',
+				'message' => __( 'Saved settings: no form sends alerts. Only webhook alerts are on, and neither a Default Webhook URL nor any form\'s own webhook URL is set.', 'gravityformsvalidationalerts' ),
+			);
+		}
+
+		if ( $default_off ) {
+			return array(
+				'type'    => 'notice',
+				'message' => __( 'Saved settings: alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on Enable Validation Alerts by default to cover the rest.', 'gravityformsvalidationalerts' ),
+			);
+		}
+
+		if ( $webhook_only ) {
+			return array(
+				'type'    => 'notice',
+				'message' => __( 'Saved settings: alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on email alerts below to cover the rest.', 'gravityformsvalidationalerts' ),
+			);
+		}
+
+		return array(
+			'type'    => 'success',
+			'message' => __( 'Saved settings: alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab.', 'gravityformsvalidationalerts' ),
+		);
 	}
 
 	/**
@@ -749,28 +802,47 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Lists the forms set to Enabled or Disabled on their own Validation Alerts tab, so the
-	 * status line can say which forms ignore "Enable Validation Alerts by default".
+	 * Returns the forms with their own Validation Alerts settings: links to those set to
+	 * Enabled ('1') or Disabled ('0'), and the IDs of forms with their own webhook URL.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @return string HTML, or '' when no form has its own setting.
+	 * @return array
 	 */
-	private function get_own_setting_forms_html() {
+	private function get_own_setting_forms() {
 		$groups = array(
-			'1' => array(),
-			'0' => array(),
+			'1'       => array(),
+			'0'       => array(),
+			'webhook' => array(),
 		);
 
 		foreach ( \GFAPI::get_forms() as $form ) {
 			$enabled = (string) rgars( $form, $this->get_slug() . '/enabled' );
 
-			if ( isset( $groups[ $enabled ] ) ) {
+			if ( '1' === $enabled || '0' === $enabled ) {
 				$url                  = admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=' . $this->get_slug() . '&id=' . (int) $form['id'] );
 				$groups[ $enabled ][] = '<a href="' . esc_url( $url ) . '">' . esc_html( $form['title'] ) . '</a>';
 			}
+
+			if ( ! rgblank( rgars( $form, $this->get_slug() . '/webhook_url' ) ) ) {
+				$groups['webhook'][] = (int) $form['id'];
+			}
 		}
 
+		return $groups;
+	}
+
+	/**
+	 * Lists the forms set to Enabled or Disabled on their own Validation Alerts tab, so the
+	 * status line can say which forms ignore "Enable Validation Alerts by default".
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $groups Forms from get_own_setting_forms().
+	 *
+	 * @return string HTML, or '' when no form has its own setting.
+	 */
+	private function get_own_setting_forms_html( $groups ) {
 		$lines = array();
 		// ponytail: lists every form; cap the list if a site with hundreds of overrides shows up.
 		if ( $groups['1'] ) {
