@@ -1196,7 +1196,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'twicedaily'            => __( 'as a digest twice a day', 'gravityformsvalidationalerts' ),
 				'daily'                 => __( 'as a daily digest', 'gravityformsvalidationalerts' ),
 			);
-			$interval = $this->get_plugin_setting( $channel . '_digest_interval' );
+			$interval = (string) $this->get_plugin_setting( $channel . '_digest_interval' );
 
 			return isset( $digests[ $interval ] ) ? $digests[ $interval ] : __( 'as a periodic digest', 'gravityformsvalidationalerts' );
 		}
