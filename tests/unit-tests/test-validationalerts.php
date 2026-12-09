@@ -1727,6 +1727,32 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * With no likely cause, the subject tag and inbox preview still name what failed. With a
+	 * "failed every time" line, the separate held-back count is dropped (it says the same),
+	 * and the plain text lists the likely cause before anything else, like the HTML.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_subject_falls_back_to_failed_fields_and_count_is_not_repeated() {
+		list( $event, ) = $this->sample_single_event();
+
+		reset_phpmailer_instance();
+		$this->addon->dispatcher()->send_single( $event, array( 'email_to' => array( 'a@example.com' ) ) );
+		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
+
+		$this->assertStringEndsWith( 'Validation failure: Contact ID #12 - Email', $sent->subject );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>Email: Please enter a valid email address\./', $sent->body );
+
+		list( $event, $alert )      = $this->sample_single_event();
+		$alert['suppressed']        = 2;
+		$alert['suppressed_fields'] = array( '3' => 2 );
+		$body                       = $this->build_single_email_body( $event, 2, $alert );
+
+		$this->assertStringContainsString( "Likely cause:\n- Email failed all 3 times since the last alert.", $body['text'] );
+		$this->assertStringNotContainsString( 'more times since the last alert', $body['text'] );
+	}
+
+	/**
 	 * Rate limit mode counts each field's held-back failures and hands them to the next alert.
 	 *
 	 * @since 0.1.0-alpha.1

@@ -53,6 +53,7 @@ $box_margin = empty( $l['suppressed_notice'] ) ? 16 : 8;
 <?php if ( $causes ) : ?>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 <?php echo $box_margin; ?>px;border:1px solid <?php echo $c['danger']; ?>;border-radius:4px;">
 <tr><td style="padding:12px 14px;">
+<h2 style="margin:0 0 6px;font-size:15px;line-height:1.4;font-weight:bold;color:<?php echo $c['danger']; ?>;"><?php echo $l['likely_cause']; ?></h2>
 	<?php foreach ( array_values( $causes ) as $i => $cause ) : ?>
 <p style="margin:0 0 <?php echo count( $causes ) - 1 === $i ? 0 : 6; ?>px;font-size:15px;line-height:1.5;color:<?php echo $c['text_heading']; ?>;"><strong><?php echo $cause; ?></strong></p>
 <?php endforeach; ?>

@@ -267,11 +267,17 @@ class Email_Renderer {
 	 */
 	private function build_single_text( $vars ) {
 		$lines = array( $vars['intro_text'] );
+		// Same order as the HTML: the likely cause, then the held-back count.
+		$causes = isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array();
+		if ( $causes ) {
+			$lines[] = '';
+			$lines[] = $vars['labels']['likely_cause'] . ':';
+			foreach ( $causes as $cause ) {
+				$lines[] = '- ' . $cause;
+			}
+		}
 		if ( ! empty( $vars['labels']['suppressed_notice'] ) ) {
 			$lines[] = $vars['labels']['suppressed_notice'];
-		}
-		foreach ( isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() as $cause ) {
-			$lines[] = $cause;
 		}
 		$lines[] = '';
 		$lines[] = $vars['labels']['time_label'] . ' ' . $vars['meta']['time'];
@@ -322,12 +328,14 @@ class Email_Renderer {
 	 * @return string
 	 */
 	private function build_digest_text( $vars ) {
-		$lines = array( $vars['intro_text'] );
-		if ( ! empty( $vars['verdict'] ) ) {
-			$lines[] = $vars['verdict'];
-		}
-		foreach ( isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() as $cause ) {
-			$lines[] = $cause;
+		$lines  = array( $vars['intro_text'] );
+		$causes = array_filter( array_merge( array( $vars['verdict'] ), isset( $vars['likely_causes'] ) ? (array) $vars['likely_causes'] : array() ) );
+		if ( $causes ) {
+			$lines[] = '';
+			$lines[] = $vars['labels']['likely_cause'] . ':';
+			foreach ( $causes as $cause ) {
+				$lines[] = '- ' . $cause;
+			}
 		}
 		if ( ! empty( $vars['labels']['overflow_notice'] ) ) {
 			$lines[] = $vars['labels']['overflow_notice'];

@@ -401,7 +401,8 @@ class Alert_Dispatcher {
 		$causes        = $this->get_single_causes( $event, $suppressed, isset( $alert['suppressed_fields'] ) ? $alert['suppressed_fields'] : array() );
 		$likely_causes = $causes['lines'];
 
-		$suppressed_notice = $suppressed > 0 ? sprintf(
+		// "Failed all N times since the last alert" already carries the held-back count.
+		$suppressed_notice = $suppressed > 0 && ! $causes['every_time'] ? sprintf(
 			/* translators: %d: number of failures that didn't get their own alert. */
 			esc_html( _n( 'This form also failed validation %d more time since the last alert.', 'This form also failed validation %d more times since the last alert.', $suppressed, 'gravityformsvalidationalerts' ) ),
 			$suppressed
@@ -470,8 +471,8 @@ class Alert_Dispatcher {
 				'page' => $this->form_has_pages( $event['form_id'] ) ? (int) $event['page'] : 0,
 			),
 			'likely_causes'    => $likely_causes,
-			// Inbox preview text: the likely cause when there is one, else the intro.
-			'preheader'        => $likely_causes ? $likely_causes[0] : '',
+			// Inbox preview text: the likely cause, or the first failure when there's none.
+			'preheader'        => $causes['preheader'],
 			'failed_fields'    => $failed_fields,
 			// Only values for fields that didn't fail; failed fields carry their own 'value'.
 			'submitted_values' => $other_values,
@@ -498,6 +499,7 @@ class Alert_Dispatcher {
 				'suppressed_notice'   => $suppressed_notice,
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
+				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
 				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
@@ -637,6 +639,7 @@ class Alert_Dispatcher {
 				'most_recent_message' => esc_html__( 'Most Recent Error', 'gravityformsvalidationalerts' ),
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
+				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
 				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
 				'overflow_notice'     => $overflow_notice,
@@ -682,7 +685,19 @@ class Alert_Dispatcher {
 			}
 		}
 
-		return $this->describe_causes( isset( $event['hints'] ) ? $event['hints'] : array(), $every_time, $suppressed + 1 );
+		$causes = $this->describe_causes( isset( $event['hints'] ) ? $event['hints'] : array(), $every_time, $suppressed + 1 );
+
+		// No likely cause: the subject tag and inbox preview still name what failed, so a
+		// glance tells a one-off typo from something worth opening.
+		$causes['preheader'] = $causes['lines'] ? $causes['lines'][0] : '';
+
+		if ( '' === $causes['tag'] && ! empty( $event['failed_fields'] ) ) {
+			$first               = reset( $event['failed_fields'] );
+			$causes['tag']       = wp_sprintf( '%l', array_slice( array_column( $event['failed_fields'], 'label' ), 0, 3 ) );
+			$causes['preheader'] = $first['label'] . ': ' . $first['message'];
+		}
+
+		return $causes;
 	}
 
 	/**
@@ -719,24 +734,10 @@ class Alert_Dispatcher {
 	private function describe_causes( $hints, $every_time = array(), $count = 0 ) {
 		$lines = array();
 		$tags  = array();
-		$ids   = array_map( 'strval', array_keys( $every_time ) );
+		$ids   = array();
 
-		if ( $every_time ) {
-			$names   = wp_sprintf( '%l', array_values( $every_time ) );
-			$lines[] = sprintf(
-				/* translators: 1: one or more field labels, e.g. "Email" or "Email and Phone", 2: number of failures (at least 2). */
-				__( '%1$s failed all %2$d times since the last alert.', 'gravityformsvalidationalerts' ),
-				$names,
-				$count
-			);
-			$tags[] = sprintf(
-				/* translators: 1: one or more field labels, 2: number of failures. */
-				__( '%1$s failed %2$d times', 'gravityformsvalidationalerts' ),
-				$names,
-				$count
-			);
-		}
-
+		// The field's own setting is the diagnosis, so it leads (and becomes the subject tag
+		// and inbox preview); "failed every time" is supporting evidence after it.
 		foreach ( $hints as $hint ) {
 			if ( isset( $hint['id'] ) ) {
 				$ids[] = (string) $hint['id'];
@@ -760,20 +761,38 @@ class Alert_Dispatcher {
 						$hint['label']
 					);
 					/* translators: %s: payment field label. */
-					$tags[] = sprintf( __( 'payment field %s', 'gravityformsvalidationalerts' ), $hint['label'] );
+					$tags[] = sprintf( __( 'Payment field %s', 'gravityformsvalidationalerts' ), $hint['label'] );
 					break;
 
 				case 'no_field':
 					$lines[] = __( 'No field was flagged. Another plugin or a form-level rule probably blocked this submission.', 'gravityformsvalidationalerts' );
-					$tags[]  = __( 'no field flagged', 'gravityformsvalidationalerts' );
+					$tags[]  = __( 'No field flagged', 'gravityformsvalidationalerts' );
 					break;
 			}
 		}
 
+		if ( $every_time ) {
+			$names   = wp_sprintf( '%l', array_values( $every_time ) );
+			$lines[] = sprintf(
+				/* translators: 1: one or more field labels, e.g. "Email" or "Email and Phone", 2: number of failures (at least 2). */
+				__( '%1$s failed all %2$d times since the last alert.', 'gravityformsvalidationalerts' ),
+				$names,
+				$count
+			);
+			$tags[] = sprintf(
+				/* translators: 1: one or more field labels, 2: number of failures. */
+				__( '%1$s failed %2$d times', 'gravityformsvalidationalerts' ),
+				$names,
+				$count
+			);
+			$ids = array_merge( $ids, array_map( 'strval', array_keys( $every_time ) ) );
+		}
+
 		return array(
-			'lines' => array_values( array_unique( $lines ) ),
-			'tag'   => $tags ? $tags[0] : '',
-			'ids'   => array_values( array_unique( $ids ) ),
+			'lines'      => array_values( array_unique( $lines ) ),
+			'tag'        => $tags ? $tags[0] : '',
+			'ids'        => array_values( array_unique( $ids ) ),
+			'every_time' => ! empty( $every_time ),
 		);
 	}
 
