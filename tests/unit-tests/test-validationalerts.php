@@ -1749,7 +1749,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertStringContainsString( 'Validation failure: Contact ID #12 - No Duplicates on Membership Level', $sent->subject );
 		$this->assertMatchesRegularExpression( '/display:none[^>]*>No Duplicates is turned on for Membership Level/', $sent->body );
-		$this->assertLessThan( strpos( $sent->body, '>Email</td>' ), strpos( $sent->body, '>Membership Level</td>' ), 'The field the cause names comes first.' );
+		$this->assertNotFalse( strpos( $sent->body, '>Email</strong>' ) );
+		$this->assertLessThan( strpos( $sent->body, '>Email</strong>' ), strpos( $sent->body, '>Membership Level</strong>' ), 'The field the cause names comes first.' );
 	}
 
 	/**

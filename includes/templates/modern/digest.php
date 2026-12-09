@@ -67,18 +67,17 @@ $box_margin = 8;
 <p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><strong><?php echo $l['period_label']; ?></strong> <?php echo esc_html( $vars['period_start'] ); ?> <?php echo $l['period_to']; ?> <?php echo esc_html( $vars['period_end'] ); ?></p>
 
 <h2 style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></h2>
-<table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;">
-<tr>
-<th scope="col" align="<?php echo $align; ?>" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['field']; ?></th>
-<th scope="col" align="<?php echo $align; ?>" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failures']; ?></th>
-<th scope="col" align="<?php echo $align; ?>" style="padding:10px 12px;background-color:<?php echo $c['background']; ?>;border-bottom:2px solid <?php echo $c['border']; ?>;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['most_recent_message']; ?></th>
-</tr>
+<?php // One stacked block per field (label and count, then the most recent error): readable at phone width. ?>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 20px;font-size:14px;line-height:1.5;border-top:1px solid <?php echo $c['border']; ?>;">
 <?php foreach ( $vars['fields'] as $field ) : ?>
-<tr>
-<td valign="top" style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['label'] ); ?></td>
-<td valign="top" style="padding:10px 12px;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo (int) $field['count']; ?></td>
-<td valign="top" style="padding:10px 12px;word-break:break-word;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $field['last_message'] ); ?></td>
-</tr>
+<tr><td style="padding:10px 0;word-break:break-word;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;">
+<strong style="color:<?php echo $c['text_heading']; ?>;"><?php echo esc_html( $field['label'] ); ?></strong> &middot;
+	<?php
+	/* translators: %d: number of failures. */
+	echo esc_html( sprintf( _n( '%d failure', '%d failures', (int) $field['count'], 'gravityformsvalidationalerts' ), (int) $field['count'] ) );
+	?>
+<br><?php echo $l['most_recent_message']; ?> <?php echo esc_html( $field['last_message'] ); ?>
+</td></tr>
 <?php endforeach; ?>
 </table>
 

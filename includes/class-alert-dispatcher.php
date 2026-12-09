@@ -660,7 +660,7 @@ class Alert_Dispatcher {
 				'field'               => esc_html__( 'Field', 'gravityformsvalidationalerts' ),
 				'failed_fields_label' => esc_html__( 'Fields that failed validation:', 'gravityformsvalidationalerts' ),
 				'failures'            => esc_html__( 'Failures', 'gravityformsvalidationalerts' ),
-				'most_recent_message' => esc_html__( 'Most Recent Error', 'gravityformsvalidationalerts' ),
+				'most_recent_message' => esc_html__( 'Most recent error:', 'gravityformsvalidationalerts' ),
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
 				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
