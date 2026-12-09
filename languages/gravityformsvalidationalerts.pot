@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T06:27:06+00:00\n"
+"POT-Creation-Date: 2026-12-09T06:27:44+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -186,19 +186,19 @@ msgid "Enable Validation Alerts by default"
 msgstr ""
 
 #: class-gf-validationalerts.php:694
-msgid "Alerts are off. Turn on email or webhook alerts below to start receiving them."
+msgid "Saved settings: alerts are off. Turn on email or webhook alerts below to start receiving them."
 msgstr ""
 
 #: class-gf-validationalerts.php:697
-msgid "Alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on Enable Validation Alerts by default below to cover the rest."
+msgid "Saved settings: alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on Enable Validation Alerts by default below to cover the rest."
 msgstr ""
 
 #: class-gf-validationalerts.php:700
-msgid "Alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on email alerts below to cover the rest."
+msgid "Saved settings: alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on email alerts below to cover the rest."
 msgstr ""
 
 #: class-gf-validationalerts.php:703
-msgid "Alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab."
+msgid "Saved settings: alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab."
 msgstr ""
 
 #: class-gf-validationalerts.php:733

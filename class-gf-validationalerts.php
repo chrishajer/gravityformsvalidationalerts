@@ -279,7 +279,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'name' => 'labs_notice',
 				'type' => 'html',
 				'html' => sprintf(
-					'<div class="gform-alert gform-alert--notice" role="status"><span class="gform-alert__message">%s</span></div>',
+					'<div class="gform-alert gform-alert--info"><span class="gform-alert__message">%s</span></div>',
 					esc_html__( 'This is a Gravity Labs project and is not officially supported.', 'gravityformsvalidationalerts' )
 				),
 			),
@@ -691,16 +691,16 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		if ( ! $this->get_plugin_setting( 'email_enabled' ) && ! $this->get_plugin_setting( 'webhook_enabled' ) ) {
 			$type    = 'error';
-			$message = __( 'Alerts are off. Turn on email or webhook alerts below to start receiving them.', 'gravityformsvalidationalerts' );
+			$message = __( 'Saved settings: alerts are off. Turn on email or webhook alerts below to start receiving them.', 'gravityformsvalidationalerts' );
 		} elseif ( null !== $default_enabled && ! $default_enabled ) {
-			$type    = 'info';
-			$message = __( 'Alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on Enable Validation Alerts by default below to cover the rest.', 'gravityformsvalidationalerts' );
+			$type    = 'notice';
+			$message = __( 'Saved settings: alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on Enable Validation Alerts by default below to cover the rest.', 'gravityformsvalidationalerts' );
 		} elseif ( ! $this->get_plugin_setting( 'email_enabled' ) && rgblank( $this->get_plugin_setting( 'webhook_url' ) ) ) {
-			$type    = 'info';
-			$message = __( 'Alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on email alerts below to cover the rest.', 'gravityformsvalidationalerts' );
+			$type    = 'notice';
+			$message = __( 'Saved settings: alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on email alerts below to cover the rest.', 'gravityformsvalidationalerts' );
 		} else {
 			$type    = 'success';
-			$message = __( 'Alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab.', 'gravityformsvalidationalerts' );
+			$message = __( 'Saved settings: alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab.', 'gravityformsvalidationalerts' );
 		}
 
 		return sprintf( '<div class="gform-alert gform-alert--%s"><span class="gform-alert__message">%s</span></div>', esc_attr( $type ), esc_html( $message ) );
