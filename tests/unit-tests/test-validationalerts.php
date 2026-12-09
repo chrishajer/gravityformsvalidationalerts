@@ -1024,6 +1024,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( "Other submitted values:\n- Name: Jordan\n", $body['text'] );
 		$this->assertStringContainsString( 'page=gf_edit_forms&#038;id=12', $body['html'] );
 		$this->assertStringContainsString( '?gf_page=preview&#038;id=12', $body['html'] );
+		$this->assertStringContainsString( 'subview=gravityformsvalidationalerts&#038;id=12', $body['html'] );
+		$this->assertStringContainsString( 'Frequency: ', $body['text'] );
 		$this->assertStringNotContainsString( 'gf_entries', $body['html'] );
 	}
 

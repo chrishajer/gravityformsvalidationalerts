@@ -103,6 +103,9 @@ $align = is_rtl() ? 'right' : 'left';
 </tr>
 <tr>
 <td style="padding:16px 24px;border-top:1px solid <?php echo $c['border']; ?>;">
+<?php if ( ! empty( $vars['settings_url'] ) ) : ?>
+<p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['frequency'] ); ?> <a href="<?php echo esc_url( $vars['settings_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_alerts']; ?></a></p>
+<?php endif; ?>
 <?php if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) : ?>
 <p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['source_url_label']; ?> <a href="<?php echo esc_url( $vars['source_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['source_url'] ); ?></a></p>
 <?php elseif ( 'api-submit' === $vars['context'] ) : ?>

@@ -442,6 +442,13 @@ class Alert_Dispatcher {
 			'show_entered'     => ! empty( $event['submitted_values'] ),
 			'edit_url'         => $edit_url,
 			'preview_url'      => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $event['form_id'],
+			// Where the recipient can turn this form's alerts down, and how often they come now.
+			'settings_url'     => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $event['form_id'] ),
+			'frequency'        => sprintf(
+				/* translators: %s: how often alerts are sent, e.g. "every failure, up to 30 alerts every 10 minutes across all forms". */
+				__( 'Frequency: %s.', 'gravityformsvalidationalerts' ),
+				$this->addon->get_frequency_summary( 'email' )
+			),
 			'labels'           => array(
 				'time_label'          => esc_html__( 'Time:', 'gravityformsvalidationalerts' ),
 				'page_label'          => esc_html__( 'Page:', 'gravityformsvalidationalerts' ),
@@ -454,6 +461,7 @@ class Alert_Dispatcher {
 				'suppressed_notice'   => $suppressed_notice,
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
+				'change_alerts'       => esc_html__( 'Change alerts for this form', 'gravityformsvalidationalerts' ),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
@@ -469,9 +477,10 @@ class Alert_Dispatcher {
 				__( 'Test alert from %s', 'gravityformsvalidationalerts' ),
 				$site
 			);
-			$vars['intro_text'] = __( 'This is a test. Validation Alerts email reaches this address. A real alert looks like this one, with the form name and the fields that failed validation.', 'gravityformsvalidationalerts' );
-			$vars['intro_html'] = esc_html( $vars['intro_text'] );
-			$vars['edit_url']   = '';
+			$vars['intro_text']   = __( 'This is a test. Validation Alerts email reaches this address. A real alert looks like this one, with the form name and the fields that failed validation.', 'gravityformsvalidationalerts' );
+			$vars['intro_html']   = esc_html( $vars['intro_text'] );
+			$vars['edit_url']     = '';
+			$vars['settings_url'] = '';
 		}
 
 		/**
@@ -569,6 +578,12 @@ class Alert_Dispatcher {
 			'fields'       => $fields,
 			'edit_url'     => $edit_url,
 			'preview_url'  => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $first['form_id'],
+			'settings_url' => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $first['form_id'] ),
+			'frequency'    => sprintf(
+				/* translators: %s: how often alerts are sent, e.g. "as a periodic digest". */
+				__( 'Frequency: %s.', 'gravityformsvalidationalerts' ),
+				$this->addon->get_frequency_summary( 'email' )
+			),
 			'labels'       => array(
 				'period_label'        => esc_html__( 'Period:', 'gravityformsvalidationalerts' ),
 				'period_to'           => esc_html__( 'to', 'gravityformsvalidationalerts' ),
@@ -578,6 +593,7 @@ class Alert_Dispatcher {
 				'most_recent_message' => esc_html__( 'Most Recent Error', 'gravityformsvalidationalerts' ),
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
+				'change_alerts'       => esc_html__( 'Change alerts for this form', 'gravityformsvalidationalerts' ),
 				'overflow_notice'     => $overflow_notice,
 				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'Last IP address:', 'gravityformsvalidationalerts' ),
