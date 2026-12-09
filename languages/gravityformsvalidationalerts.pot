@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-09T06:27:44+00:00\n"
+"POT-Creation-Date: 2026-12-09T06:28:22+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -634,7 +634,7 @@ msgid "Test alert from %s"
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:480
-msgid "This is a test. Validation Alerts email reaches this address. A real alert looks like this one, with the form name and the fields that failed validation."
+msgid "This is a test. Validation Alerts email reaches this address. Real alerts name the form and list the fields that failed validation, like the sample below."
 msgstr ""
 
 #. translators: %d: number of unrecorded failures.

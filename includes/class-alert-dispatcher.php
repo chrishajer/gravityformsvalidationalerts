@@ -477,7 +477,7 @@ class Alert_Dispatcher {
 				__( 'Test alert from %s', 'gravityformsvalidationalerts' ),
 				$site
 			);
-			$vars['intro_text']   = __( 'This is a test. Validation Alerts email reaches this address. A real alert looks like this one, with the form name and the fields that failed validation.', 'gravityformsvalidationalerts' );
+			$vars['intro_text']   = __( 'This is a test. Validation Alerts email reaches this address. Real alerts name the form and list the fields that failed validation, like the sample below.', 'gravityformsvalidationalerts' );
 			$vars['intro_html']   = esc_html( $vars['intro_text'] );
 			$vars['edit_url']     = '';
 			$vars['settings_url'] = '';

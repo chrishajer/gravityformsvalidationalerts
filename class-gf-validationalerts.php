@@ -763,7 +763,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 					}
 
 					button.setAttribute( 'aria-disabled', 'true' );
-					result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-info inline';
+					result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' gform-alert gform-alert--info';
 					result.textContent = <?php echo wp_json_encode( esc_html__( 'Sending…', 'gravityformsvalidationalerts' ) ); ?>;
 
 					var data = new FormData();
@@ -778,11 +778,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 						} )
 						.then( function( response ) {
 							result.innerHTML = response.data && response.data.message ? response.data.message : '';
-							result.className = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice inline ' + ( response.success ? 'notice-success' : 'notice-error' );
+							result.className = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' gform-alert ' + ( response.success ? 'gform-alert--success' : 'gform-alert--error' );
 						} )
 						.catch( function() {
 							result.textContent = <?php echo wp_json_encode( esc_html__( 'Request failed.', 'gravityformsvalidationalerts' ) ); ?>;
-							result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' notice notice-error inline';
+							result.className   = 'gfva-send-test-result ' + <?php echo wp_json_encode( $result_class ); ?> + ' gform-alert gform-alert--error';
 						} )
 						.finally( function() {
 							button.removeAttribute( 'aria-disabled' );
