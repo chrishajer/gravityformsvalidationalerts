@@ -1082,6 +1082,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 				);
 			}
 
+			// The test ignores every on/off setting, so a pass can hide that nothing real
+			// will be sent; say so when that's the case.
+			if ( 'error' === $this->get_alerts_status()['type'] ) {
+				$message .= ' ' . esc_html__( 'Note: with the saved settings, no real alerts are sent yet.', 'gravityformsvalidationalerts' );
+			}
+
 			wp_send_json_success( array( 'message' => $message ) );
 		}
 

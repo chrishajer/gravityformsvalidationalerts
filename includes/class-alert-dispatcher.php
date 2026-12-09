@@ -518,7 +518,10 @@ class Alert_Dispatcher {
 				__( 'Test alert from %s', 'gravityformsvalidationalerts' ),
 				$site
 			);
-			$vars['intro_text']   = __( 'This is a test. Validation Alerts email reaches this address. Real alerts name the form and list the fields that failed validation, like the sample below.', 'gravityformsvalidationalerts' );
+			$vars['intro_text'] = __( 'This is a test. Validation Alerts email reaches this address. Real alerts name the form and list the fields that failed validation, like the sample below.', 'gravityformsvalidationalerts' );
+			if ( 'error' === $this->addon->get_alerts_status()['type'] ) {
+				$vars['intro_text'] .= ' ' . __( 'Note: with the saved settings, no real alerts are sent yet.', 'gravityformsvalidationalerts' );
+			}
 			$vars['intro_html']   = esc_html( $vars['intro_text'] );
 			$vars['edit_url']     = '';
 			$vars['settings_url'] = '';

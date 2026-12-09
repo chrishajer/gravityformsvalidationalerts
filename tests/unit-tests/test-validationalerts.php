@@ -1461,6 +1461,24 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Send Test ignores every on/off setting, so the test email says when the saved settings
+	 * send no real alerts, and stays quiet when they do.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_send_test_email_warns_when_no_real_alerts_are_sent() {
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'webhook_enabled' => '0' ) );
+		reset_phpmailer_instance();
+		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+		$this->assertStringContainsString( 'no real alerts are sent yet', tests_retrieve_phpmailer_instance()->get_sent( 0 )->body );
+
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ) );
+		reset_phpmailer_instance();
+		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+		$this->assertStringNotContainsString( 'no real alerts are sent yet', tests_retrieve_phpmailer_instance()->get_sent( 0 )->body );
+	}
+
+	/**
 	 * Short-circuits wp_safe_remote_post() with a canned 200 response.
 	 *
 	 * @since 0.1.0-alpha.1
