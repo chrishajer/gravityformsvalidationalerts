@@ -2534,9 +2534,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	private function get_failure_hint( $field, $form ) {
 		$label = \GFFormsModel::get_label( $field );
 
-		// Card fields from Gravity Forms and its payment add-ons. ponytail: fixed list, add
-		// a type here when a new gateway add-on ships its own card field.
-		if ( in_array( $field->type, array( 'creditcard', 'stripe_creditcard', 'square_creditcard', 'paypal', 'mollie' ), true ) ) {
+		if ( $this->is_card_field( $field ) ) {
 			return array(
 				'type'  => 'payment',
 				'id'    => (string) $field->id,
@@ -2575,24 +2573,27 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
-	 * Field input types that are never offered, and never included, in submitted values,
-	 * since their value is inherently a secret with no legitimate reason to appear in an
-	 * alert: a Password field's plaintext value, or a Credit Card field (even though GF
-	 * itself keeps raw card data out of the field value under PCI rules, there's no reason
-	 * to ever offer it here).
+	 * Whether a field is a card field from Gravity Forms or one of its payment add-ons.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
-	 * @return string[]
+	 * @param \GF_Field $field The field.
+	 *
+	 * @return bool
 	 */
-	private function get_submitted_values_excluded_input_types() {
-		return array( 'password', 'creditcard' );
+	private function is_card_field( $field ) {
+		// ponytail: fixed list, add a type here when a new gateway add-on ships its own card field.
+		$types = array( 'creditcard', 'stripe_creditcard', 'square_creditcard', 'paypal', 'mollie' );
+
+		return in_array( $field->type, $types, true ) || in_array( $field->get_input_type(), $types, true );
 	}
 
 	/**
-	 * Whether a field is one of the excluded types above. Checked both when building the
-	 * per-field checklist and when actually collecting values, since a value_field_{id}
-	 * setting saved before this exclusion existed (or edited directly) must not re-enable it.
+	 * Whether a field's value is never offered or included in submitted values: a Password
+	 * field's plaintext, or any card field (masked number, brand and cardholder name).
+	 * Checked both when building the per-field checklist and when collecting values, so a
+	 * value_field_{id} setting saved before this exclusion (or edited directly) can't
+	 * re-enable it.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -2601,7 +2602,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 * @return bool
 	 */
 	private function is_excluded_from_submitted_values( $field ) {
-		return in_array( $field->get_input_type(), $this->get_submitted_values_excluded_input_types(), true );
+		return $this->is_card_field( $field ) || 'password' === $field->get_input_type();
 	}
 
 	/**

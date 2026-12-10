@@ -1766,6 +1766,39 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Card fields from payment add-ons (Square, Stripe, etc.) are never offered in the
+	 * submitted-values checklist, and never included even when a saved setting selects them.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_payment_add_on_card_fields_are_excluded_from_submitted_values() {
+		$form_id = 9911;
+		$name    = GF_Fields::create( array( 'type' => 'text', 'id' => 1, 'label' => 'Name', 'formId' => $form_id ) );
+		$square  = GF_Fields::create( array( 'type' => 'square_creditcard', 'id' => 14, 'label' => 'Credit Card', 'formId' => $form_id ) );
+		$stripe  = GF_Fields::create( array( 'type' => 'stripe_creditcard', 'id' => 15, 'label' => 'Card', 'formId' => $form_id ) );
+		$form    = array( 'id' => $form_id, 'title' => 'Join', 'fields' => array( $name, $square, $stripe ) );
+
+		$method = new ReflectionMethod( $this->addon, 'get_value_field_choices' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$choices = wp_list_pluck( $method->invoke( $this->addon, $form ), 'name' );
+
+		$this->assertContains( 'value_field_1', $choices );
+		$this->assertNotContains( 'value_field_14', $choices );
+		$this->assertNotContains( 'value_field_15', $choices );
+
+		$name->failed_validation = true;
+		$event                   = $this->run_build_event(
+			$form,
+			array( 'include_values' => '1', 'value_field_1' => '1', 'value_field_14' => '1', 'value_field_15' => '1' ),
+			array( "is_submit_{$form_id}" => '1', 'input_1' => 'Pat', 'input_14_1' => 'XXXXXXXXXXXX1111', 'input_14_2' => 'Visa', 'input_14_3' => 'Pat Tester' )
+		);
+
+		$this->assertSame( array( 'Name' ), wp_list_pluck( $event['submitted_values'], 'label' ) );
+	}
+
+	/**
 	 * build_event() records email-only hints for failures a form setting likely caused:
 	 * No Duplicates on a field with a value, a payment field, or no field flagged at all.
 	 *
