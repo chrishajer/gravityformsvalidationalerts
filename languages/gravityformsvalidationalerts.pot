@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-11T01:40:07+00:00\n"
+"POT-Creation-Date: 2026-12-11T05:18:27+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -679,11 +679,11 @@ msgstr ""
 msgid "Change frequency for all forms"
 msgstr ""
 
-#. translators: %s: form title.
+#. translators: %s: form title (bold in HTML).
 #: includes/class-alert-dispatcher.php:506
 #: includes/class-alert-dispatcher.php:672
 #, php-format
-msgid "You received this alert because your email address is listed as a Validation Alerts recipient for %s. To stop receiving these alerts, contact this site's administrator."
+msgid "You received this alert because your email address is listed as a Validation Alerts recipient for the %s form. To stop receiving these alerts, contact this site's administrator."
 msgstr ""
 
 #: includes/class-alert-dispatcher.php:509
@@ -823,7 +823,7 @@ msgid "WordPress refused this webhook URL because it points to a local or privat
 msgstr ""
 
 #. translators: %d: number of failures.
-#: includes/templates/modern/digest.php:77
+#: includes/templates/modern/digest.php:78
 #, php-format
 msgid "%d failure"
 msgid_plural "%d failures"

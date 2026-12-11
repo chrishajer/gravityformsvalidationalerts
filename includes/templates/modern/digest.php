@@ -6,7 +6,8 @@
  * holds raw values from Alert_Dispatcher::get_digest_email_body() — this
  * file escapes each one at the point it's echoed, except: 'intro_html'
  * (already a safe, pre-built HTML fragment mixing markup with escaped data),
- * 'labels' (static, translator-controlled strings from __()/esc_html__()),
+ * 'labels' (translator-controlled strings from esc_html__(); recipient_notice adds
+ * the escaped form title in <strong>),
  * and 'colors' (sanitized to valid hex by Alert_Dispatcher::get_email_colors()).
  *
  * @since 0.1.0-alpha.1

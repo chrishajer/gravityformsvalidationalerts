@@ -502,9 +502,9 @@ class Alert_Dispatcher {
 				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
 				'recipient_notice'    => sprintf(
-					/* translators: %s: form title. */
-					esc_html__( 'You received this alert because your email address is listed as a Validation Alerts recipient for %s. To stop receiving these alerts, contact this site\'s administrator.', 'gravityformsvalidationalerts' ),
-					esc_html( $event['form_title'] )
+					/* translators: %s: form title (bold in HTML). */
+					esc_html__( 'You received this alert because your email address is listed as a Validation Alerts recipient for the %s form. To stop receiving these alerts, contact this site\'s administrator.', 'gravityformsvalidationalerts' ),
+					'<strong>' . esc_html( $event['form_title'] ) . '</strong>'
 				),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'IP address:', 'gravityformsvalidationalerts' ),
@@ -668,9 +668,9 @@ class Alert_Dispatcher {
 				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
 				'recipient_notice'    => sprintf(
-					/* translators: %s: form title. */
-					esc_html__( 'You received this alert because your email address is listed as a Validation Alerts recipient for %s. To stop receiving these alerts, contact this site\'s administrator.', 'gravityformsvalidationalerts' ),
-					esc_html( $first['form_title'] )
+					/* translators: %s: form title (bold in HTML). */
+					esc_html__( 'You received this alert because your email address is listed as a Validation Alerts recipient for the %s form. To stop receiving these alerts, contact this site\'s administrator.', 'gravityformsvalidationalerts' ),
+					'<strong>' . esc_html( $first['form_title'] ) . '</strong>'
 				),
 				'overflow_notice'     => $overflow_notice,
 				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
