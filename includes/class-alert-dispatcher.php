@@ -479,7 +479,6 @@ class Alert_Dispatcher {
 			'submitted_values' => $other_values,
 			'show_entered'     => ! empty( $event['submitted_values'] ),
 			'edit_url'         => $edit_url,
-			'preview_url'      => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $event['form_id'],
 			// Where the recipient can turn this form's alerts down, and how often they come now.
 			'settings_url'     => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $event['form_id'] ),
 			'frequency_url'    => admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ),
@@ -499,7 +498,6 @@ class Alert_Dispatcher {
 				'submitted_values'    => esc_html__( 'Other submitted values:', 'gravityformsvalidationalerts' ),
 				'suppressed_notice'   => $suppressed_notice,
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
-				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
 				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
 				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
@@ -646,7 +644,6 @@ class Alert_Dispatcher {
 			'period_end'    => $this->format_time( $period[1] ),
 			'fields'        => $fields,
 			'edit_url'      => $edit_url,
-			'preview_url'   => trailingslashit( site_url() ) . '?gf_page=preview&id=' . (int) $first['form_id'],
 			'settings_url'  => admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=gravityformsvalidationalerts&id=' . (int) $first['form_id'] ),
 			'frequency_url' => admin_url( 'admin.php?page=gf_settings&subview=gravityformsvalidationalerts' ),
 			'frequency'     => sprintf(
@@ -662,7 +659,6 @@ class Alert_Dispatcher {
 				'failures'            => esc_html__( 'Failures', 'gravityformsvalidationalerts' ),
 				'most_recent_message' => esc_html__( 'Most recent error:', 'gravityformsvalidationalerts' ),
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
-				'preview_form'        => esc_html__( 'Preview this form', 'gravityformsvalidationalerts' ),
 				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
 				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),

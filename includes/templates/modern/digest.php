@@ -88,7 +88,6 @@ $box_margin = 8;
 </td>
 </tr>
 </table>
-<p style="margin:12px 0 0;font-size:14px;line-height:1.5;"><a href="<?php echo esc_url( $vars['preview_url'] ); ?>" style="color:<?php echo $c['primary']; ?>;"><?php echo $l['preview_form']; ?></a></p>
 </td>
 </tr>
 <tr>

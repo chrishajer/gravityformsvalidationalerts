@@ -1147,7 +1147,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 	/**
 	 * A failed field's submitted value should sit next to its error, other values in their
-	 * own list, and the email should link to the form editor and preview, not the entries
+	 * own list, and the email should link to the form editor, not a preview or the entries
 	 * list (a failed submission never creates an entry).
 	 *
 	 * @since 0.1.0-alpha.1
@@ -1163,7 +1163,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Please enter a valid email address. (Entered: jordan@example)', $body['text'] );
 		$this->assertStringContainsString( "Other submitted values:\n- Name: Jordan\n", $body['text'] );
 		$this->assertStringContainsString( 'page=gf_edit_forms&#038;id=12', $body['html'] );
-		$this->assertStringContainsString( '?gf_page=preview&#038;id=12', $body['html'] );
+		$this->assertStringNotContainsString( 'gf_page=preview', $body['html'] );
+		$this->assertStringNotContainsString( 'gf_page=preview', $body['text'] );
 		$this->assertStringContainsString( 'subview=gravityformsvalidationalerts&#038;id=12', $body['html'] );
 		$this->assertStringContainsString( 'Frequency: ', $body['text'] );
 		$this->assertStringContainsString( 'Change frequency for all forms: ', $body['text'] );
