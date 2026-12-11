@@ -501,6 +501,11 @@ class Alert_Dispatcher {
 				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
 				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
+				'recipient_notice'    => sprintf(
+					/* translators: %s: form title. */
+					esc_html__( 'You received this alert because your email address is listed as a Validation Alerts recipient for %s. To stop receiving these alerts, contact this site\'s administrator.', 'gravityformsvalidationalerts' ),
+					esc_html( $event['form_title'] )
+				),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
@@ -662,6 +667,11 @@ class Alert_Dispatcher {
 				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
 				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
+				'recipient_notice'    => sprintf(
+					/* translators: %s: form title. */
+					esc_html__( 'You received this alert because your email address is listed as a Validation Alerts recipient for %s. To stop receiving these alerts, contact this site\'s administrator.', 'gravityformsvalidationalerts' ),
+					esc_html( $first['form_title'] )
+				),
 				'overflow_notice'     => $overflow_notice,
 				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'Last IP address:', 'gravityformsvalidationalerts' ),

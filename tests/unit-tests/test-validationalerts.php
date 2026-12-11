@@ -1125,6 +1125,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<!DOCTYPE html>', $body['html'] );
 		$this->assertStringContainsString( 'Contact', $body['html'] );
 		$this->assertStringContainsString( 'Contact', $body['text'] );
+		$this->assertStringContainsString( 'listed as a Validation Alerts recipient for ', $body['html'] );
+		$this->assertStringContainsString( "To stop receiving these alerts, contact this site's administrator.", $body['text'] );
 	}
 
 	/**
@@ -1165,6 +1167,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'page=gf_edit_forms&#038;id=12', $body['html'] );
 		$this->assertStringNotContainsString( 'gf_page=preview', $body['html'] );
 		$this->assertStringNotContainsString( 'gf_page=preview', $body['text'] );
+		$this->assertStringContainsString( 'listed as a Validation Alerts recipient for ', $body['html'] );
+		$this->assertStringContainsString( "To stop receiving these alerts, contact this site's administrator.", $body['text'] );
 		$this->assertStringContainsString( 'subview=gravityformsvalidationalerts&#038;id=12', $body['html'] );
 		$this->assertStringContainsString( 'Frequency: ', $body['text'] );
 		$this->assertStringContainsString( 'Change frequency for all forms: ', $body['text'] );
@@ -1564,6 +1568,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Test alert from', $sent->body );
 		$this->assertStringNotContainsString( 'Validation failure:', $sent->body );
 		$this->assertStringNotContainsString( 'gf_edit_forms', $sent->body );
+		$this->assertStringNotContainsString( 'Validation Alerts recipient', $sent->body );
 	}
 
 	/**

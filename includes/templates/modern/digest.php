@@ -93,6 +93,8 @@ $box_margin = 8;
 <tr>
 <td style="padding:16px 24px;border-top:1px solid <?php echo $c['border']; ?>;">
 <?php if ( ! empty( $vars['settings_url'] ) ) : ?>
+	<?php // Why this address gets alerts, and who can stop them: not every recipient can use the admin links below. ?>
+<p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['recipient_notice']; ?></p>
 <p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['frequency'] ); ?> <a href="<?php echo esc_url( $vars['settings_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_alerts']; ?></a> · <a href="<?php echo esc_url( $vars['frequency_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_frequency']; ?></a></p>
 <?php endif; ?>
 <?php if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) : ?>

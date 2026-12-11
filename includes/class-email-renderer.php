@@ -308,6 +308,7 @@ class Email_Renderer {
 			$lines[] = $vars['labels']['edit_form'] . ': ' . $vars['edit_url'];
 		}
 		if ( ! empty( $vars['settings_url'] ) ) {
+			$lines[] = $vars['labels']['recipient_notice'];
 			$lines[] = $vars['frequency'];
 			$lines[] = $vars['labels']['change_alerts'] . ': ' . $vars['settings_url'];
 			$lines[] = $vars['labels']['change_frequency'] . ': ' . $vars['frequency_url'];
@@ -351,6 +352,7 @@ class Email_Renderer {
 		$lines[] = '';
 		$lines[] = $vars['labels']['edit_form'] . ': ' . $vars['edit_url'];
 		if ( ! empty( $vars['settings_url'] ) ) {
+			$lines[] = $vars['labels']['recipient_notice'];
 			$lines[] = $vars['frequency'];
 			$lines[] = $vars['labels']['change_alerts'] . ': ' . $vars['settings_url'];
 			$lines[] = $vars['labels']['change_frequency'] . ': ' . $vars['frequency_url'];
