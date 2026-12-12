@@ -773,6 +773,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 		ob_start();
 		?>
 		<div class="gform-alert gform-alert--<?php echo esc_attr( $type ); ?>" data-gfva-status aria-live="polite"><span class="gform-alert__message"><?php echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the callers. ?></span></div>
+		<style>
+			/* GF's success green (#22a753) is 3.12:1 on white; this is 5.06:1 (WCAG 1.4.3). */
+			.gform-admin .gform-alert.gform-alert--success[data-gfva-status] {
+				color: #1a7f3f;
+			}
+		</style>
 		<script>
 		( function() {
 			document.addEventListener( 'DOMContentLoaded', function() {
@@ -891,6 +897,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 		<style>
 			.gfva-send-test-result {
 				margin: 0 0 1em;
+			}
+			/* GF's success green (#22a753) is 3.12:1 on white; this is 5.06:1 (WCAG 1.4.3). */
+			.gform-admin .gform-alert.gform-alert--success.gfva-send-test-result {
+				color: #1a7f3f;
 			}
 		</style>
 		<script>
