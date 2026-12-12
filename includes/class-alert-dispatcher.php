@@ -454,7 +454,6 @@ class Alert_Dispatcher {
 		$vars = array(
 			'alert'            => $alert,
 			'lang'             => get_bloginfo( 'language' ),
-			'site_url'         => home_url( '/' ),
 			'source_url'       => isset( $event['source_url'] ) ? $event['source_url'] : '',
 			'ip'               => isset( $event['ip'] ) ? $event['ip'] : '',
 			'context'          => $event['context'],
@@ -477,7 +476,7 @@ class Alert_Dispatcher {
 			),
 			'meta'             => array(
 				'time' => $this->format_time( $event['time'] ),
-				// 0 hides the "Page:" line: on a single-page form it's always 1 and says nothing.
+				// 0 hides the "Form page:" line: on a single-page form it's always 1 and says nothing.
 				'page' => $this->form_has_pages( $event['form_id'] ) ? (int) $event['page'] : 0,
 			),
 			'likely_causes'    => $likely_causes,
@@ -498,7 +497,7 @@ class Alert_Dispatcher {
 			),
 			'labels'           => array(
 				'time_label'          => esc_html__( 'Time:', 'gravityformsvalidationalerts' ),
-				'page_label'          => esc_html__( 'Page:', 'gravityformsvalidationalerts' ),
+				'page_label'          => esc_html__( 'Form page:', 'gravityformsvalidationalerts' ),
 				'field'               => esc_html__( 'Field', 'gravityformsvalidationalerts' ),
 				'message'             => esc_html__( 'Error', 'gravityformsvalidationalerts' ),
 				'entered'             => esc_html__( 'Entered', 'gravityformsvalidationalerts' ),
@@ -517,7 +516,7 @@ class Alert_Dispatcher {
 				),
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'IP address:', 'gravityformsvalidationalerts' ),
-				'submitted_via_api'   => esc_html__( 'Submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
+				'submitted_via_api'   => esc_html__( 'Gravity Forms API', 'gravityformsvalidationalerts' ),
 			),
 			'colors'           => $colors,
 		);
@@ -633,7 +632,6 @@ class Alert_Dispatcher {
 		$vars = array(
 			'alert'         => $alert,
 			'lang'          => get_bloginfo( 'language' ),
-			'site_url'      => home_url( '/' ),
 			'source_url'    => isset( $last['source_url'] ) ? $last['source_url'] : '',
 			'ip'            => isset( $last['ip'] ) ? $last['ip'] : '',
 			'context'       => $last['context'],
@@ -684,7 +682,7 @@ class Alert_Dispatcher {
 				'overflow_notice'     => $overflow_notice,
 				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'Last IP address:', 'gravityformsvalidationalerts' ),
-				'submitted_via_api'   => esc_html__( 'Most recently submitted via the Gravity Forms API.', 'gravityformsvalidationalerts' ),
+				'submitted_via_api'   => esc_html__( 'Gravity Forms API', 'gravityformsvalidationalerts' ),
 			),
 			'colors'        => $colors,
 		);

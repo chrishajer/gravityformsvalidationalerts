@@ -1278,19 +1278,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The footer should show the site's own URL, not the bare site name, and
-	 * should include the page URL the form was submitted from when the event
-	 * record has one.
-	 *
-	/**
-	 * When a form-submit event has a source_url, the footer shows "Submitted
-	 * from: {url}" only — not the bare site URL too, since that would be
-	 * redundant (the source page is on the same site in the normal case).
-	 *
-	 * Note: home_url() itself is deliberately NOT asserted absent from the
-	 * whole HTML body here, since it's legitimately a substring of the "View
-	 * this entry" admin_url() link elsewhere in the body; the check instead
-	 * targets the footer's own site-URL-as-link-text line specifically.
+	 * A form-submit event's source page and the opt-in IP address sit with the time, before
+	 * the failed fields, in both bodies. The footer is only about the recipient's alerts.
 	 *
 	 * @since 0.1.0-alpha.1
 	 */
@@ -1298,35 +1287,87 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		list( $event, $alert ) = $this->sample_single_event();
 		$event['source_url']   = 'https://example.com/contact-us/';
 
-		$body = $this->build_single_email_body( $event, 0, $alert );
+		$event['ip']           = '203.0.113.42';
 
-		$this->assertStringContainsString( 'https://example.com/contact-us/', $body['html'] );
-		$this->assertStringContainsString( 'https://example.com/contact-us/', $body['text'] );
-		$this->assertStringNotContainsString( '>' . esc_html( home_url( '/' ) ) . '<', $body['html'] );
+		$body   = $this->build_single_email_body( $event, 0, $alert );
+		$footer = substr( $body['html'], strpos( $body['html'], 'You received this alert' ) );
+
+		$this->assertMatchesRegularExpression( '/<strong>Submitted from:<\/strong> <a href="https:\/\/example\.com\/contact-us\/"/', $body['html'] );
+		$this->assertStringContainsString( '<strong>IP address:</strong> 203.0.113.42', $body['html'] );
+		$this->assertLessThan( strpos( $body['html'], 'Fields that failed validation' ), strpos( $body['html'], 'Submitted from:' ) );
+		$this->assertStringNotContainsString( 'Submitted from', $footer );
+		$this->assertStringNotContainsString( '203.0.113.42', $footer );
+		$this->assertMatchesRegularExpression( "/^Time: .+\nSubmitted from: https:\/\/example\.com\/contact-us\/\nIP address: 203\.0\.113\.42\n\n/m", $body['text'] );
+		$this->assertStringContainsString( "\n\nYou received this alert", $body['text'] );
 	}
 
 	/**
-	 * The footer falls back to the bare site URL, with no "Submitted from"
-	 * line, when a form-submit event has no source_url (e.g. the synthetic
-	 * "Send Test" event).
+	 * A form-submit event with no source page (not on this site, or only the admin-ajax.php
+	 * endpoint) shows no "Submitted from" row and no bare site URL in its place.
 	 *
 	 * @since 0.1.0-alpha.1
 	 */
-	public function test_single_email_footer_falls_back_to_site_url_when_source_url_absent() {
+	public function test_single_email_omits_source_row_when_source_url_absent() {
 		list( $event, $alert ) = $this->sample_single_event();
 		unset( $event['source_url'] );
 
 		$body = $this->build_single_email_body( $event, 0, $alert );
 
-		$this->assertStringContainsString( home_url( '/' ), $body['html'] );
 		$this->assertStringNotContainsString( 'Submitted from', $body['html'] );
+		$this->assertStringNotContainsString( 'Submitted from', $body['text'] );
+		$this->assertStringNotContainsString( '>' . esc_html( home_url( '/' ) ) . '<', $body['html'] );
+		$this->assertStringNotContainsString( "\n" . home_url( '/' ) . "\n", $body['text'] . "\n" );
+	}
+
+	/**
+	 * A digest shows where its most recent failure came from, with the period: "Last
+	 * submitted from: Gravity Forms API" for an API submission, and the last IP address.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_digest_shows_last_source_and_ip_with_the_period() {
+		list( $event, ) = $this->sample_single_event();
+		$event['context'] = 'api-submit';
+		$event['ip']      = '203.0.113.42';
+		$fields           = array(
+			array( 'id' => 3, 'label' => 'Email', 'count' => 1, 'last_message' => 'Please enter a valid email address.' ),
+		);
+		$period           = array( $event['time'] - 3600, $event['time'] );
+
+		$method = new ReflectionMethod( $this->addon->dispatcher(), 'get_digest_email_body' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+		$body = $method->invoke( $this->addon->dispatcher(), $event, array( $event ), $fields, $period, 0, array( 'type' => 'digest' ) );
+
+		$this->assertStringContainsString( '<strong>Last submitted from:</strong> Gravity Forms API', $body['html'] );
+		$this->assertStringContainsString( '<strong>Last IP address:</strong> 203.0.113.42', $body['html'] );
+		$this->assertMatchesRegularExpression( "/^Period: .+\nLast submitted from: Gravity Forms API\nLast IP address: 203\.0\.113\.42\n\n/m", $body['text'] );
+	}
+
+	/**
+	 * A Send Test has no form, so it has no footer: no recipient notice, no links to change
+	 * alerts, and no empty footer row.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_send_test_email_has_no_footer() {
+		list( $event, $alert ) = $this->sample_single_event();
+		$alert['test']         = true;
+
+		$body = $this->build_single_email_body( $event, 0, $alert );
+
+		$this->assertStringNotContainsString( 'You received this alert', $body['html'] );
+		$this->assertStringNotContainsString( 'padding:16px 24px;border-top', $body['html'] );
+		$this->assertStringNotContainsString( 'You received this alert', $body['text'] );
+		$this->assertSame( rtrim( $body['text'] ), $body['text'] );
 	}
 
 	/**
 	 * An api-submit event (REST API, GF_API::submit_form(), etc.) has no
 	 * meaningful source page — get_current_page_url() would just return the
-	 * API endpoint itself — so the footer shows a generic API-submission
-	 * notice instead of a misleading "Submitted from" link.
+	 * API endpoint itself — so "Submitted from" names the Gravity Forms API
+	 * instead of linking to a page.
 	 *
 	 * @since 0.1.0-alpha.1
 	 */
@@ -1340,10 +1381,10 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$body = $this->build_single_email_body( $event, 0, $alert );
 
-		$this->assertStringContainsString( 'Submitted via the Gravity Forms API.', $body['html'] );
-		$this->assertStringContainsString( 'Submitted via the Gravity Forms API.', $body['text'] );
+		$this->assertStringContainsString( '<strong>Submitted from:</strong> Gravity Forms API', $body['html'] );
+		$this->assertStringContainsString( 'Submitted from: Gravity Forms API', $body['text'] );
 		$this->assertStringNotContainsString( 'https://example.com/should-be-ignored/', $body['html'] );
-		$this->assertStringNotContainsString( 'Submitted from', $body['html'] );
+		$this->assertStringNotContainsString( 'https://example.com/should-be-ignored/', $body['text'] );
 	}
 
 	/**

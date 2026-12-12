@@ -65,7 +65,17 @@ $box_margin = 8;
 <?php if ( ! empty( $l['overflow_notice'] ) ) : ?>
 <p style="margin:0 0 4px;font-size:15px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['overflow_notice']; ?></p>
 <?php endif; ?>
-<p style="margin:0 0 20px;font-size:13px;line-height:1.5;color:<?php echo $c['text']; ?>;"><strong><?php echo $l['period_label']; ?></strong> <?php echo esc_html( $vars['period_start'] ); ?> <?php echo $l['period_to']; ?> <?php echo esc_html( $vars['period_end'] ); ?></p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;font-size:14px;line-height:1.6;color:<?php echo $c['text']; ?>;">
+<tr><td style="padding:2px 0;"><strong><?php echo $l['period_label']; ?></strong> <?php echo esc_html( $vars['period_start'] ); ?> <?php echo $l['period_to']; ?> <?php echo esc_html( $vars['period_end'] ); ?></td></tr>
+<?php if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) : ?>
+<tr><td style="padding:2px 0;word-break:break-word;"><strong><?php echo $l['source_url_label']; ?></strong> <a href="<?php echo esc_url( $vars['source_url'] ); ?>" style="color:<?php echo $c['primary']; ?>;"><?php echo esc_html( $vars['source_url'] ); ?></a></td></tr>
+<?php elseif ( 'api-submit' === $vars['context'] ) : ?>
+<tr><td style="padding:2px 0;"><strong><?php echo $l['source_url_label']; ?></strong> <?php echo $l['submitted_via_api']; ?></td></tr>
+<?php endif; ?>
+<?php if ( ! empty( $vars['ip'] ) ) : ?>
+<tr><td style="padding:2px 0;"><strong><?php echo $l['ip_label']; ?></strong> <?php echo esc_html( $vars['ip'] ); ?></td></tr>
+<?php endif; ?>
+</table>
 
 <h2 style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></h2>
 <?php // One stacked block per field (label and count, then the most recent error): readable at phone width. ?>
@@ -91,25 +101,17 @@ $box_margin = 8;
 </table>
 </td>
 </tr>
+<?php // The footer is only about this address's alerts; a Send Test has no form, so it has none. ?>
+<?php if ( ! empty( $vars['settings_url'] ) ) : ?>
 <tr>
 <td style="padding:16px 24px;border-top:1px solid <?php echo $c['border']; ?>;">
-<?php if ( ! empty( $vars['settings_url'] ) ) : ?>
 	<?php // Why this address gets alerts, and who can stop them: not every recipient can use the admin links below. ?>
 <p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['recipient_notice']; ?></p>
-<p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['frequency'] ); ?> <a href="<?php echo esc_url( $vars['settings_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_alerts']; ?></a> · <a href="<?php echo esc_url( $vars['frequency_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_frequency']; ?></a></p>
-<?php endif; ?>
-<?php if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) : ?>
-<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['source_url_label']; ?> <a href="<?php echo esc_url( $vars['source_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['source_url'] ); ?></a></p>
-<?php elseif ( 'api-submit' === $vars['context'] ) : ?>
-<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['submitted_via_api']; ?></p>
-<?php else : ?>
-<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><a href="<?php echo esc_url( $vars['site_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['site_url'] ); ?></a></p>
-<?php endif; ?>
-<?php if ( ! empty( $vars['ip'] ) ) : ?>
-<p style="margin:4px 0 0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['ip_label']; ?> <?php echo esc_html( $vars['ip'] ); ?></p>
-<?php endif; ?>
+<p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['frequency'] ); ?></p>
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><a href="<?php echo esc_url( $vars['settings_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_alerts']; ?></a><br><a href="<?php echo esc_url( $vars['frequency_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_frequency']; ?></a></p>
 </td>
 </tr>
+<?php endif; ?>
 </table>
 </td>
 </tr>

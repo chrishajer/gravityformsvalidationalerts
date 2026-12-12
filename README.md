@@ -391,7 +391,7 @@ add_filter( 'gform_validationalerts_email_template_vars', 'your_function_name', 
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$vars** | array | The data to be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `likely_causes`, `labels`, `colors`, `site_url`, `source_url`, `ip`, `context`, and more depending on `single` vs. `digest`. |
+| **$vars** | array | The data to be handed to the template: `heading`, `intro_html`/`intro_text`, `meta`, `failed_fields` or `fields`, `submitted_values`, `likely_causes`, `labels`, `colors`, `source_url`, `ip`, `context`, and more depending on `single` vs. `digest`. |
 | **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
 
 #### Example

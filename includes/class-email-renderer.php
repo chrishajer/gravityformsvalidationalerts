@@ -284,6 +284,7 @@ class Email_Renderer {
 		if ( ! empty( $vars['meta']['page'] ) ) {
 			$lines[] = $vars['labels']['page_label'] . ' ' . $vars['meta']['page'];
 		}
+		$lines   = array_merge( $lines, $this->source_lines( $vars ) );
 		$lines[] = '';
 
 		$lines[] = $vars['labels']['failed_fields_label'];
@@ -307,15 +308,9 @@ class Email_Renderer {
 		if ( ! empty( $vars['edit_url'] ) ) {
 			$lines[] = $vars['labels']['edit_form'] . ': ' . $vars['edit_url'];
 		}
-		if ( ! empty( $vars['settings_url'] ) ) {
-			$lines[] = wp_strip_all_tags( $vars['labels']['recipient_notice'] );
-			$lines[] = $vars['frequency'];
-			$lines[] = $vars['labels']['change_alerts'] . ': ' . $vars['settings_url'];
-			$lines[] = $vars['labels']['change_frequency'] . ': ' . $vars['frequency_url'];
-		}
-		$lines[] = $this->source_footer_line( $vars );
+		$lines = array_merge( $lines, $this->footer_lines( $vars ) );
 
-		return implode( "\n", $lines );
+		return rtrim( implode( "\n", $lines ) );
 	}
 
 	/**
@@ -342,6 +337,7 @@ class Email_Renderer {
 			$lines[] = $vars['labels']['overflow_notice'];
 		}
 		$lines[] = $vars['labels']['period_label'] . ' ' . $vars['period_start'] . ' ' . $vars['labels']['period_to'] . ' ' . $vars['period_end'];
+		$lines   = array_merge( $lines, $this->source_lines( $vars ) );
 		$lines[] = '';
 
 		$lines[] = $vars['labels']['failed_fields_label'];
@@ -351,15 +347,9 @@ class Email_Renderer {
 
 		$lines[] = '';
 		$lines[] = $vars['labels']['edit_form'] . ': ' . $vars['edit_url'];
-		if ( ! empty( $vars['settings_url'] ) ) {
-			$lines[] = wp_strip_all_tags( $vars['labels']['recipient_notice'] );
-			$lines[] = $vars['frequency'];
-			$lines[] = $vars['labels']['change_alerts'] . ': ' . $vars['settings_url'];
-			$lines[] = $vars['labels']['change_frequency'] . ': ' . $vars['frequency_url'];
-		}
-		$lines[] = $this->source_footer_line( $vars );
+		$lines   = array_merge( $lines, $this->footer_lines( $vars ) );
 
-		return implode( "\n", $lines );
+		return rtrim( implode( "\n", $lines ) );
 	}
 
 	/**
@@ -377,29 +367,53 @@ class Email_Renderer {
 	}
 
 	/**
-	 * Builds the single "where this came from" footer line shared by the single
-	 * and digest plain-text bodies: the source page for a form-submit event, an
-	 * API-submission notice for api-submit, or the site URL as a generic fallback.
+	 * Builds the "where this came from" lines that follow the time or period: the source
+	 * page for a form-submit event, "Gravity Forms API" for api-submit, and the IP address
+	 * when the form includes it. Nothing for an event with no source page.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
 	 * @param array $vars Data built by Alert_Dispatcher::get_single_email_body()/get_digest_email_body().
 	 *
-	 * @return string
+	 * @return string[]
 	 */
-	private function source_footer_line( $vars ) {
+	private function source_lines( $vars ) {
+		$lines = array();
+
 		if ( 'form-submit' === $vars['context'] && ! empty( $vars['source_url'] ) ) {
-			$line = $vars['labels']['source_url_label'] . ' ' . $vars['source_url'];
+			$lines[] = $vars['labels']['source_url_label'] . ' ' . $vars['source_url'];
 		} elseif ( 'api-submit' === $vars['context'] ) {
-			$line = $vars['labels']['submitted_via_api'];
-		} else {
-			$line = $vars['site_url'];
+			$lines[] = $vars['labels']['source_url_label'] . ' ' . $vars['labels']['submitted_via_api'];
 		}
 
 		if ( ! empty( $vars['ip'] ) ) {
-			$line .= "\n" . $vars['labels']['ip_label'] . ' ' . $vars['ip'];
+			$lines[] = $vars['labels']['ip_label'] . ' ' . $vars['ip'];
 		}
 
-		return $line;
+		return $lines;
+	}
+
+	/**
+	 * Builds the footer lines shared by the single and digest plain-text bodies: why this
+	 * address gets alerts, how often, and where to change that. A Send Test has none.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $vars Data built by Alert_Dispatcher::get_single_email_body()/get_digest_email_body().
+	 *
+	 * @return string[]
+	 */
+	private function footer_lines( $vars ) {
+		if ( empty( $vars['settings_url'] ) ) {
+			return array();
+		}
+
+		return array(
+			'',
+			wp_strip_all_tags( $vars['labels']['recipient_notice'] ),
+			$vars['frequency'],
+			$vars['labels']['change_alerts'] . ': ' . $vars['settings_url'],
+			$vars['labels']['change_frequency'] . ': ' . $vars['frequency_url'],
+		);
 	}
 }
