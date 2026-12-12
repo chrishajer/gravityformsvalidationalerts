@@ -333,7 +333,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
-	 * With a channel off globally, the form's toggle is shown disabled and off, while the
+	 * With a channel off globally, the form's toggle is shown aria-disabled and off, while the
 	 * saved per-form value is still carried through a save.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -361,7 +361,10 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertArrayNotHasKey( 'webhook_channel_enabled', $fields );
 		$this->assertSame( '0', $fields['webhook_channel_enabled_inert']['default_value'] );
-		$this->assertTrue( $fields['webhook_channel_enabled_inert']['disabled'] );
+		$this->assertArrayNotHasKey( 'disabled', $fields['webhook_channel_enabled_inert'], 'A disabled toggle is display:none in GF, so keyboard and screen reader users never reach it.' );
+		$this->assertSame( 'true', $fields['webhook_channel_enabled_inert']['aria-disabled'] );
+		$this->assertSame( '0', call_user_func( $fields['webhook_channel_enabled_inert']['save_callback'], null, '1' ), 'The inert toggle must never save "on".' );
+		$this->assertStringContainsString( '"_gform_setting_webhook_channel_enabled_inert"', $fields['webhook_channel_enabled_preserved_value']['html'] );
 		$this->assertStringContainsString( 'name="_gform_setting_webhook_channel_enabled" value="1"', $fields['webhook_channel_enabled_preserved_value']['html'] );
 	}
 
