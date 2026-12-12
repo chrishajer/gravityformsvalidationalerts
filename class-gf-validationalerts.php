@@ -948,11 +948,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 	/**
 	 * Builds the fields for a per-form channel toggle shown when that channel is off globally.
 	 *
-	 * The toggle is rendered disabled and off (it can't be flipped on here, since the global
-	 * setting is the ceiling — see resolve_destinations()), rather than disappearing. A
-	 * second, separate `html` field carries a hidden input with this form's saved value so
-	 * Save Settings doesn't wipe it out (a plain HTML
-	 * `disabled` input is never included in a form submission). This can't be done with the
+	 * The toggle is rendered off and aria-disabled (it can't be flipped on here, since the
+	 * global setting is the ceiling — see resolve_destinations()), rather than disappearing.
+	 * It posts under its own `_inert` name, so a second, separate `html` field carries a
+	 * hidden input with this form's saved value so Save Settings doesn't wipe it out. That
+	 * field also holds the toggle's disabled styles and click block. This can't be done with the
 	 * toggle field's own `after_input` property: GF's Settings\Fields\Base declares it
 	 * `protected`, but Toggle::markup() reads it via the global `rgobj()` helper, which can
 	 * only see public properties — so `after_input` is a silent no-op on toggle fields in
@@ -980,6 +980,17 @@ class GF_Validation_Alerts extends \GFAddOn {
 			esc_attr( $value )
 		);
 
+		// aria-disabled, not disabled: GF hides a disabled toggle's checkbox with
+		// display:none, which drops it from the tab order and from screen readers. This way
+		// it stays reachable and is announced as unavailable, and every click (mouse, label,
+		// or Space key) is blocked so it can't be switched on.
+		$html .= sprintf(
+			// An empty, dotted track: reads as unavailable without relying on color or fading.
+			'<style>.gform-settings-field__toggle input[aria-disabled="true"] { cursor: not-allowed; } .gform-settings-field__toggle input[aria-disabled="true"] + .gform-field__toggle-container { background: transparent; border: 2px dotted #9092b2; } .gform-settings-field__toggle input[aria-disabled="true"] + .gform-field__toggle-container .gform-field__toggle-switch { background: #9092b2; } .gform-settings-field__toggle input[aria-disabled="true"]:focus-visible + .gform-field__toggle-container { outline: 2px solid #3e7da6; outline-offset: 2px; } @media (forced-colors: active) { .gform-settings-field__toggle input[aria-disabled="true"] + .gform-field__toggle-container .gform-field__toggle-switch { background: GrayText; } }</style>'
+			. '<script>( function() { var toggle = document.getElementById( %s ); if ( toggle ) { toggle.addEventListener( "click", function( event ) { event.preventDefault(); } ); } } )();</script>',
+			wp_json_encode( '_gform_setting_' . $name . '_inert' )
+		);
+
 		return array(
 			// Shown off, under its own name: with the channel off globally nothing is sent,
 			// so showing the saved "on" would mislead. The carrier below keeps the saved value.
@@ -988,7 +999,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 				'label'         => $label,
 				'type'          => 'toggle',
 				'default_value' => '0',
-				'disabled'      => true,
+				'aria-disabled' => 'true',
+				// Never stores "on", even if the click block above didn't run.
+				'save_callback' => function () {
+					return '0';
+				},
 				'description'   => $description,
 				'dependency'    => $enabled_only_dep,
 			),
