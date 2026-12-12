@@ -12,6 +12,7 @@ Tips:
 - Add the snippets with the Code Snippets plugin or as an mu-plugin.
 - Every example first checks the webhook URL, so it only changes requests to that service. Form-level webhook overrides can point different forms at different services, and the snippets can run side by side.
 - Every example handles both events: `validation_failed` (one failed submission) and `validation_digest` (digest mode).
+- `source_url` (`last_source_url` in a digest) is the page the form was submitted from. It's left out of the payload when there's no page, such as an API submission, so the complex examples check for it before showing it.
 - `submitted_values` holds the visitor's values for fields opted in on the form settings and **may contain personal data**. Only the complex Discord example sends them; leave them out unless the destination channel is private.
 - The examples work on PHP 7.4+ (the plugin's minimum).
 
@@ -49,6 +50,7 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 	}
 
 	$is_digest = 'validation_digest' === $payload['event'];
+	$source    = $is_digest ? ( $payload['last_source_url'] ?? '' ) : ( $payload['source_url'] ?? '' );
 	$fields    = array();
 
 	if ( $is_digest ) {
@@ -81,6 +83,16 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 		if ( ! empty( $payload['suppressed_since_last_alert'] ) ) {
 			$description .= sprintf( ' %d similar alerts were suppressed since the last one.', $payload['suppressed_since_last_alert'] );
 		}
+	}
+
+	if ( $source ) {
+		array_unshift(
+			$fields,
+			array(
+				'name'  => $is_digest ? 'Last submitted from' : 'Submitted from',
+				'value' => mb_substr( $source, 0, 1024 ),
+			)
+		);
 	}
 
 	return array(
@@ -130,6 +142,7 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 	}
 
 	$is_digest = 'validation_digest' === $payload['event'];
+	$source    = $is_digest ? ( $payload['last_source_url'] ?? '' ) : ( $payload['source_url'] ?? '' );
 	$title     = ( $is_digest ? 'Validation digest: ' : 'Validation failure: ' ) . $payload['form']['title'];
 	$fields    = array();
 
@@ -143,6 +156,10 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 			$fields[] = array( 'type' => 'mrkdwn', 'text' => sprintf( "*%s*\n%s", $field['label'], $field['message'] ) );
 		}
 		$context = sprintf( 'Page %d · %s · %s', $payload['page'], $payload['context'], $payload['timestamp'] );
+	}
+
+	if ( $source ) {
+		$context .= ( $is_digest ? ' · Last submitted from ' : ' · Submitted from ' ) . '<' . $source . '>';
 	}
 
 	$blocks = array( array( 'type' => 'header', 'text' => array( 'type' => 'plain_text', 'text' => mb_substr( $title, 0, 150 ) ) ) );
@@ -201,6 +218,7 @@ add_filter( 'gform_validationalerts_webhook_args', function ( $args, $url, $payl
 	}
 
 	$is_digest = 'validation_digest' === $payload['event'];
+	$source    = $is_digest ? ( $payload['last_source_url'] ?? '' ) : ( $payload['source_url'] ?? '' );
 	$lines     = array();
 
 	if ( $is_digest ) {
@@ -216,6 +234,10 @@ add_filter( 'gform_validationalerts_webhook_args', function ( $args, $url, $payl
 		if ( ! empty( $payload['suppressed_since_last_alert'] ) ) {
 			$lines[] = sprintf( '_%d similar alerts suppressed since the last one._', $payload['suppressed_since_last_alert'] );
 		}
+	}
+
+	if ( $source ) {
+		$lines[] = ( $is_digest ? 'Last submitted from: ' : 'Submitted from: ' ) . $source;
 	}
 
 	$args['body']    = implode( "\n", $lines );
@@ -264,7 +286,18 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 	}
 
 	$is_digest = 'validation_digest' === $payload['event'];
+	$source    = $is_digest ? ( $payload['last_source_url'] ?? '' ) : ( $payload['source_url'] ?? '' );
 	$widgets   = array();
+
+	if ( $source ) {
+		$widgets[] = array(
+			'decoratedText' => array(
+				'topLabel' => $is_digest ? 'Last submitted from' : 'Submitted from',
+				'text'     => $source,
+				'wrapText' => true,
+			),
+		);
+	}
 
 	foreach ( $is_digest ? $payload['fields'] : $payload['failed_fields'] as $field ) {
 		$widgets[] = array(
@@ -350,7 +383,15 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 	}
 
 	$is_digest = 'validation_digest' === $payload['event'];
+	$source    = $is_digest ? ( $payload['last_source_url'] ?? '' ) : ( $payload['source_url'] ?? '' );
 	$facts     = array();
+
+	if ( $source ) {
+		$facts[] = array(
+			'title' => $is_digest ? 'Last submitted from' : 'Submitted from',
+			'value' => $source,
+		);
+	}
 
 	foreach ( $is_digest ? $payload['fields'] : $payload['failed_fields'] as $field ) {
 		$facts[] = array(
