@@ -115,7 +115,7 @@ $box_margin = empty( $l['suppressed_notice'] ) ? 16 : 8;
 <table role="presentation" cellpadding="0" cellspacing="0">
 <tr>
 <td style="background-color:<?php echo $c['primary']; ?>;border-radius:4px;">
-<a href="<?php echo esc_url( $vars['edit_url'] ); ?>" style="display:inline-block;padding:10px 20px;font-size:14px;font-weight:normal;color:<?php echo $c['primary_contrast']; ?>;text-decoration:none;"><?php echo $l['edit_form']; ?></a>
+<a href="<?php echo esc_url( $vars['edit_url'] ); ?>" style="display:inline-block;padding:9px 19px;border:1px solid <?php echo $c['primary']; ?>;border-radius:4px;font-size:14px;font-weight:normal;color:<?php echo $c['primary_contrast']; ?>;text-decoration:none;"><?php echo $l['edit_form']; ?></a>
 </td>
 </tr>
 </table>
@@ -129,7 +129,9 @@ $box_margin = empty( $l['suppressed_notice'] ) ? 16 : 8;
 	<?php // Why this address gets alerts, and who can stop them: not every recipient can use the admin links below. ?>
 <p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo $l['recipient_notice']; ?></p>
 <p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><?php echo esc_html( $vars['frequency'] ); ?></p>
-<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><a href="<?php echo esc_url( $vars['settings_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_alerts']; ?></a><br><a href="<?php echo esc_url( $vars['frequency_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_frequency']; ?></a></p>
+	<?php // One link per paragraph, 8px apart: off a sentence, each needs 24px of tap space (WCAG 2.5.8). ?>
+<p style="margin:0 0 8px;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><a href="<?php echo esc_url( $vars['settings_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_alerts']; ?></a></p>
+<p style="margin:0;font-size:12px;line-height:1.5;color:<?php echo $c['text']; ?>;"><a href="<?php echo esc_url( $vars['frequency_url'] ); ?>" style="color:<?php echo $c['text']; ?>;"><?php echo $l['change_frequency']; ?></a></p>
 </td>
 </tr>
 <?php endif; ?>
