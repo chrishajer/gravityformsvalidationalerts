@@ -674,6 +674,74 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * The webhook carries the page the form was submitted from: source_url on a single
+	 * alert, last_source_url on a digest. Both are left out when the event has none
+	 * (an api-submit, or a page that isn't on this site).
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_payload_includes_source_url_only_when_present() {
+		$throttle = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+		$event    = array(
+			'form_id'          => 1,
+			'form_title'       => 'Test Form',
+			'page'             => 1,
+			'context'          => 'form-submit',
+			'time'             => time(),
+			'source_url'       => 'https://example.org/contact/',
+			'failed_fields'    => array(),
+			'submitted_values' => array(),
+		);
+		$api_event = array_merge( $event, array( 'context' => 'api-submit', 'source_url' => '' ) );
+
+		// A single alert's webhook is scheduled and a digest's is posted inline (the digest
+		// already runs in WP-Cron), so send, deliver anything scheduled, and keep what was posted.
+		$payload_for = function ( $send ) use ( $throttle ) {
+			$payload = null;
+			$spy     = function ( $pre, $request ) use ( &$payload ) {
+				$payload = json_decode( $request['body'], true );
+				return $this->mock_http_response_200();
+			};
+
+			add_filter( 'pre_http_request', $spy, 10, 2 );
+			$send();
+			foreach ( _get_cron_array() as $events ) {
+				if ( ! empty( $events[ $throttle::WEBHOOK_SEND_HOOK ] ) ) {
+					$args = reset( $events[ $throttle::WEBHOOK_SEND_HOOK ] )['args'];
+					$this->addon->dispatcher()->dispatch_scheduled_webhook( $args[0], $args[1] );
+				}
+			}
+			remove_filter( 'pre_http_request', $spy, 10 );
+			wp_unschedule_hook( $throttle::WEBHOOK_SEND_HOOK );
+
+			return $payload;
+		};
+
+		$destinations = array( 'webhook_url' => 'https://example.com/webhook' );
+		$dispatcher   = $this->addon->dispatcher();
+
+		$single = $payload_for( function () use ( $dispatcher, $event, $destinations ) {
+			$dispatcher->send_single( $event, $destinations );
+		} );
+		$this->assertSame( 'https://example.org/contact/', $single['source_url'] );
+
+		$single_api = $payload_for( function () use ( $dispatcher, $api_event, $destinations ) {
+			$dispatcher->send_single( $api_event, $destinations );
+		} );
+		$this->assertArrayNotHasKey( 'source_url', $single_api );
+
+		$digest = $payload_for( function () use ( $dispatcher, $api_event, $event, $destinations ) {
+			$dispatcher->send_digest( array( $api_event, $event ), $destinations );
+		} );
+		$this->assertSame( 'https://example.org/contact/', $digest['last_source_url'] );
+
+		$digest_api = $payload_for( function () use ( $dispatcher, $api_event, $event, $destinations ) {
+			$dispatcher->send_digest( array( $event, $api_event ), $destinations );
+		} );
+		$this->assertArrayNotHasKey( 'last_source_url', $digest_api );
+	}
+
+	/**
 	 * If WP-Cron refuses the event, the job option must not be left behind.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -2139,6 +2207,36 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->assertSame( '', $foreign['source_url'] );
 		$this->assertSame( home_url( '/contact/' ), $own['source_url'] );
+	}
+
+	/**
+	 * An AJAX submission with no Referer and no posted current_page_url leaves Gravity Forms
+	 * with only the admin-ajax.php URL. That isn't the visitor's page, so it's dropped.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_source_url_admin_ajax_endpoint_is_dropped() {
+		list( $form, $settings ) = $this->build_form_with_value_fields( 9905, array( array( 'type' => 'text', 'id' => 1, 'label' => 'Name' ) ) );
+
+		$server = $_SERVER;
+		$post   = $_POST;
+
+		// Gravity Forms 3.x returns the admin-ajax.php URL itself when there's no Referer and
+		// no current_page_url; older versions return the Referer. A Referer that is the
+		// endpoint gives the same source_url on both.
+		$_SERVER['HTTP_HOST']    = wp_parse_url( admin_url(), PHP_URL_HOST );
+		$_SERVER['REQUEST_URI']  = wp_parse_url( admin_url( 'admin-ajax.php' ), PHP_URL_PATH ) . '?action=gform_submit_form';
+		$_SERVER['HTTP_REFERER'] = admin_url( 'admin-ajax.php' );
+		unset( $_SERVER['HTTPS'], $_POST['current_page_url'], $_REQUEST['_wp_http_referer'] );
+
+		try {
+			$event = $this->run_build_event( $form, $settings, array() );
+		} finally {
+			$_SERVER = $server;
+			$_POST   = $post;
+		}
+
+		$this->assertSame( '', $event['source_url'] );
 	}
 
 	/**

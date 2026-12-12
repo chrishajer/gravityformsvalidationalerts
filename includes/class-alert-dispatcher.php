@@ -199,6 +199,11 @@ class Alert_Dispatcher {
 				'submitted_values' => $event['submitted_values'],
 			);
 
+			// Only a form-submit from a page on this site has one; see build_event().
+			if ( ! empty( $event['source_url'] ) ) {
+				$payload['source_url'] = $event['source_url'];
+			}
+
 			if ( ! empty( $event['ip'] ) ) {
 				$payload['ip'] = $event['ip'];
 			}
@@ -322,6 +327,10 @@ class Alert_Dispatcher {
 				'total_failures' => count( $events ),
 				'fields'         => array_values( $fields ),
 			);
+
+			if ( ! empty( $last['source_url'] ) ) {
+				$payload['last_source_url'] = $last['source_url'];
+			}
 
 			if ( ! empty( $last['ip'] ) ) {
 				$payload['last_ip'] = $last['ip'];

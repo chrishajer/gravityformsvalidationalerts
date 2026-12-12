@@ -72,6 +72,7 @@ Single failure:
   "context": "form-submit",
   "timestamp": "2026-07-08T15:04:05+00:00",
   "suppressed_since_last_alert": 3,
+  "source_url": "https://example.com/contact/",
   "ip": "203.0.113.42",
   "failed_fields": [
     { "id": "3", "label": "Email", "message": "Please enter a valid email address." }
@@ -82,7 +83,7 @@ Single failure:
 }
 ```
 
-`suppressed_since_last_alert` appears only when alerts were suppressed by rate-limit mode or the every-failure cap. `submitted_values` is always present; it's empty unless submitted values are enabled on the form settings, and then it lists only the opted-in fields that had a value. `ip` appears only when "Include the visitor IP address" is enabled on the form settings.
+`suppressed_since_last_alert` appears only when alerts were suppressed by rate-limit mode or the every-failure cap. `submitted_values` is always present; it's empty unless submitted values are enabled on the form settings, and then it lists only the opted-in fields that had a value. `source_url` is the page the form was submitted from; it appears only for a `form-submit` failure on a page of this site, never for `api-submit`. `ip` appears only when "Include the visitor IP address" is enabled on the form settings.
 
 Digest:
 
@@ -95,6 +96,7 @@ Digest:
   "period_end": "2026-07-08T15:00:00+00:00",
   "total_failures": 12,
   "overflow": 2,
+  "last_source_url": "https://example.com/contact/",
   "last_ip": "203.0.113.42",
   "fields": [
     { "id": "3", "label": "Email", "count": 9, "last_message": "Please enter a valid email address." }
@@ -102,7 +104,7 @@ Digest:
 }
 ```
 
-`fields` is sorted by `count`, highest first. `overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values. `last_ip` appears only when "Include the visitor IP address" is enabled on the form settings; it is the IP address from the most recent failure in the digest period, not a list of every failure's IP.
+`fields` is sorted by `count`, highest first. `overflow` appears only when this form's failures were dropped because its digest queue was full. Digests never include submitted values. `last_source_url` is the page the most recent failure in the digest period was submitted from; like `source_url`, it is left out when that failure has no source page. `last_ip` appears only when "Include the visitor IP address" is enabled on the form settings; it is the IP address from the most recent failure in the digest period, not a list of every failure's IP.
 
 Send Test:
 

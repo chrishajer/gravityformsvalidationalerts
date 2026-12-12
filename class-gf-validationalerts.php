@@ -2503,6 +2503,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$source_url = 'form-submit' === $context ? wp_validate_redirect( \GFFormsModel::get_current_page_url(), '' ) : '';
 		$ip         = (bool) rgar( $settings, 'include_ip' ) ? $this->get_visitor_ip() : '';
 
+		// An AJAX submission with no Referer and no posted current_page_url leaves Gravity Forms
+		// with only the admin-ajax.php endpoint, which isn't the page the visitor was on.
+		if ( $source_url && wp_parse_url( $source_url, PHP_URL_PATH ) === wp_parse_url( admin_url( 'admin-ajax.php' ), PHP_URL_PATH ) ) {
+			$source_url = '';
+		}
+
 		return array(
 			'form_id'          => (int) rgar( $form, 'id' ),
 			'form_title'       => (string) rgar( $form, 'title' ),
