@@ -993,12 +993,22 @@ class Alert_Dispatcher {
 			$phpmailer->AltBody = $text;
 		};
 
+		// Gravity SMTP logs the plugin header name ("Gravity Forms Validation Alerts Add-On")
+		// as the Source in its Email Log; show the short title instead. Only Gravity SMTP
+		// fires this filter, so without it this is a no-op.
+		$short_title = $this->addon->get_short_title();
+		$set_source  = static function () use ( $short_title ) {
+			return $short_title;
+		};
+
 		add_action( 'phpmailer_init', $set_alt_body );
+		add_filter( 'gravitysmtp_email_attribute_source', $set_source );
 
 		try {
 			$sent = wp_mail( $to, $subject, $html, $headers );
 		} finally {
 			remove_action( 'phpmailer_init', $set_alt_body );
+			remove_filter( 'gravitysmtp_email_attribute_source', $set_source );
 		}
 
 		$this->addon->log_debug( __METHOD__ . sprintf( '(): wp_mail to %s %s.', implode( ', ', $to ), $sent ? 'succeeded' : 'failed' ) );

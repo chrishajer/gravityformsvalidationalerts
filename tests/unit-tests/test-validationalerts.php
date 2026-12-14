@@ -506,6 +506,31 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Gravity SMTP reads the Email Log Source through gravitysmtp_email_attribute_source.
+	 * During an alert send it should return the short title, and the filter must be
+	 * removed afterwards so other mail keeps its own source.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_email_sets_gravity_smtp_source_only_during_send() {
+		reset_phpmailer_instance();
+
+		$long   = 'Gravity Forms Validation Alerts Add-On';
+		$during = null;
+		$probe  = function () use ( $long, &$during ) {
+			$during = apply_filters( 'gravitysmtp_email_attribute_source', $long );
+		};
+		add_action( 'phpmailer_init', $probe );
+
+		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
+
+		remove_action( 'phpmailer_init', $probe );
+
+		$this->assertSame( 'Validation Alerts', $during );
+		$this->assertSame( $long, apply_filters( 'gravitysmtp_email_attribute_source', $long ) );
+	}
+
+	/**
 	 * A transient failure (5xx) should reschedule the webhook with an incremented attempt
 	 * number, rather than giving up after one try.
 	 *
