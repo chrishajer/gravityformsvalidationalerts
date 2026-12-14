@@ -994,11 +994,13 @@ class Alert_Dispatcher {
 		};
 
 		// Gravity SMTP logs the plugin header name ("Gravity Forms Validation Alerts Add-On")
-		// as the Source in its Email Log; show the short title instead. Only Gravity SMTP
-		// fires this filter, so without it this is a no-op.
+		// as the Source in its Email Log; show the short title instead. Only that exact name
+		// is replaced, so mail sent by another plugin's hook during this call keeps its own
+		// source. Only Gravity SMTP fires this filter, so without it this is a no-op.
 		$short_title = $this->addon->get_short_title();
-		$set_source  = static function () use ( $short_title ) {
-			return $short_title;
+		$header_name = get_file_data( dirname( __DIR__ ) . '/validationalerts.php', array( 'Name' => 'Plugin Name' ) )['Name'];
+		$set_source  = static function ( $source ) use ( $short_title, $header_name ) {
+			return $header_name === $source ? $short_title : $source;
 		};
 
 		add_action( 'phpmailer_init', $set_alt_body );
