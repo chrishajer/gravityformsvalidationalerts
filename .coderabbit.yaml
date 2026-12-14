@@ -1,0 +1,7 @@
+# CodeRabbit can't install the private Composer dev dependencies
+# (composer.gravity.io and the SSH-only rgcodestandards repo), so its PHPStan
+# step always fails. PHPStan runs locally in the pre-release checks instead.
+reviews:
+  tools:
+    phpstan:
+      enabled: false
