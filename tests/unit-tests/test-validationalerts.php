@@ -507,8 +507,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 	/**
 	 * Gravity SMTP reads the Email Log Source through gravitysmtp_email_attribute_source.
-	 * During an alert send it should return the short title, and the filter must be
-	 * removed afterwards so other mail keeps its own source.
+	 * During an alert send it should replace only this plugin's header name with the short
+	 * title (mail sent by another plugin's hook mid-send keeps its source), and the filter
+	 * must be removed afterwards.
 	 *
 	 * @since 0.1.0-alpha.1
 	 */
@@ -517,8 +518,10 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$long   = 'Gravity Forms Validation Alerts Add-On';
 		$during = null;
-		$probe  = function () use ( $long, &$during ) {
+		$other  = null;
+		$probe  = function () use ( $long, &$during, &$other ) {
 			$during = apply_filters( 'gravitysmtp_email_attribute_source', $long );
+			$other  = apply_filters( 'gravitysmtp_email_attribute_source', 'Some Other Plugin' );
 		};
 		add_action( 'phpmailer_init', $probe );
 
@@ -527,6 +530,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		remove_action( 'phpmailer_init', $probe );
 
 		$this->assertSame( 'Validation Alerts', $during );
+		$this->assertSame( 'Some Other Plugin', $other );
 		$this->assertSame( $long, apply_filters( 'gravitysmtp_email_attribute_source', $long ) );
 	}
 
