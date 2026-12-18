@@ -2485,4 +2485,660 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	public function test_submitted_values_include_all_pages_on_final_submit() {
 		$this->assertSame( array( 'Nickname', 'Address', 'Notes' ), $this->get_submitted_value_labels( 3, 0 ) );
 	}
+
+	// # SETTINGS: BLANK, MISSING, AND INVALID VALUES -------------------------------------------------------------------
+
+	/**
+	 * Returns the validation callback of the first settings field with the given name.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array  $items Settings sections or fields, nested to any depth.
+	 * @param string $name  The field name.
+	 *
+	 * @return callable|null
+	 */
+	private function find_validation_callback( $items, $name ) {
+		foreach ( (array) $items as $item ) {
+			if ( ! is_array( $item ) ) {
+				continue;
+			}
+
+			if ( rgar( $item, 'name' ) === $name && isset( $item['validation_callback'] ) ) {
+				return $item['validation_callback'];
+			}
+
+			$found = $this->find_validation_callback( rgar( $item, 'fields', array() ), $name );
+
+			if ( $found ) {
+				return $found;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Runs a settings validation callback and returns the error it set ('' when the value passes).
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param callable $callback The field's validation callback.
+	 * @param string   $value    The posted value.
+	 *
+	 * @return string
+	 */
+	private function validation_error( $callback, $value ) {
+		$field = new class() {
+			public $error = '';
+			public function set_error( $message ) {
+				$this->error = $message;
+			}
+		};
+
+		call_user_func( $callback, $field, $value );
+
+		return $field->error;
+	}
+
+	/**
+	 * Email recipient values and whether saving accepts them.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array
+	 */
+	public function email_recipient_cases() {
+		return array(
+			'blank'               => array( '', false ),
+			'spaces only'         => array( '   ', false ),
+			'one address'         => array( 'a@example.com', true ),
+			'two addresses'       => array( 'a@example.com, b@example.com', true ),
+			'trailing comma'      => array( 'a@example.com,', false ),
+			'one invalid in list' => array( 'a@example.com, not-an-email', false ),
+		);
+	}
+
+	/**
+	 * Rule: a recipient field that is shown can't be saved blank or with any bad entry, on the
+	 * plugin settings page or a form's override. (A hidden field isn't validated by Gravity
+	 * Forms, and a blank saved value then means no email; see the destinations test below.)
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @dataProvider email_recipient_cases
+	 *
+	 * @param string $value    The posted value.
+	 * @param bool   $accepted Whether saving should accept it.
+	 */
+	public function test_email_recipient_fields_reject_blank_and_invalid_values( $value, $accepted ) {
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled' => '1',
+				'email_to'      => 'default@example.com',
+			)
+		);
+
+		$callbacks = array(
+			'plugin settings' => $this->find_validation_callback( $this->addon->plugin_settings_fields(), 'email_to' ),
+			'form override'   => $this->find_validation_callback( $this->addon->form_settings_fields( array( 'id' => 1, 'title' => 'Contact', 'fields' => array() ) ), 'email_to' ),
+		);
+
+		foreach ( $callbacks as $where => $callback ) {
+			$this->assertNotNull( $callback, "The {$where} email field has a validation callback." );
+			$this->assertSame( $accepted, '' === $this->validation_error( $callback, $value ), "{$where}: " . var_export( $value, true ) );
+		}
+	}
+
+	/**
+	 * Webhook URL values and whether saving accepts them where the URL is optional
+	 * (plugin default, or a form with no default to fall back to) and where it's required
+	 * (a form overriding a default).
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array
+	 */
+	public function webhook_url_cases() {
+		return array(
+			'blank'     => array( '', true, false ),
+			'https'     => array( 'https://example.com/hook', true, true ),
+			'http'      => array( 'http://example.com/hook', false, false ),
+			'no scheme' => array( 'example.com/hook', false, false ),
+		);
+	}
+
+	/**
+	 * Rule: a blank plugin webhook URL is saved as "no default"; a form overriding a default
+	 * can't save a blank URL; any non-blank value must be a valid https:// URL.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @dataProvider webhook_url_cases
+	 *
+	 * @param string $value             The posted value.
+	 * @param bool   $accepted_optional Whether the plugin settings field accepts it.
+	 * @param bool   $accepted_required Whether a form's override field accepts it.
+	 */
+	public function test_webhook_url_fields_blank_and_invalid_values( $value, $accepted_optional, $accepted_required ) {
+		$this->addon->update_plugin_settings(
+			array(
+				'webhook_enabled' => '1',
+				'webhook_url'     => 'https://example.com/default',
+			)
+		);
+
+		$plugin_callback = $this->find_validation_callback( $this->addon->plugin_settings_fields(), 'webhook_url' );
+		$form_callback   = $this->find_validation_callback( $this->addon->form_settings_fields( array( 'id' => 1, 'title' => 'Contact', 'fields' => array() ) ), 'webhook_url' );
+
+		$this->assertSame( $accepted_optional, '' === $this->validation_error( $plugin_callback, $value ), 'plugin settings' );
+		$this->assertSame( $accepted_required, '' === $this->validation_error( $form_callback, $value ), 'form override' );
+	}
+
+	/**
+	 * Rule: an unsaved, blank, or unknown throttle mode means Rate limit, so visitors can't
+	 * trigger one alert per failed submission unless the site picks Every failure.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_unsaved_blank_or_unknown_throttle_mode_means_rate_limit() {
+		$method = new ReflectionMethod( $this->addon->throttle(), 'get_mode' );
+		if ( PHP_VERSION_ID < 80100 ) {
+			$method->setAccessible( true );
+		}
+
+		$cases = array(
+			'unsaved'   => array( array(), 'rate_limit' ),
+			'blank'     => array( array( 'email_throttle_mode' => '' ), 'rate_limit' ),
+			'unknown'   => array( array( 'email_throttle_mode' => 'every_time' ), 'rate_limit' ),
+			'immediate' => array( array( 'email_throttle_mode' => 'immediate' ), 'immediate' ),
+			'digest'    => array( array( 'email_throttle_mode' => 'digest' ), 'digest' ),
+		);
+
+		foreach ( $cases as $label => list( $settings, $expected ) ) {
+			$this->addon->update_plugin_settings( $settings );
+			$this->assertSame( $expected, $method->invoke( $this->addon->throttle(), 'email' ), $label );
+		}
+	}
+
+	/**
+	 * Rule: a blank or unknown digest interval schedules the digest hourly; a known one is used.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_blank_or_unknown_digest_interval_schedules_hourly() {
+		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::EMAIL_CRON_HOOK;
+
+		foreach ( array( '' => 'hourly', 'every_minute' => 'hourly', 'daily' => 'daily' ) as $saved => $expected ) {
+			$this->addon->update_plugin_settings(
+				array(
+					'email_throttle_mode'   => 'digest',
+					'email_digest_interval' => $saved,
+				)
+			);
+
+			$this->assertSame( $expected, wp_get_schedule( $hook ), var_export( $saved, true ) );
+		}
+
+		wp_clear_scheduled_hook( $hook );
+	}
+
+	/**
+	 * Rule: a blank form override keeps the default recipients; a blank default (saved while
+	 * email was off, so the field wasn't validated) means no email; bad entries in a stored
+	 * list are dropped and the rest still get the alert.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_blank_email_settings_resolve_to_default_or_nothing() {
+		$override_blank = array(
+			'override_email' => '1',
+			'email_to'       => '',
+		);
+
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled' => '1',
+				'email_to'      => 'default@example.com, not-an-email',
+			)
+		);
+		$this->assertSame( array( 'default@example.com' ), $this->addon->resolve_destinations( $override_blank )['email_to'] );
+
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled' => '1',
+				'email_to'      => '',
+			)
+		);
+		$this->assertSame( array(), $this->addon->resolve_destinations( $override_blank )['email_to'] );
+		$this->assertSame( array(), $this->addon->resolve_destinations( array() )['email_to'] );
+	}
+
+	// # BOUNDARY VALUES -----------------------------------------------------------------------------------------------
+
+	/**
+	 * Saved cooldowns and the cooldown in seconds each one means.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array
+	 */
+	public function cooldown_cases() {
+		return array(
+			'blank'        => array( '', 300 ),
+			'zero'         => array( '0', 300 ),
+			'negative'     => array( '-5', 300 ),
+			'not a number' => array( 'soon', 300 ),
+			'one minute'   => array( '60', 60 ),
+			'one hour'     => array( '3600', 3600 ),
+		);
+	}
+
+	/**
+	 * Rate limit: one second short of the cooldown is held back; exactly at the cooldown sends.
+	 * A blank or invalid cooldown means the 5-minute default.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @dataProvider cooldown_cases
+	 *
+	 * @param string $saved    The saved cooldown setting.
+	 * @param int    $cooldown The cooldown in seconds it should mean.
+	 */
+	public function test_rate_limit_cooldown_boundary( $saved, $cooldown ) {
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'             => '1',
+				'email_to'                  => 'a@example.com',
+				'email_throttle_mode'       => 'rate_limit',
+				'email_rate_limit_cooldown' => $saved,
+			)
+		);
+		list( $event, ) = $this->sample_single_event();
+		$destinations   = array( 'email_to' => array( 'a@example.com' ) );
+		$throttle       = $this->addon->throttle();
+		$option         = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::rate_limit_option( 'email' );
+		$form_id        = $event['form_id'];
+		$last_sent_ago  = function ( $seconds ) use ( $option, $form_id ) {
+			$state                         = get_option( $option );
+			$state[ $form_id ]['last_sent'] = time() - $seconds;
+			update_option( $option, $state, false );
+		};
+
+		$throttle->handle( $event, $destinations );
+
+		$last_sent_ago( $cooldown - 1 );
+		$throttle->handle( $event, $destinations );
+		$this->assertSame( 1, get_option( $option )[ $form_id ]['suppressed'], 'One second short of the cooldown is held back.' );
+
+		$last_sent_ago( $cooldown );
+		$throttle->handle( $event, $destinations );
+		$state = get_option( $option )[ $form_id ];
+		$this->assertSame( 0, $state['suppressed'], 'Exactly at the cooldown sends.' );
+		$this->assertEqualsWithDelta( time(), $state['last_sent'], 2 );
+	}
+
+	/**
+	 * Every failure mode: the last alert under the cap sends, the next one in the same window
+	 * is held back and counted, and the first alert of a new window sends and clears the count.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_immediate_cap_boundary() {
+		$throttle_class = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'       => '1',
+				'email_to'            => 'a@example.com',
+				'email_throttle_mode' => 'immediate',
+			)
+		);
+		list( $event, ) = $this->sample_single_event();
+		$destinations   = array( 'email_to' => array( 'a@example.com' ) );
+		$option         = $throttle_class::immediate_budget_option( 'email' );
+		$form_id        = $event['form_id'];
+
+		update_option(
+			$option,
+			array(
+				'window_start'      => time() - ( $throttle_class::IMMEDIATE_WINDOW - 1 ),
+				'sent'              => $throttle_class::IMMEDIATE_CAP - 1,
+				'suppressed'        => array(),
+				'suppressed_fields' => array(),
+			),
+			false
+		);
+		reset_phpmailer_instance();
+
+		$this->addon->throttle()->handle( $event, $destinations );
+		$this->assertNotFalse( tests_retrieve_phpmailer_instance()->get_sent( 0 ), 'The last alert under the cap sends.' );
+		$this->assertSame( $throttle_class::IMMEDIATE_CAP, get_option( $option )['sent'] );
+
+		$this->addon->throttle()->handle( $event, $destinations );
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent( 1 ), 'One over the cap is held back.' );
+		$this->assertSame( 1, get_option( $option )['suppressed'][ $form_id ] );
+
+		$budget                 = get_option( $option );
+		$budget['window_start'] = time() - $throttle_class::IMMEDIATE_WINDOW;
+		update_option( $option, $budget, false );
+
+		$this->addon->throttle()->handle( $event, $destinations );
+		$budget = get_option( $option );
+		$this->assertNotFalse( tests_retrieve_phpmailer_instance()->get_sent( 1 ), 'A new window sends again.' );
+		$this->assertSame( 1, $budget['sent'] );
+		$this->assertArrayNotHasKey( $form_id, $budget['suppressed'], 'The held-back count was reported and cleared.' );
+	}
+
+	/**
+	 * Digest: a form's queue takes events up to the cap, then counts the rest as overflow,
+	 * without crowding out another form.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_digest_queue_cap_boundary() {
+		$throttle_class = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'       => '1',
+				'email_to'            => 'a@example.com',
+				'email_throttle_mode' => 'digest',
+			)
+		);
+		list( $event, ) = $this->sample_single_event();
+		$destinations   = array( 'email_to' => array( 'a@example.com' ) );
+		$option         = $throttle_class::digest_queue_option( 'email' );
+
+		update_option(
+			$option,
+			array(
+				'events'   => array_fill( 0, $throttle_class::DIGEST_QUEUE_CAP - 1, $event ),
+				'overflow' => array(),
+			),
+			false
+		);
+
+		$this->addon->throttle()->handle( $event, $destinations );
+		$queue = get_option( $option );
+		$this->assertCount( $throttle_class::DIGEST_QUEUE_CAP, $queue['events'], 'The event that reaches the cap is queued.' );
+		$this->assertSame( array(), $queue['overflow'] );
+
+		$this->addon->throttle()->handle( $event, $destinations );
+		$queue = get_option( $option );
+		$this->assertCount( $throttle_class::DIGEST_QUEUE_CAP, $queue['events'] );
+		$this->assertSame( array( $event['form_id'] => 1 ), $queue['overflow'], 'One over the cap is counted, not queued.' );
+
+		$other            = $event;
+		$other['form_id'] = $event['form_id'] + 1;
+		$this->addon->throttle()->handle( $other, $destinations );
+		$this->assertCount( $throttle_class::DIGEST_QUEUE_CAP + 1, get_option( $option )['events'], 'Another form still gets in.' );
+
+		wp_clear_scheduled_hook( $throttle_class::EMAIL_CRON_HOOK );
+	}
+
+	/**
+	 * A digest run with nothing queued sends nothing on either channel.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_digest_with_nothing_queued_sends_nothing() {
+		global $wpdb;
+
+		$throttle_class = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+
+		$this->addon->update_plugin_settings(
+			array(
+				'email_enabled'         => '1',
+				'email_to'              => 'a@example.com',
+				'email_throttle_mode'   => 'digest',
+				'webhook_enabled'       => '1',
+				'webhook_url'           => 'https://example.com/webhook',
+				'webhook_throttle_mode' => 'digest',
+			)
+		);
+		reset_phpmailer_instance();
+
+		// Never queued, then emptied by an earlier run.
+		$this->addon->throttle()->send_digest( 'email' );
+		$this->addon->throttle()->send_digest( 'webhook' );
+		$this->addon->throttle()->send_digest( 'email' );
+		$this->addon->throttle()->send_digest( 'webhook' );
+
+		$this->assertFalse( tests_retrieve_phpmailer_instance()->get_sent( 0 ) );
+		$this->assertFalse( $this->find_cron_event( $throttle_class::WEBHOOK_SEND_HOOK ) );
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $throttle_class::WEBHOOK_JOB_OPTION_PREFIX ) . '%' ) ) );
+
+		wp_clear_scheduled_hook( $throttle_class::EMAIL_CRON_HOOK );
+		wp_clear_scheduled_hook( $throttle_class::WEBHOOK_CRON_HOOK );
+	}
+
+	/**
+	 * Returns the delay in seconds, from now, of every scheduled webhook send.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return int[]
+	 */
+	private function scheduled_webhook_delays() {
+		$hook   = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+		$delays = array();
+
+		foreach ( _get_cron_array() as $timestamp => $events ) {
+			foreach ( isset( $events[ $hook ] ) ? $events[ $hook ] : array() as $scheduled ) {
+				$delays[] = $timestamp - time();
+			}
+		}
+
+		return $delays;
+	}
+
+	/**
+	 * 429 Retry-After values and the retry delay each should give. A value that isn't a
+	 * positive number of seconds (including the HTTP-date form) uses the normal backoff.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array
+	 */
+	public function retry_after_cases() {
+		$backoff = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_RETRY_DELAYS[0];
+
+		return array(
+			'at the cap' => array( '3600', 3600 ),
+			'one over'   => array( '3601', 3600 ),
+			'one second' => array( '1', 1 ),
+			'zero'       => array( '0', $backoff ),
+			'missing'    => array( null, $backoff ),
+			'HTTP-date'  => array( 'Wed, 21 Oct 2026 07:28:00 GMT', $backoff ),
+		);
+	}
+
+	/**
+	 * A 429 retry waits for Retry-After, capped at an hour.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @dataProvider retry_after_cases
+	 *
+	 * @param string|null $retry_after The Retry-After header, or null for none.
+	 * @param int         $expected    The expected delay in seconds.
+	 */
+	public function test_webhook_429_retry_after_boundaries( $retry_after, $expected ) {
+		$mock = function () use ( $retry_after ) {
+			return array(
+				'response' => array(
+					'code'    => 429,
+					'message' => 'Too Many Requests',
+				),
+				'body'     => '',
+				'headers'  => null === $retry_after ? array() : array( 'retry-after' => $retry_after ),
+			);
+		};
+
+		add_filter( 'pre_http_request', $mock );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( 'https://example.com/webhook', array( 'event' => 'test' ), array( 'type' => 'single' ), 0 );
+		remove_filter( 'pre_http_request', $mock );
+
+		$delays = $this->scheduled_webhook_delays();
+		$this->assertCount( 1, $delays );
+		$this->assertEqualsWithDelta( $expected, $delays[0], 2 );
+
+		wp_unschedule_hook( \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK );
+	}
+
+	/**
+	 * Each failed attempt before the last schedules the next one with the backoff delay; the
+	 * failed last attempt schedules nothing and fires after_alert once.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_retry_backoff_and_last_attempt() {
+		$throttle_class = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+		$hook           = $throttle_class::WEBHOOK_SEND_HOOK;
+		$backoff        = $throttle_class::WEBHOOK_RETRY_DELAYS;
+		$fired          = 0;
+		$count          = function () use ( &$fired ) {
+			++$fired;
+		};
+
+		add_filter( 'pre_http_request', array( $this, 'mock_http_response_500' ) );
+		add_action( 'gform_validationalerts_after_alert', $count );
+
+		for ( $attempt = 0; $attempt < $throttle_class::WEBHOOK_MAX_ATTEMPTS; $attempt++ ) {
+			wp_unschedule_hook( $hook );
+
+			$this->addon->dispatcher()->dispatch_scheduled_webhook( 'https://example.com/webhook', array( 'event' => 'test' ), array( 'type' => 'single' ), $attempt );
+
+			if ( $attempt + 1 < $throttle_class::WEBHOOK_MAX_ATTEMPTS ) {
+				$this->assertSame( array( $attempt + 1 ), $this->cron_event_attempts( $hook ), "Attempt {$attempt} schedules the next one." );
+				$this->assertEqualsWithDelta( isset( $backoff[ $attempt ] ) ? $backoff[ $attempt ] : end( $backoff ), $this->scheduled_webhook_delays()[0], 2 );
+				$this->assertSame( 0, $fired, 'after_alert waits for the final outcome.' );
+			} else {
+				$this->assertSame( array(), $this->cron_event_attempts( $hook ), 'The last attempt schedules nothing.' );
+				$this->assertSame( 1, $fired );
+			}
+		}
+
+		remove_filter( 'pre_http_request', array( $this, 'mock_http_response_500' ) );
+		remove_action( 'gform_validationalerts_after_alert', $count );
+	}
+
+	// # UNAVAILABLE SERVICES ------------------------------------------------------------------------------------------
+
+	/**
+	 * Collects this add-on's log messages, whether or not logging is turned on.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string[] $log Receives each message.
+	 *
+	 * @return callable The listener, to remove afterwards.
+	 */
+	private function capture_log( &$log ) {
+		$slug     = $this->addon->get_slug();
+		$listener = function ( $plugin, $message ) use ( &$log, $slug ) {
+			if ( $slug === $plugin ) {
+				$log[] = $message;
+			}
+		};
+
+		add_action( 'gform_pre_log_message', $listener, 10, 2 );
+
+		return $listener;
+	}
+
+	/**
+	 * A webhook that times out on every attempt: each attempt runs, the log says it gave up,
+	 * nothing is logged as delivered, after_alert fires once, and no cron event or job option
+	 * is left behind.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_that_keeps_failing_gives_up_and_leaves_nothing_behind() {
+		global $wpdb;
+
+		$throttle_class = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+		$hook           = $throttle_class::WEBHOOK_SEND_HOOK;
+		$log            = array();
+		$requests       = 0;
+		$fired          = 0;
+		$timeout        = function () use ( &$requests ) {
+			++$requests;
+
+			return new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out after 3001 milliseconds' );
+		};
+		$count          = function () use ( &$fired ) {
+			++$fired;
+		};
+
+		add_filter( 'pre_http_request', $timeout );
+		add_action( 'gform_validationalerts_after_alert', $count );
+		$listener = $this->capture_log( $log );
+
+		list( $event, ) = $this->sample_single_event();
+		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
+
+		// Run each scheduled attempt the way WP-Cron would, without waiting out the backoff.
+		while ( $requests <= $throttle_class::WEBHOOK_MAX_ATTEMPTS ) {
+			$next = null;
+
+			foreach ( _get_cron_array() as $timestamp => $events ) {
+				foreach ( isset( $events[ $hook ] ) ? $events[ $hook ] : array() as $scheduled ) {
+					$next = array( $timestamp, $scheduled['args'] );
+				}
+			}
+
+			if ( ! $next ) {
+				break;
+			}
+
+			wp_unschedule_event( $next[0], $hook, $next[1] );
+			$this->addon->dispatcher()->dispatch_scheduled_webhook( ...$next[1] );
+		}
+
+		remove_filter( 'pre_http_request', $timeout );
+		remove_action( 'gform_validationalerts_after_alert', $count );
+		remove_action( 'gform_pre_log_message', $listener, 10 );
+
+		$log = implode( "\n", $log );
+
+		$this->assertSame( $throttle_class::WEBHOOK_MAX_ATTEMPTS, $requests );
+		$this->assertSame( 1, $fired );
+		$this->assertFalse( $this->find_cron_event( $hook ) );
+		$this->assertSame( '0', $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( $throttle_class::WEBHOOK_JOB_OPTION_PREFIX ) . '%' ) ) );
+		$this->assertStringContainsString( sprintf( 'giving up on webhook after %d attempts', $throttle_class::WEBHOOK_MAX_ATTEMPTS ), $log );
+		$this->assertStringContainsString( 'timed out', $log );
+		$this->assertStringNotContainsString( 'webhook responded with code 2', $log );
+	}
+
+	/**
+	 * When wp_mail() fails, Send Test reports a failure and a real alert logs it; neither is
+	 * logged as sent.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_failed_wp_mail_is_logged_and_not_reported_as_sent() {
+		$log  = array();
+		$fail = function () {
+			return false;
+		};
+
+		add_filter( 'pre_wp_mail', $fail );
+		$listener = $this->capture_log( $log );
+
+		$result         = $this->addon->dispatcher()->send_test( 'email', array( 'a@example.com' ) );
+		list( $event, ) = $this->sample_single_event();
+		$this->addon->dispatcher()->send_single( $event, array( 'email_to' => array( 'a@example.com' ) ) );
+
+		remove_filter( 'pre_wp_mail', $fail );
+		remove_action( 'gform_pre_log_message', $listener, 10 );
+
+		$log = implode( "\n", $log );
+
+		$this->assertSame( 'dropped', $result['status'] );
+		$this->assertNotEmpty( $result['message'] );
+		$this->assertSame( 2, substr_count( $log, 'wp_mail to a@example.com failed' ), 'Both the test and the real alert are logged as failed.' );
+		$this->assertStringNotContainsString( 'succeeded', $log );
+	}
 }
