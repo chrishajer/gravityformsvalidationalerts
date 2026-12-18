@@ -3141,4 +3141,99 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertSame( 2, substr_count( $log, 'wp_mail to a@example.com failed' ), 'Both the test and the real alert are logged as failed.' );
 		$this->assertStringNotContainsString( 'succeeded', $log );
 	}
+
+	// # PERMISSIONS ---------------------------------------------------------------------------------------------------
+
+	/**
+	 * Runs the Send Test AJAX handler as the current user and returns what it sent back.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $nonce The posted nonce.
+	 *
+	 * @return array { @type array|null $json The decoded JSON response, or null if none. @type int $requests HTTP requests made. }
+	 */
+	private function run_ajax_send_test( $nonce ) {
+		$requests = 0;
+		$http     = function () use ( &$requests ) {
+			++$requests;
+
+			return $this->mock_http_response_200();
+		};
+		$handler  = function () {
+			return function ( $message ) {
+				throw new WPDieException( (string) $message );
+			};
+		};
+
+		$_POST    = array(
+			'nonce'   => $nonce,
+			'channel' => 'webhook',
+			'value'   => 'https://example.com/webhook',
+		);
+		$_REQUEST = $_POST;
+
+		add_filter( 'wp_doing_ajax', '__return_true' );
+		add_filter( 'wp_die_ajax_handler', $handler, 1 );
+		add_filter( 'pre_http_request', $http );
+		ob_start();
+
+		try {
+			$this->addon->ajax_send_test();
+		} catch ( WPDieException $e ) {
+			// wp_send_json_*() and a failed nonce check both end in wp_die().
+			unset( $e );
+		} finally {
+			$output = ob_get_clean();
+			remove_filter( 'wp_doing_ajax', '__return_true' );
+			remove_filter( 'wp_die_ajax_handler', $handler, 1 );
+			remove_filter( 'pre_http_request', $http );
+			$_REQUEST = array();
+		}
+
+		return array(
+			'json'     => json_decode( $output, true ),
+			'requests' => $requests,
+		);
+	}
+
+	/**
+	 * Send Test needs a valid nonce and the add-on's settings capability (or Gravity Forms full
+	 * access). A valid nonce alone is refused, and a refused request sends nothing.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_ajax_send_test_requires_nonce_and_capability() {
+		$users = array(
+			'logged out'              => 0,
+			'subscriber'              => self::factory()->user->create( array( 'role' => 'subscriber' ) ),
+			'editor'                  => self::factory()->user->create( array( 'role' => 'editor' ) ),
+			'other Gravity Forms cap' => self::factory()->user->create( array( 'role' => 'subscriber' ) ),
+			'add-on cap'              => self::factory()->user->create( array( 'role' => 'subscriber' ) ),
+			'full access'             => self::factory()->user->create( array( 'role' => 'subscriber' ) ),
+		);
+
+		get_user_by( 'id', $users['other Gravity Forms cap'] )->add_cap( 'gravityforms_edit_settings' );
+		get_user_by( 'id', $users['add-on cap'] )->add_cap( 'gravityforms_validationalerts' );
+		get_user_by( 'id', $users['full access'] )->add_cap( 'gform_full_access' );
+
+		foreach ( $users as $label => $user_id ) {
+			wp_set_current_user( $user_id );
+			$allowed = in_array( $label, array( 'add-on cap', 'full access' ), true );
+			$result  = $this->run_ajax_send_test( wp_create_nonce( 'gfva_send_test' ) );
+
+			$this->assertSame( $allowed, (bool) rgar( $result['json'], 'success' ), "{$label}: valid nonce" );
+			$this->assertSame( $allowed ? 1 : 0, $result['requests'], "{$label}: a refused request sends nothing." );
+
+			if ( ! $allowed ) {
+				$this->assertSame( 'Access denied.', rgars( $result['json'], 'data/message' ), $label );
+			}
+
+			$bad_nonce = $this->run_ajax_send_test( 'not-a-nonce' );
+			$this->assertNull( $bad_nonce['json'], "{$label}: a bad nonce stops before any response." );
+			$this->assertSame( 0, $bad_nonce['requests'], "{$label}: a bad nonce sends nothing." );
+		}
+
+		wp_set_current_user( 0 );
+	}
 }
