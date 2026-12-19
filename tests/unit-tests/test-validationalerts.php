@@ -3322,6 +3322,42 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A single alert's key is stored in its job when scheduled, so two overlapping cron runs of
+	 * that job, which both read the job before either deletes it, send the same key.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_overlapping_runs_of_one_job_send_the_same_key() {
+		$keys  = array();
+		$spy   = $this->idempotency_key_spy( $keys, $this->mock_http_response_200() );
+		$hook  = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+		$args  = null;
+		$job   = null;
+
+		list( $event, ) = $this->sample_single_event();
+		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
+
+		foreach ( _get_cron_array() as $events ) {
+			foreach ( isset( $events[ $hook ] ) ? $events[ $hook ] : array() as $scheduled ) {
+				$args = $scheduled['args'];
+			}
+		}
+
+		$job = get_option( $args[0] );
+
+		add_filter( 'pre_http_request', $spy, 10, 2 );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( ...$args );
+		add_option( $args[0], $job, '', false ); // The second runner read the job before the first deleted it.
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( ...$args );
+		remove_filter( 'pre_http_request', $spy, 10 );
+
+		$this->assertTrue( wp_is_uuid( $job['key'] ), 'The key is stored when the job is scheduled.' );
+		$this->assertSame( array( $job['key'], $job['key'] ), $keys );
+
+		wp_unschedule_hook( $hook );
+	}
+
+	/**
 	 * The header survives an args filter that replaces the headers (as the ntfy examples do),
 	 * and a key the filter sets itself is sent unchanged, with no second copy.
 	 *

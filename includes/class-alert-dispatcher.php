@@ -234,8 +234,10 @@ class Alert_Dispatcher {
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
 	 * @param int    $attempt Zero-based attempt number for this delivery.
 	 * @param int    $delay   Seconds from now to run it.
-	 * @param string $key     The alert's Idempotency-Key, kept the same on every retry; empty
-	 *                        for a first try, which creates one when it runs.
+	 * @param string $key     The alert's Idempotency-Key from an earlier attempt; empty for a
+	 *                        first try, which creates one here. Stored in the job, not made
+	 *                        when it runs, so two overlapping cron runs of one job send the
+	 *                        same key.
 	 *
 	 * @return void
 	 */
@@ -248,7 +250,7 @@ class Alert_Dispatcher {
 				'url'     => $url,
 				'payload' => $payload,
 				'alert'   => $alert,
-				'key'     => $key,
+				'key'     => '' !== $key ? $key : wp_generate_uuid4(),
 			),
 			'',
 			false
@@ -1067,8 +1069,8 @@ class Alert_Dispatcher {
 	 * @param array  $payload The alert payload.
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
 	 * @param int    $attempt Zero-based attempt number for this delivery.
-	 * @param string $key     The alert's Idempotency-Key from an earlier attempt; empty on the
-	 *                        first try, which creates it.
+	 * @param string $key     The alert's Idempotency-Key from its job; empty for a digest's
+	 *                        first try or a job scheduled before keys existed, which creates it.
 	 *
 	 * @return void
 	 */
