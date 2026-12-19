@@ -16,6 +16,9 @@ This is a **Gravity Forms General Add-On** that extends `GFAddOn`.
 - `class-gf-validationalerts.php` contains the namespaced main add-on class.
 - The bootstrap class is global and registers the namespaced add-on with `GFAddOn`.
 - The helper function is global and returns the singleton instance.
+- `includes/class-alert-dispatcher.php` sends alerts by email and webhook.
+- `includes/class-throttle.php` limits how often alerts are sent, per channel.
+- `includes/class-email-renderer.php` renders the alert email from `includes/templates/modern/`, with theme and filter overrides.
 
 ## Coding Standards
 
