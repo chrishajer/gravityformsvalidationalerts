@@ -1,0 +1,35 @@
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+# Lint only. PHPUnit needs Composer packages from private sources (Gravity Forms
+# and rgcodestandards), so it runs locally: composer phpunit (see AGENTS.md).
+jobs:
+  lint:
+    name: Lint (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: ['7.4', '8.5']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: ${{ matrix.php }}
+          tools: none
+          coverage: none
+      - name: php -l on every shipped PHP file
+        run: |
+          files=$(git ls-files '*.php' ':!tests/')
+          [ -n "$files" ] || { echo "No PHP files found"; exit 1; }
+          failed=0
+          while IFS= read -r f; do out=$(php -l "$f" 2>&1) || { echo "$out"; failed=1; }; done <<< "$files"
+          exit $failed
