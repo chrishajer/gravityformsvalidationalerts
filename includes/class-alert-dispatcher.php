@@ -1047,7 +1047,14 @@ class Alert_Dispatcher {
 		}
 
 		$job = get_option( $job_option );
-		delete_option( $job_option );
+
+		// Deleting the job claims it: when two cron runs overlap, only the one whose delete
+		// removed the row sends, so the alert isn't posted twice.
+		if ( ! delete_option( $job_option ) ) {
+			$this->addon->log_debug( __METHOD__ . '(): webhook job already taken by another cron run, or missing; skipping.' );
+
+			return;
+		}
 
 		if ( ! is_array( $job ) || empty( $job['url'] ) ) {
 			$this->addon->log_error( __METHOD__ . '(): webhook job not found; alert not sent.' );
@@ -1170,9 +1177,19 @@ class Alert_Dispatcher {
 		if ( '' !== $key && is_array( $args ) ) {
 			$headers = isset( $args['headers'] ) ? $args['headers'] : array();
 
-			if ( is_array( $headers ) && ! in_array( 'idempotency-key', array_map( 'strtolower', array_keys( $headers ) ), true ) ) {
-				$headers['Idempotency-Key'] = $key;
-				$args['headers']            = $headers;
+			// WP_Http accepts a raw header string too; parse it the same way it would. Read with
+			// rgar(): core returns the parsed headers as 'headers', though its docblock (and so
+			// PHPStan's stubs) says 'newheaders'.
+			if ( is_string( $headers ) ) {
+				$headers = rgar( \WP_Http::processHeaders( $headers ), 'headers' );
+			}
+
+			if ( is_array( $headers ) ) {
+				if ( ! in_array( 'idempotency-key', array_map( 'strtolower', array_keys( $headers ) ), true ) ) {
+					$headers['Idempotency-Key'] = $key;
+				}
+
+				$args['headers'] = $headers;
 			}
 		}
 

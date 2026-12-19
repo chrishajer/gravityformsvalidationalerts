@@ -3402,6 +3402,87 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * A filter that sets the headers as a raw string still gets the key, unless the string
+	 * already has one.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_idempotency_key_with_string_headers_from_the_filter() {
+		$seen    = array();
+		$capture = function ( $pre, $args ) use ( &$seen ) {
+			$seen[] = array_change_key_case( (array) $args['headers'] );
+
+			return $this->mock_http_response_200();
+		};
+
+		add_filter( 'pre_http_request', $capture, 10, 2 );
+
+		foreach ( array( "Content-Type: text/plain\r\nTitle: Validation failure", "Title: Validation failure\r\nIdempotency-Key: from-the-filter" ) as $string ) {
+			$filter = function ( $args ) use ( $string ) {
+				$args['headers'] = $string;
+
+				return $args;
+			};
+
+			add_filter( 'gform_validationalerts_webhook_args', $filter );
+			$this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+			remove_filter( 'gform_validationalerts_webhook_args', $filter );
+		}
+
+		remove_filter( 'pre_http_request', $capture, 10 );
+
+		$this->assertSame( 'Validation failure', $seen[0]['title'] );
+		$this->assertSame( 'text/plain', $seen[0]['content-type'] );
+		$this->assertTrue( wp_is_uuid( $seen[0]['idempotency-key'] ) );
+		$this->assertSame( 'from-the-filter', $seen[1]['idempotency-key'] );
+	}
+
+	/**
+	 * When two cron runs of one job overlap and the other run deletes the job first, this run
+	 * sends nothing.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_overlapping_run_that_loses_the_claim_sends_nothing() {
+		global $wpdb;
+
+		$requests = 0;
+		$count    = function () use ( &$requests ) {
+			++$requests;
+
+			return $this->mock_http_response_200();
+		};
+		$hook     = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+		$args     = null;
+
+		list( $event, ) = $this->sample_single_event();
+		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
+
+		foreach ( _get_cron_array() as $events ) {
+			foreach ( isset( $events[ $hook ] ) ? $events[ $hook ] : array() as $scheduled ) {
+				$args = $scheduled['args'];
+			}
+		}
+
+		// The other run deletes the row after this run read the job, but before its own delete.
+		$other_run = function ( $option ) use ( $args, $wpdb ) {
+			if ( $option === $args[0] ) {
+				$wpdb->delete( $wpdb->options, array( 'option_name' => $option ) );
+			}
+		};
+
+		add_filter( 'pre_http_request', $count );
+		add_action( 'delete_option', $other_run );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( ...$args );
+		remove_action( 'delete_option', $other_run );
+		remove_filter( 'pre_http_request', $count );
+
+		$this->assertSame( 0, $requests );
+
+		wp_unschedule_hook( $hook );
+	}
+
+	/**
 	 * A job scheduled before keys existed (legacy args, or a job option with no key) is sent
 	 * with a new key, and its retry reuses it.
 	 *
