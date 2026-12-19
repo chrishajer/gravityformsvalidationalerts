@@ -113,7 +113,7 @@ class Alert_Dispatcher {
 			'test'          => true,
 		);
 
-		$outcome = $this->post_webhook( $destination, $payload, $alert );
+		$outcome = $this->post_webhook( $destination, $payload, $alert, 0, wp_generate_uuid4() );
 
 		if ( 'success' === $outcome['status'] ) {
 			return array(
@@ -234,10 +234,12 @@ class Alert_Dispatcher {
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
 	 * @param int    $attempt Zero-based attempt number for this delivery.
 	 * @param int    $delay   Seconds from now to run it.
+	 * @param string $key     The alert's Idempotency-Key, kept the same on every retry; empty
+	 *                        for a first try, which creates one when it runs.
 	 *
 	 * @return void
 	 */
-	private function schedule_webhook( $url, $payload, $alert, $attempt, $delay ) {
+	private function schedule_webhook( $url, $payload, $alert, $attempt, $delay, $key = '' ) {
 		$job_option = Throttle::WEBHOOK_JOB_OPTION_PREFIX . str_replace( '-', '', wp_generate_uuid4() );
 
 		add_option(
@@ -246,6 +248,7 @@ class Alert_Dispatcher {
 				'url'     => $url,
 				'payload' => $payload,
 				'alert'   => $alert,
+				'key'     => $key,
 			),
 			'',
 			false
@@ -1050,7 +1053,7 @@ class Alert_Dispatcher {
 			return;
 		}
 
-		$this->dispatch_webhook( $job['url'], (array) $job['payload'], (array) $job['alert'], (int) $attempt );
+		$this->dispatch_webhook( $job['url'], (array) $job['payload'], (array) $job['alert'], (int) $attempt, (string) rgar( $job, 'key' ) );
 	}
 
 	/**
@@ -1064,14 +1067,20 @@ class Alert_Dispatcher {
 	 * @param array  $payload The alert payload.
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
 	 * @param int    $attempt Zero-based attempt number for this delivery.
+	 * @param string $key     The alert's Idempotency-Key from an earlier attempt; empty on the
+	 *                        first try, which creates it.
 	 *
 	 * @return void
 	 */
-	private function dispatch_webhook( $url, $payload, $alert, $attempt = 0 ) {
-		$outcome = $this->post_webhook( $url, $payload, $alert, $attempt );
+	private function dispatch_webhook( $url, $payload, $alert, $attempt = 0, $key = '' ) {
+		if ( '' === $key ) {
+			$key = wp_generate_uuid4();
+		}
+
+		$outcome = $this->post_webhook( $url, $payload, $alert, $attempt, $key );
 
 		if ( 'retry' === $outcome['status'] && $attempt + 1 < Throttle::WEBHOOK_MAX_ATTEMPTS ) {
-			$this->schedule_webhook( $url, $payload, $alert, $attempt + 1, $outcome['delay'] );
+			$this->schedule_webhook( $url, $payload, $alert, $attempt + 1, $outcome['delay'], $key );
 
 			return;
 		}
@@ -1097,13 +1106,16 @@ class Alert_Dispatcher {
 	 * @param array  $alert   The alert context: type (single|digest) plus event data.
 	 * @param int    $attempt Zero-based attempt number for this delivery, for logging and
 	 *                        choosing the backoff delay.
+	 * @param string $key     Sent as the Idempotency-Key header, the same on every retry of one
+	 *                        alert, so a receiver can drop a repeat (e.g. after a timeout on a
+	 *                        POST it had already accepted).
 	 *
 	 * @return array {
 	 *     @type string $status 'success', 'retry', or 'dropped'.
 	 *     @type int    $delay  Seconds to wait before the next attempt. Only set when $status is 'retry'.
 	 * }
 	 */
-	private function post_webhook( $url, $payload, $alert, $attempt = 0 ) {
+	private function post_webhook( $url, $payload, $alert, $attempt = 0, $key = '' ) {
 		if ( ! $this->addon->is_valid_webhook_url_required( $url ) ) {
 			$this->addon->log_error( __METHOD__ . '(): webhook URL is not a valid https:// URL; alert not sent.' );
 
@@ -1150,6 +1162,17 @@ class Alert_Dispatcher {
 		 * @param array  $payload The alert payload (already JSON-encoded into the body).
 		 */
 		$args = apply_filters( 'gform_validationalerts_webhook_args', $args, $url, $payload );
+
+		// Added after the filter: snippets that replace $args['headers'] outright (such as the
+		// ntfy examples) would otherwise drop it. A key the filter set itself is kept.
+		if ( '' !== $key && is_array( $args ) ) {
+			$headers = isset( $args['headers'] ) ? $args['headers'] : array();
+
+			if ( is_array( $headers ) && ! in_array( 'idempotency-key', array_map( 'strtolower', array_keys( $headers ) ), true ) ) {
+				$headers['Idempotency-Key'] = $key;
+				$args['headers']            = $headers;
+			}
+		}
 
 		$response = wp_safe_remote_post( $url, $args );
 
