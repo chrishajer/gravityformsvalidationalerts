@@ -3236,4 +3236,285 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		wp_set_current_user( 0 );
 	}
+
+	// # IDEMPOTENCY KEY -----------------------------------------------------------------------------------------------
+
+	/**
+	 * Returns a pre_http_request callback that records each request's Idempotency-Key header
+	 * ('' when missing) and answers with the given response.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string[] $keys     Receives each request's key.
+	 * @param array    $response The canned response.
+	 *
+	 * @return callable
+	 */
+	private function idempotency_key_spy( &$keys, $response ) {
+		return function ( $pre, $args ) use ( &$keys, $response ) {
+			$headers = isset( $args['headers'] ) && is_array( $args['headers'] ) ? array_change_key_case( $args['headers'] ) : array();
+			$keys[]  = isset( $headers['idempotency-key'] ) ? $headers['idempotency-key'] : '';
+
+			return $response;
+		};
+	}
+
+	/**
+	 * Runs every scheduled webhook send, including the retries each one schedules, the way
+	 * WP-Cron would but without waiting out the backoff.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	private function run_scheduled_webhooks() {
+		$hook = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+
+		for ( $guard = 0; $guard < 20; $guard++ ) {
+			$next = null;
+
+			foreach ( _get_cron_array() as $timestamp => $events ) {
+				foreach ( isset( $events[ $hook ] ) ? $events[ $hook ] : array() as $scheduled ) {
+					$next = array( $timestamp, $scheduled['args'] );
+				}
+			}
+
+			if ( ! $next ) {
+				return;
+			}
+
+			wp_unschedule_event( $next[0], $hook, $next[1] );
+			$this->addon->dispatcher()->dispatch_scheduled_webhook( ...$next[1] );
+		}
+	}
+
+	/**
+	 * Every attempt at one alert sends the same Idempotency-Key, and another alert (single or
+	 * digest) gets a different one.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_retries_send_the_same_idempotency_key() {
+		$keys         = array();
+		$spy          = $this->idempotency_key_spy( $keys, $this->mock_http_response_500() );
+		$destinations = array( 'webhook_url' => 'https://example.com/webhook' );
+
+		list( $event, ) = $this->sample_single_event();
+
+		add_filter( 'pre_http_request', $spy, 10, 2 );
+		$this->addon->dispatcher()->send_single( $event, $destinations );
+		$this->run_scheduled_webhooks();
+		$this->addon->dispatcher()->send_single( $event, $destinations );
+		$this->run_scheduled_webhooks();
+		$this->addon->dispatcher()->send_digest( array( $event ), $destinations );
+		$this->run_scheduled_webhooks();
+		remove_filter( 'pre_http_request', $spy, 10 );
+
+		$attempts = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_MAX_ATTEMPTS;
+		$alerts   = array_chunk( $keys, $attempts );
+
+		$this->assertCount( 3 * $attempts, $keys );
+
+		foreach ( $alerts as $alert_keys ) {
+			$this->assertTrue( wp_is_uuid( $alert_keys[0] ), 'The key is a UUID.' );
+			$this->assertSame( array( $alert_keys[0] ), array_unique( $alert_keys ), 'Every retry sends the same key.' );
+		}
+
+		$this->assertCount( 3, array_unique( array_column( $alerts, 0 ) ), 'Each alert gets its own key.' );
+	}
+
+	/**
+	 * A single alert's key is stored in its job when scheduled, so two overlapping cron runs of
+	 * that job, which both read the job before either deletes it, send the same key.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_overlapping_runs_of_one_job_send_the_same_key() {
+		$keys  = array();
+		$spy   = $this->idempotency_key_spy( $keys, $this->mock_http_response_200() );
+		$hook  = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+		$args  = null;
+		$job   = null;
+
+		list( $event, ) = $this->sample_single_event();
+		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
+
+		foreach ( _get_cron_array() as $events ) {
+			foreach ( isset( $events[ $hook ] ) ? $events[ $hook ] : array() as $scheduled ) {
+				$args = $scheduled['args'];
+			}
+		}
+
+		$job = get_option( $args[0] );
+
+		add_filter( 'pre_http_request', $spy, 10, 2 );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( ...$args );
+		add_option( $args[0], $job, '', false ); // The second runner read the job before the first deleted it.
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( ...$args );
+		remove_filter( 'pre_http_request', $spy, 10 );
+
+		$this->assertTrue( wp_is_uuid( $job['key'] ), 'The key is stored when the job is scheduled.' );
+		$this->assertSame( array( $job['key'], $job['key'] ), $keys );
+
+		wp_unschedule_hook( $hook );
+	}
+
+	/**
+	 * The header survives an args filter that replaces the headers (as the ntfy examples do),
+	 * and a key the filter sets itself is sent unchanged, with no second copy.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_idempotency_key_header_and_args_filter() {
+		$seen    = array();
+		$capture = function ( $pre, $args ) use ( &$seen ) {
+			$seen[] = $args['headers'];
+
+			return $this->mock_http_response_200();
+		};
+		$replace = function ( $args ) {
+			$args['headers'] = array( 'Title' => 'Validation failure' );
+
+			return $args;
+		};
+		$own_key = function ( $args ) {
+			$args['headers']['idempotency-key'] = 'from-the-filter';
+
+			return $args;
+		};
+
+		add_filter( 'pre_http_request', $capture, 10, 2 );
+
+		add_filter( 'gform_validationalerts_webhook_args', $replace );
+		$this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+		remove_filter( 'gform_validationalerts_webhook_args', $replace );
+
+		add_filter( 'gform_validationalerts_webhook_args', $own_key );
+		$this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+		remove_filter( 'gform_validationalerts_webhook_args', $own_key );
+
+		$this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+
+		remove_filter( 'pre_http_request', $capture, 10 );
+
+		$this->assertSame( 'Validation failure', $seen[0]['Title'] );
+		$this->assertTrue( wp_is_uuid( $seen[0]['Idempotency-Key'] ), 'Added after the filter replaced the headers.' );
+		$this->assertSame( array( 'Content-Type' => 'application/json', 'idempotency-key' => 'from-the-filter' ), $seen[1] );
+		$this->assertNotSame( $seen[0]['Idempotency-Key'], $seen[2]['Idempotency-Key'], 'Each Send Test gets a new key.' );
+	}
+
+	/**
+	 * A filter that sets the headers as a raw string still gets the key, unless the string
+	 * already has one.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_idempotency_key_with_string_headers_from_the_filter() {
+		$seen    = array();
+		$capture = function ( $pre, $args ) use ( &$seen ) {
+			$seen[] = array_change_key_case( (array) $args['headers'] );
+
+			return $this->mock_http_response_200();
+		};
+
+		add_filter( 'pre_http_request', $capture, 10, 2 );
+
+		foreach ( array( "Content-Type: text/plain\r\nTitle: Validation failure", "Title: Validation failure\r\nIdempotency-Key: from-the-filter" ) as $string ) {
+			$filter = function ( $args ) use ( $string ) {
+				$args['headers'] = $string;
+
+				return $args;
+			};
+
+			add_filter( 'gform_validationalerts_webhook_args', $filter );
+			$this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+			remove_filter( 'gform_validationalerts_webhook_args', $filter );
+		}
+
+		remove_filter( 'pre_http_request', $capture, 10 );
+
+		$this->assertSame( 'Validation failure', $seen[0]['title'] );
+		$this->assertSame( 'text/plain', $seen[0]['content-type'] );
+		$this->assertTrue( wp_is_uuid( $seen[0]['idempotency-key'] ) );
+		$this->assertSame( 'from-the-filter', $seen[1]['idempotency-key'] );
+	}
+
+	/**
+	 * When two cron runs of one job overlap and the other run deletes the job first, this run
+	 * sends nothing.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_overlapping_run_that_loses_the_claim_sends_nothing() {
+		global $wpdb;
+
+		$requests = 0;
+		$count    = function () use ( &$requests ) {
+			++$requests;
+
+			return $this->mock_http_response_200();
+		};
+		$hook     = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+		$args     = null;
+
+		list( $event, ) = $this->sample_single_event();
+		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
+
+		foreach ( _get_cron_array() as $events ) {
+			foreach ( isset( $events[ $hook ] ) ? $events[ $hook ] : array() as $scheduled ) {
+				$args = $scheduled['args'];
+			}
+		}
+
+		// The other run deletes the row after this run read the job, but before its own delete.
+		$other_run = function ( $option ) use ( $args, $wpdb ) {
+			if ( $option === $args[0] ) {
+				$wpdb->delete( $wpdb->options, array( 'option_name' => $option ) );
+			}
+		};
+
+		add_filter( 'pre_http_request', $count );
+		add_action( 'delete_option', $other_run );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( ...$args );
+		remove_action( 'delete_option', $other_run );
+		remove_filter( 'pre_http_request', $count );
+
+		$this->assertSame( 0, $requests );
+
+		wp_unschedule_hook( $hook );
+	}
+
+	/**
+	 * A job scheduled before keys existed (legacy args, or a job option with no key) is sent
+	 * with a new key, and its retry reuses it.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_job_without_a_key_gets_one_that_its_retry_reuses() {
+		$keys = array();
+		$spy  = $this->idempotency_key_spy( $keys, $this->mock_http_response_500() );
+
+		add_filter( 'pre_http_request', $spy, 10, 2 );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( 'https://example.com/webhook', array( 'event' => 'test' ), array( 'type' => 'single' ), 2 );
+		$this->run_scheduled_webhooks();
+
+		$job_option = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_JOB_OPTION_PREFIX . 'oldjob';
+		add_option(
+			$job_option,
+			array(
+				'url'     => 'https://example.com/webhook',
+				'payload' => array( 'event' => 'test' ),
+				'alert'   => array( 'type' => 'single' ),
+			),
+			'',
+			false
+		);
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( $job_option, 2 );
+		$this->run_scheduled_webhooks();
+		remove_filter( 'pre_http_request', $spy, 10 );
+
+		$this->assertCount( 4, $keys, 'Attempts 3 and 4 of each job.' );
+		$this->assertTrue( wp_is_uuid( $keys[0] ) && wp_is_uuid( $keys[2] ) );
+		$this->assertSame( $keys[0], $keys[1] );
+		$this->assertSame( $keys[2], $keys[3] );
+		$this->assertNotSame( $keys[0], $keys[2] );
+	}
 }

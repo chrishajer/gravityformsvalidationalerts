@@ -15,6 +15,7 @@ Tips:
 - `source_url` (`last_source_url` in a digest) is the page the form was submitted from. It's left out of the payload when there's no page, such as an API submission, so the complex examples check for it before showing it.
 - `submitted_values` holds the visitor's values for fields opted in on the form settings and **may contain personal data**. Only the complex Discord example sends them; leave them out unless the destination channel is private.
 - The examples work on PHP 7.4+ (the plugin's minimum).
+- The plugin adds an `Idempotency-Key` header after `gform_validationalerts_webhook_args` runs, so it is still sent when a snippet replaces `$args['headers']`. To send your own key instead, set `Idempotency-Key` in the filter.
 
 ## Discord
 
