@@ -38,6 +38,14 @@
   plugin header (`validationalerts.php`) already says `Author: Gravity
   Forms` / `Author URI: https://gravityforms.com` and needs no change.
 
+- Bump `@gravityforms/gulp-tasks` from `9.1.2` to `9.1.4` (`package.json`
+  and `package-lock.json` only) once the `.npmrc` `min-release-age=14` gate
+  opens, around 2026-12-28 23:20 UTC. 9.1.4 (gravitypackages PRs #349 and
+  #350) sends the Gravity Manager update payload as a JSON body; 9.1.3
+  changed the components build. Neither affects this add-on today, since
+  `bin/*.sh` never call npm or gulp, but the npm tooling stays for the
+  eventual Gravity Forms Labs move and should track the current release.
+
 - Wire up the Gravity API update server/license product record for this
   add-on (per the Labs handover checklist found in other add-ons' `LABS.md`
   scaffold files, e.g. `gravityformsbasecamp`: "Coordinate with Nick on
