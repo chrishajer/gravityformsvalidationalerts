@@ -125,6 +125,8 @@ Send Test:
 
 The "Send Test Webhook" button on the settings page posts this synthetic payload, not a real validation failure: `form.id` is always `0`, and there's a `test: true` key not present on real alerts. Unlike a real single-failure payload, there's no `submitted_values` key at all (not even an empty array) and no `suppressed_since_last_alert`, since no throttling or submitted-values logic runs for a test send.
 
+Every webhook request, Send Test included, also carries an `Idempotency-Key` header holding a UUID. It stays the same on every retry of one alert, and each alert gets a new one. A request can time out after the endpoint already accepted it, and then the retry delivers the same alert again. An endpoint that stores the keys it has seen can drop those repeats. In Zapier, use the Catch Raw Hook trigger to see headers. In Make, turn on **Get request headers** in the Custom webhook's advanced settings.
+
 Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own format. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for minimal and complex examples of each.
 
 ## Behavior notes
@@ -877,6 +879,7 @@ Spam-check rejections that mark an entry as spam **without failing validation** 
 
 - All webhook deliveries, in every frequency mode, go through WP-Cron, never synchronously during the original request. Immediate and rate-limit mode schedule a one-off cron event at the moment of failure (typically a sub-minute delay); digest mode was already cron-driven for its periodic send. If real cron isn't being triggered on your host (e.g., very low-traffic sites, or `DISABLE_WP_CRON` without a replacement cron job that hits `wp-cron.php`), delivery can be delayed well beyond that.
 - A transient failure (a `5xx` response, or a network/timeout error) is retried up to 3 more times (4 attempts total), with backoff at 1, 5, then 15 minutes. A `429` response is retried using the endpoint's own `Retry-After` header when present, up to one hour. Any other `4xx` (including `404` "Not Found" for a missing endpoint) is treated as permanent and isn't retried.
+- A retry after a timeout can deliver an alert the endpoint already received. Every attempt at one alert sends the same `Idempotency-Key` header (see [Webhook payload](#webhook-payload)), so the endpoint can drop the repeat.
 - `gform_validationalerts_after_alert` for a webhook fires once overall: after success, after a permanent failure, or after retries are exhausted; never after an in-progress retry.
 
 ### A webhook POST fails, or the destination rejects it (e.g., Discord returns 400)
