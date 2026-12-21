@@ -258,10 +258,22 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		}
 		$html = $method->invoke( $this->addon );
 
-		$this->assertMatchesRegularExpression( '/Set to Enabled on their own tab: <a href="[^"]*id=' . $on . '">Donate<\/a>\./', $html );
-		$this->assertMatchesRegularExpression( '/Set to Disabled on their own tab: <a href="[^"]*id=' . $off . '">Newsletter<\/a>\./', $html );
+		$this->assertMatchesRegularExpression( '/Set to &quot;Enabled for this form&quot; on their own tab: <a href="[^"]*id=' . $on . '">Donate<\/a>\./', $html );
+		$this->assertMatchesRegularExpression( '/Set to &quot;Disabled for this form&quot; on their own tab: <a href="[^"]*id=' . $off . '">Newsletter<\/a>\./', $html );
 		$this->assertStringNotContainsString( 'Plain', $html );
+		$this->assertStringNotContainsString( '<p class="gfva-status-note"', $html );
+		$this->assertStringNotContainsString( 'Forms with their own webhook URL', $html );
 		$this->assertStringContainsString( 'data-gfva-status', $html );
+		$this->assertSame( 2, substr_count( $html, '<li>' ) );
+
+		// With both channels off, the "Enabled" list gets a note that nothing is sent.
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'webhook_enabled' => '0' ) );
+		$this->assertStringContainsString( '</ul><p class="gfva-status-note">No alerts are sent while both email and webhook alerts are disabled.</p>', $method->invoke( $this->addon ) );
+
+		// Only webhooks on, no Default Webhook URL: list the forms with their own URL.
+		$hook = GFAPI::add_form( array( 'title' => 'Hooked', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'webhook_url' => 'https://example.com/hook' ) ) );
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'webhook_enabled' => '1', 'webhook_url' => '' ) );
+		$this->assertMatchesRegularExpression( '/<li>Forms with their own webhook URL: <a href="[^"]*id=' . $hook . '">Hooked<\/a>\.<\/li>/', $method->invoke( $this->addon ) );
 	}
 
 	/**
@@ -295,7 +307,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'default_enabled' => '1' ) );
 
 		$this->assertSame( 'form_status', $form_field['name'] );
-		$this->assertStringContainsString( 'set to Disabled below', call_user_func( $form_field['html'] ) );
+		$this->assertStringContainsString( 'set to &quot;Disabled for this form&quot; below', call_user_func( $form_field['html'] ) );
 		$this->assertSame( 'alerts_status', $global_field['name'] );
 		$this->assertStringNotContainsString( 'a@example.com', call_user_func( $global_field['html'] ) );
 	}
@@ -395,13 +407,25 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Email to global@example.com, every failure', $on );
 		$this->assertStringContainsString( 'No webhook alerts', $on );
 		$this->assertStringContainsString( 'gform-alert--success', $on );
+		$this->assertMatchesRegularExpression( '/Saved settings: alerts are enabled for this form\.<ul class="gfva-status-list"><li>Email to [^<]*<\/li><li>No webhook alerts[^<]*<\/li><\/ul>/', $on );
 
 		$off = $method->invoke( $this->addon, array( 'enabled' => '0' ), $form );
-		$this->assertStringContainsString( 'sends no validation alerts because it&#039;s set to Disabled below', $off );
+		$this->assertStringContainsString( 'sends no validation alerts because it&#039;s set to &quot;Disabled for this form&quot; below', $off );
+		$this->assertStringNotContainsString( '<ul', $off );
+
+		// Every enabled state lists both channels, with the reason a channel sends nothing.
+		$no_email = $method->invoke( $this->addon, array( 'enabled' => '1', 'email_channel_enabled' => '0' ), $form );
+		$this->assertStringContainsString( '<li>No email alerts: email alerts are disabled for this form below.</li><li>No webhook alerts: there&#039;s no webhook URL for this form.</li>', $no_email );
+		$this->assertStringContainsString( 'gform-alert--error', $no_email );
+
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'not-an-address', 'webhook_enabled' => '0' ) );
+		$globally_off = $method->invoke( $this->addon, array( 'enabled' => '1' ), $form );
+		$this->assertStringContainsString( 'No email alerts: there&#039;s no valid email recipient for this form.', $globally_off );
+		$this->assertMatchesRegularExpression( '/No webhook alerts: webhook alerts are disabled for all forms in <a href="[^"]*subview=gravityformsvalidationalerts">Validation Alerts settings<\/a>\./', $globally_off );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
 		$inherited = $method->invoke( $this->addon, array(), $form );
-		$this->assertMatchesRegularExpression( '/because <a href="[^"]*#gform_setting_default_enabled">Enable Validation Alerts by default<\/a> is off/', $inherited );
+		$this->assertMatchesRegularExpression( '/because &quot;<a href="[^"]*#gform_setting_default_enabled">Enable Validation Alerts by default<\/a>&quot; is disabled/', $inherited );
 	}
 
 	/**
@@ -977,9 +1001,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		}
 
 		$cases = array(
-			'alerts are off'                       => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
-			'no form sends alerts. <a href'        => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
-			'neither a Default Webhook URL nor any' => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
+			'alerts are disabled'                  => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
+			'no form sends alerts. &quot;<a href'  => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
+			'no webhook URL here or on any form'   => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
 			'gform-alert--success'                 => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ),
 		);
 
@@ -992,7 +1016,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		GFAPI::add_form( array( 'title' => 'Donate', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'enabled' => '1', 'webhook_url' => 'https://example.com/hook' ) ) );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
-		$this->assertStringContainsString( 'only for forms set to Enabled', $method->invoke( $this->addon ) );
+		$this->assertStringContainsString( 'only for forms set to &quot;Enabled for this form&quot;', $method->invoke( $this->addon ) );
 
 		$this->addon->update_plugin_settings( array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ) );
 		$this->assertStringContainsString( 'only for forms with their own webhook URL', $method->invoke( $this->addon ) );
@@ -1071,13 +1095,13 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 				array( 'email_enabled' => '1', 'webhook_enabled' => '1', 'email_throttle_mode' => 'digest', 'webhook_throttle_mode' => 'rate_limit' ),
 				true,
 				'Email Alert Frequency',
-				'Webhook',
+				'webhook',
 			),
 			'webhook digest, email not digest (partial)'   => array(
 				array( 'email_enabled' => '1', 'webhook_enabled' => '1', 'email_throttle_mode' => 'rate_limit', 'webhook_throttle_mode' => 'digest' ),
 				true,
 				'Webhook Alert Frequency',
-				'Email',
+				'email',
 			),
 		);
 	}
@@ -1808,15 +1832,15 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		reset_phpmailer_instance();
 		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
 		$body = tests_retrieve_phpmailer_instance()->get_sent( 0 )->body;
-		$this->assertStringContainsString( 'Saved settings: alerts are off.', $body, 'The reason nothing real is sent.' );
-		$this->assertMatchesRegularExpression( '/display:none[^>]*>Saved settings: alerts are off\./', $body, 'The inbox preview says it too.' );
+		$this->assertStringContainsString( 'Saved settings: alerts are disabled.', $body, 'The reason nothing real is sent.' );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>Saved settings: alerts are disabled\./', $body, 'The inbox preview says it too.' );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ) );
 		reset_phpmailer_instance();
 		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
 		$body = tests_retrieve_phpmailer_instance()->get_sent( 0 )->body;
 		$this->assertStringNotContainsString( 'Saved settings:', $body );
-		$this->assertMatchesRegularExpression( '/display:none[^>]*>This is a test\./', $body, 'A test\'s preview is its intro, not the sample field.' );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>This is a test to confirm/', $body, 'A test\'s preview is its intro, not the sample field.' );
 	}
 
 	/**
@@ -2082,10 +2106,10 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$body = $this->build_single_email_body( $event, 3, $alert );
 
-		$this->assertStringContainsString( 'No Duplicates is turned on for Email', $body['text'] );
+		$this->assertStringContainsString( '"No Duplicates" is enabled for Email', $body['text'] );
 		$this->assertStringContainsString( 'No field was flagged.', $body['text'] );
 		$this->assertStringContainsString( 'Email failed all 4 times since the last alert.', $body['text'] );
-		$this->assertStringContainsString( 'No Duplicates is turned on', $body['html'] );
+		$this->assertStringContainsString( 'No Duplicates&quot; is enabled', $body['html'] );
 
 		// send_single() stores the webhook job (URL, payload, alert) for WP-Cron.
 		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
@@ -2113,8 +2137,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->dispatcher()->send_single( $event, array( 'email_to' => array( 'a@example.com' ) ) );
 		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
 
-		$this->assertStringContainsString( 'Validation failure: Contact ID #12 - No Duplicates on Membership Level', $sent->subject );
-		$this->assertMatchesRegularExpression( '/display:none[^>]*>No Duplicates is turned on for Membership Level/', $sent->body );
+		$this->assertStringContainsString( 'Validation failure: Contact (form #12) - "No Duplicates" on Membership Level', $sent->subject );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>(&quot;|")No Duplicates(&quot;|") is enabled for Membership Level/', $sent->body );
 		$this->assertNotFalse( strpos( $sent->body, '>Email</strong>' ) );
 		$this->assertLessThan( strpos( $sent->body, '>Email</strong>' ), strpos( $sent->body, '>Membership Level</strong>' ), 'The field the cause names comes first.' );
 	}
@@ -2133,7 +2157,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->dispatcher()->send_single( $event, array( 'email_to' => array( 'a@example.com' ) ) );
 		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
 
-		$this->assertStringEndsWith( 'Validation failure: Contact ID #12 - Email', $sent->subject );
+		$this->assertStringEndsWith( 'Validation failure: Contact (form #12) - Email', $sent->subject );
 		$this->assertMatchesRegularExpression( '/display:none[^>]*>Email: Please enter a valid email address\./', $sent->body );
 
 		list( $event, $alert )      = $this->sample_single_event();
