@@ -262,6 +262,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/Set to Disabled on their own tab: <a href="[^"]*id=' . $off . '">Newsletter<\/a>\./', $html );
 		$this->assertStringNotContainsString( 'Plain', $html );
 		$this->assertStringContainsString( 'data-gfva-status', $html );
+		$this->assertSame( 2, substr_count( $html, '<li>' ) );
 	}
 
 	/**
@@ -395,9 +396,11 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Email to global@example.com, every failure', $on );
 		$this->assertStringContainsString( 'No webhook alerts', $on );
 		$this->assertStringContainsString( 'gform-alert--success', $on );
+		$this->assertMatchesRegularExpression( '/Saved settings for this form:<ul class="gfva-status-list"><li>Email to [^<]*<\/li><li>No webhook alerts[^<]*<\/li><\/ul>/', $on );
 
 		$off = $method->invoke( $this->addon, array( 'enabled' => '0' ), $form );
 		$this->assertStringContainsString( 'sends no validation alerts because it&#039;s set to Disabled below', $off );
+		$this->assertStringNotContainsString( '<ul', $off );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
 		$inherited = $method->invoke( $this->addon, array(), $form );

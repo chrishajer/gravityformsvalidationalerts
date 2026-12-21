@@ -772,11 +772,19 @@ class GF_Validation_Alerts extends \GFAddOn {
 	private function get_status_box( $type, $html ) {
 		ob_start();
 		?>
-		<div class="gform-alert gform-alert--<?php echo esc_attr( $type ); ?>" data-gfva-status aria-live="polite"><span class="gform-alert__message"><?php echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the callers. ?></span></div>
+		<div class="gform-alert gform-alert--<?php echo esc_attr( $type ); ?>" data-gfva-status aria-live="polite"><div class="gform-alert__message"><?php echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped by the callers. ?></div></div>
 		<style>
 			/* GF's success green (#22a753) is 3.12:1 on white; this is 5.06:1 (WCAG 1.4.3). */
 			.gform-admin .gform-alert.gform-alert--success[data-gfva-status] {
 				color: #1a7f3f;
+			}
+			.gform-admin [data-gfva-status] .gfva-status-list {
+				list-style: disc;
+				margin: 0.5em 0 0 1.5em;
+				padding: 0;
+			}
+			.gform-admin [data-gfva-status] .gfva-status-list li {
+				margin: 0.25em 0 0;
 			}
 		</style>
 		<script>
@@ -859,7 +867,20 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$lines[] = sprintf( esc_html__( 'Set to Disabled on their own tab: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['0'] ) );
 		}
 
-		return $lines ? '<br>' . implode( '<br>', $lines ) : '';
+		return $this->get_status_list( $lines );
+	}
+
+	/**
+	 * Returns the lines under a status box's first sentence as a bulleted list.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string[] $items Lines, already escaped.
+	 *
+	 * @return string HTML, or '' when there are no lines.
+	 */
+	private function get_status_list( $items ) {
+		return $items ? '<ul class="gfva-status-list"><li>' . implode( '</li><li>', $items ) . '</li></ul>' : '';
 	}
 
 	/**
@@ -1299,14 +1320,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 			$type = ( empty( $destinations['email_to'] ) && '' === $destinations['webhook_url'] ) ? 'error' : 'success';
 
-			if ( 'error' === $type ) {
-				array_unshift( $lines, esc_html__( 'Saved settings: this form is enabled, but its alerts have nowhere to go.', 'gravityformsvalidationalerts' ) );
-			} else {
-				array_unshift( $lines, esc_html__( 'Saved settings for this form:', 'gravityformsvalidationalerts' ) );
-			}
+			$heading = 'error' === $type
+				? esc_html__( 'Saved settings: this form is enabled, but its alerts have nowhere to go.', 'gravityformsvalidationalerts' )
+				: esc_html__( 'Saved settings for this form:', 'gravityformsvalidationalerts' );
+
+			return $this->get_status_box( $type, $heading . $this->get_status_list( $lines ) );
 		}
 
-		return $this->get_status_box( $type, implode( '<br>', $lines ) );
+		return $this->get_status_box( $type, implode( '', $lines ) );
 	}
 
 	/**
