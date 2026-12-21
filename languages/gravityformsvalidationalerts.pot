@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T05:44:48+00:00\n"
+"POT-Creation-Date: 2026-12-21T05:49:52+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -190,31 +190,31 @@ msgid "No alerts are sent while both email and webhook alerts are disabled."
 msgstr ""
 
 #: class-gf-validationalerts.php:725
-msgid "Saved settings: alerts are off. Enable \"Send email alerts\" or \"Send webhook alerts\" below to start receiving them."
+msgid "Saved settings: alerts are disabled. Enable \"Send email alerts\" or \"Send webhook alerts\" below to start receiving them."
 msgstr ""
 
 #. translators: 1: opening link tag to the "Enable Validation Alerts by default" setting, 2: closing link tag.
 #: class-gf-validationalerts.php:730
 #, php-format
-msgid "Saved settings: no form sends alerts. \"%1$sEnable Validation Alerts by default%2$s\" is off, and no form is set to \"Enabled for this form\" on its own Validation Alerts tab."
+msgid "Saved settings: no form sends alerts. \"%1$sEnable Validation Alerts by default%2$s\" is disabled, and no form is set to \"Enabled for this form\" on its own Validation Alerts tab."
 msgstr ""
 
 #: class-gf-validationalerts.php:734
-msgid "Saved settings: no form sends alerts. Only webhook alerts are on, and there's no webhook URL here or on any form."
+msgid "Saved settings: no form sends alerts. Only webhook alerts are enabled, and there's no webhook URL here or on any form."
 msgstr ""
 
 #. translators: 1: opening link tag to the "Enable Validation Alerts by default" setting, 2: closing link tag.
 #: class-gf-validationalerts.php:739
 #, php-format
-msgid "Saved settings: alerts are on only for forms set to \"Enabled for this form\" on their own Validation Alerts tab. To cover the rest, enable the \"%1$sEnable Validation Alerts by default%2$s\" setting."
+msgid "Saved settings: alerts are enabled only for forms set to \"Enabled for this form\" on their own Validation Alerts tab. To cover the rest, enable the \"%1$sEnable Validation Alerts by default%2$s\" setting."
 msgstr ""
 
 #: class-gf-validationalerts.php:743
-msgid "Saved settings: alerts are on only for forms with their own webhook URL. Enter a \"Default Webhook URL\" or enable \"Send email alerts\" below to cover the rest."
+msgid "Saved settings: alerts are enabled only for forms with their own webhook URL. Enter a \"Default Webhook URL\" or enable \"Send email alerts\" below to cover the rest."
 msgstr ""
 
 #: class-gf-validationalerts.php:746
-msgid "Saved settings: alerts are on for all forms, except forms set to \"Disabled for this form\" on their own Validation Alerts tab."
+msgid "Saved settings: alerts are enabled for all forms, except forms set to \"Disabled for this form\" on their own Validation Alerts tab."
 msgstr ""
 
 #: class-gf-validationalerts.php:820
@@ -294,7 +294,7 @@ msgstr ""
 #. translators: %s: link text "Logging settings".
 #: class-gf-validationalerts.php:1202
 #, php-format
-msgid "Logging for Validation Alerts is currently off, so no further detail was recorded for this attempt. Enable it under %s to see the full response next time."
+msgid "Logging for Validation Alerts is currently disabled, so no further detail was recorded for this attempt. Enable it under %s to see the full response next time."
 msgstr ""
 
 #: class-gf-validationalerts.php:1203
@@ -355,7 +355,7 @@ msgstr ""
 #. translators: 1: opening link tag to the "Enable Validation Alerts by default" setting, 2: closing link tag.
 #: class-gf-validationalerts.php:1308
 #, php-format
-msgid "Saved settings: this form sends no validation alerts because \"%1$sEnable Validation Alerts by default%2$s\" is off. Choose \"Enabled for this form\" below to enable them."
+msgid "Saved settings: this form sends no validation alerts because \"%1$sEnable Validation Alerts by default%2$s\" is disabled. Choose \"Enabled for this form\" below to enable them."
 msgstr ""
 
 #. translators: 1: email address(es), 2: how often, e.g. "every failure".
@@ -381,21 +381,21 @@ msgstr ""
 #. translators: 1: opening link tag to the Validation Alerts settings page, 2: closing link tag.
 #: class-gf-validationalerts.php:1371
 #, php-format
-msgid "No email alerts: email alerts are off for all forms in %1$sValidation Alerts settings%2$s."
+msgid "No email alerts: email alerts are disabled for all forms in %1$sValidation Alerts settings%2$s."
 msgstr ""
 
 #. translators: 1: opening link tag to the Validation Alerts settings page, 2: closing link tag.
 #: class-gf-validationalerts.php:1373
 #, php-format
-msgid "No webhook alerts: webhook alerts are off for all forms in %1$sValidation Alerts settings%2$s."
+msgid "No webhook alerts: webhook alerts are disabled for all forms in %1$sValidation Alerts settings%2$s."
 msgstr ""
 
 #: class-gf-validationalerts.php:1380
-msgid "No email alerts: email alerts are off for this form below."
+msgid "No email alerts: email alerts are disabled for this form below."
 msgstr ""
 
 #: class-gf-validationalerts.php:1381
-msgid "No webhook alerts: webhook alerts are off for this form below."
+msgid "No webhook alerts: webhook alerts are disabled for this form below."
 msgstr ""
 
 #: class-gf-validationalerts.php:1385
@@ -407,11 +407,11 @@ msgid "No webhook alerts: there's no webhook URL for this form."
 msgstr ""
 
 #: class-gf-validationalerts.php:1402
-msgid "On"
+msgid "Enabled"
 msgstr ""
 
 #: class-gf-validationalerts.php:1403
-msgid "Off"
+msgid "Disabled"
 msgstr ""
 
 #: class-gf-validationalerts.php:1420
@@ -459,13 +459,13 @@ msgstr ""
 #. Translators: 1. Opening link tag to the Validation Alerts settings page, 2. Closing link tag.
 #: class-gf-validationalerts.php:1529
 #, php-format
-msgid "Email alerts are off in %1$sValidation Alerts settings%2$s. Enable \"Send email alerts\" there to use this toggle and set a recipient."
+msgid "Email alerts are disabled in %1$sValidation Alerts settings%2$s. Enable \"Send email alerts\" there to use this toggle and set a recipient."
 msgstr ""
 
 #. translators: 1: opening link tag to the Validation Alerts settings page, 2: closing link tag.
 #: class-gf-validationalerts.php:1542
 #, php-format
-msgid "Unavailable while \"Send email alerts\" is off in %1$sValidation Alerts settings%2$s."
+msgid "Unavailable while \"Send email alerts\" is disabled in %1$sValidation Alerts settings%2$s."
 msgstr ""
 
 #: class-gf-validationalerts.php:1572
@@ -492,13 +492,13 @@ msgstr ""
 #. Translators: 1. Opening link tag to the Validation Alerts settings page, 2. Closing link tag.
 #: class-gf-validationalerts.php:1693
 #, php-format
-msgid "Webhook alerts are off in %1$sValidation Alerts settings%2$s. Enable \"Send webhook alerts\" there to use this toggle and set a URL."
+msgid "Webhook alerts are disabled in %1$sValidation Alerts settings%2$s. Enable \"Send webhook alerts\" there to use this toggle and set a URL."
 msgstr ""
 
 #. translators: 1: opening link tag to the Validation Alerts settings page, 2: closing link tag.
 #: class-gf-validationalerts.php:1706
 #, php-format
-msgid "Unavailable while \"Send webhook alerts\" is off in %1$sValidation Alerts settings%2$s."
+msgid "Unavailable while \"Send webhook alerts\" is disabled in %1$sValidation Alerts settings%2$s."
 msgstr ""
 
 #: class-gf-validationalerts.php:1736

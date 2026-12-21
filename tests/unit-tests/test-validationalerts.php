@@ -415,17 +415,17 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		// Every enabled state lists both channels, with the reason a channel sends nothing.
 		$no_email = $method->invoke( $this->addon, array( 'enabled' => '1', 'email_channel_enabled' => '0' ), $form );
-		$this->assertStringContainsString( '<li>No email alerts: email alerts are off for this form below.</li><li>No webhook alerts: there&#039;s no webhook URL for this form.</li>', $no_email );
+		$this->assertStringContainsString( '<li>No email alerts: email alerts are disabled for this form below.</li><li>No webhook alerts: there&#039;s no webhook URL for this form.</li>', $no_email );
 		$this->assertStringContainsString( 'gform-alert--error', $no_email );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'not-an-address', 'webhook_enabled' => '0' ) );
 		$globally_off = $method->invoke( $this->addon, array( 'enabled' => '1' ), $form );
 		$this->assertStringContainsString( 'No email alerts: there&#039;s no valid email recipient for this form.', $globally_off );
-		$this->assertMatchesRegularExpression( '/No webhook alerts: webhook alerts are off for all forms in <a href="[^"]*subview=gravityformsvalidationalerts">Validation Alerts settings<\/a>\./', $globally_off );
+		$this->assertMatchesRegularExpression( '/No webhook alerts: webhook alerts are disabled for all forms in <a href="[^"]*subview=gravityformsvalidationalerts">Validation Alerts settings<\/a>\./', $globally_off );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
 		$inherited = $method->invoke( $this->addon, array(), $form );
-		$this->assertMatchesRegularExpression( '/because &quot;<a href="[^"]*#gform_setting_default_enabled">Enable Validation Alerts by default<\/a>&quot; is off/', $inherited );
+		$this->assertMatchesRegularExpression( '/because &quot;<a href="[^"]*#gform_setting_default_enabled">Enable Validation Alerts by default<\/a>&quot; is disabled/', $inherited );
 	}
 
 	/**
@@ -1001,7 +1001,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		}
 
 		$cases = array(
-			'alerts are off'                       => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
+			'alerts are disabled'                  => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
 			'no form sends alerts. &quot;<a href'  => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
 			'no webhook URL here or on any form'   => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
 			'gform-alert--success'                 => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ),
@@ -1832,8 +1832,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		reset_phpmailer_instance();
 		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
 		$body = tests_retrieve_phpmailer_instance()->get_sent( 0 )->body;
-		$this->assertStringContainsString( 'Saved settings: alerts are off.', $body, 'The reason nothing real is sent.' );
-		$this->assertMatchesRegularExpression( '/display:none[^>]*>Saved settings: alerts are off\./', $body, 'The inbox preview says it too.' );
+		$this->assertStringContainsString( 'Saved settings: alerts are disabled.', $body, 'The reason nothing real is sent.' );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>Saved settings: alerts are disabled\./', $body, 'The inbox preview says it too.' );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ) );
 		reset_phpmailer_instance();
