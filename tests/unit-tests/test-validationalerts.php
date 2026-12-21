@@ -262,7 +262,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/Set to &quot;Disabled for this form&quot; on their own tab: <a href="[^"]*id=' . $off . '">Newsletter<\/a>\./', $html );
 		$this->assertStringNotContainsString( 'Plain', $html );
 		$this->assertStringNotContainsString( '<p class="gfva-status-note"', $html );
-		$this->assertStringNotContainsString( 'Own webhook URL', $html );
+		$this->assertStringNotContainsString( 'Forms with their own webhook URL', $html );
 		$this->assertStringContainsString( 'data-gfva-status', $html );
 		$this->assertSame( 2, substr_count( $html, '<li>' ) );
 
@@ -273,7 +273,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		// Only webhooks on, no Default Webhook URL: list the forms with their own URL.
 		$hook = GFAPI::add_form( array( 'title' => 'Hooked', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'webhook_url' => 'https://example.com/hook' ) ) );
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'webhook_enabled' => '1', 'webhook_url' => '' ) );
-		$this->assertMatchesRegularExpression( '/<li>Own webhook URL: <a href="[^"]*id=' . $hook . '">Hooked<\/a>\.<\/li>/', $method->invoke( $this->addon ) );
+		$this->assertMatchesRegularExpression( '/<li>Forms with their own webhook URL: <a href="[^"]*id=' . $hook . '">Hooked<\/a>\.<\/li>/', $method->invoke( $this->addon ) );
 	}
 
 	/**
@@ -1003,7 +1003,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$cases = array(
 			'alerts are off'                       => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
 			'no form sends alerts. <a href'        => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
-			'neither a Default Webhook URL nor any' => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
+			'no webhook URL here or on any form'   => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
 			'gform-alert--success'                 => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ),
 		);
 

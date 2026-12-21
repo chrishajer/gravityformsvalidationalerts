@@ -731,7 +731,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		if ( $webhook_only && empty( $forms['webhook'] ) ) {
-			return $this->status( 'error', __( 'Saved settings: no form sends alerts. Only webhook alerts are on, and neither a Default Webhook URL nor any form\'s own webhook URL is set.', 'gravityformsvalidationalerts' ) );
+			return $this->status( 'error', __( 'Saved settings: no form sends alerts. Only webhook alerts are on, and there\'s no webhook URL here or on any form.', 'gravityformsvalidationalerts' ) );
 		}
 
 		if ( $default_off ) {
@@ -883,7 +883,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// Only webhooks are on and there's no Default Webhook URL: these are the forms that alert.
 		if ( $groups['webhook'] && ! $this->get_plugin_setting( 'email_enabled' ) && $this->get_plugin_setting( 'webhook_enabled' ) && rgblank( $this->get_plugin_setting( 'webhook_url' ) ) ) {
 			/* translators: %s: comma-separated links to forms. */
-			$lines[] = sprintf( esc_html__( 'Own webhook URL: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['webhook'] ) );
+			$lines[] = sprintf( esc_html__( 'Forms with their own webhook URL: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['webhook'] ) );
 		}
 
 		return $this->get_status_list( $lines );

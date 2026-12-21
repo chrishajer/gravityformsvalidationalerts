@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T05:16:08+00:00\n"
+"POT-Creation-Date: 2026-12-21T05:25:08+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -200,7 +200,7 @@ msgid "Saved settings: no form sends alerts. %1$sEnable Validation Alerts by def
 msgstr ""
 
 #: class-gf-validationalerts.php:734
-msgid "Saved settings: no form sends alerts. Only webhook alerts are on, and neither a Default Webhook URL nor any form's own webhook URL is set."
+msgid "Saved settings: no form sends alerts. Only webhook alerts are on, and there's no webhook URL here or on any form."
 msgstr ""
 
 #. translators: 1: opening link tag to the "Enable Validation Alerts by default" setting, 2: closing link tag.
@@ -236,7 +236,7 @@ msgstr ""
 #. translators: %s: comma-separated links to forms.
 #: class-gf-validationalerts.php:886
 #, php-format
-msgid "Own webhook URL: %s."
+msgid "Forms with their own webhook URL: %s."
 msgstr ""
 
 #: class-gf-validationalerts.php:929
