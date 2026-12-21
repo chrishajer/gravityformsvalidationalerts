@@ -36,3 +36,21 @@ visitor's request entirely. Trade-off: the plugin's delivery logging only
 reflects whether that one call was accepted, not whether each downstream
 destination actually received it — that visibility has to come from the
 automation platform's own task/run history instead.
+
+## Accepted: alerts go out unlocked when the throttle lock fails
+
+`Throttle::locked_update()` takes a MySQL `GET_LOCK` (2s timeout) around each
+read-modify-write of throttle state. If the lock can't be taken, it logs an
+error and proceeds without it, rather than suppressing the alert.
+
+Reason: `GET_LOCK` is unsupported on some backends (SQLite, some managed or
+proxied MySQL), where failing closed would mean no alerts at all. The lock is
+held only for the option read and write, never for sending, so a timeout
+under normal load is unlikely. The cost of proceeding is a race between
+overlapping submissions: occasionally an extra alert past a cooldown or cap.
+That is cheaper than a lost alert.
+
+Raised by a CodeRabbit Deep Scan (CWE-362, low) on 2026-12-20 and dismissed
+as accepted risk. If revisited: `GET_LOCK` returns `0` on timeout and `NULL`
+on error, so suppressing only on `0` (contention) while proceeding on `NULL`
+(unsupported) would keep alerts working on those backends.

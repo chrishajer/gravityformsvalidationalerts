@@ -26,6 +26,14 @@ class Alert_Dispatcher {
 	private $addon;
 
 	/**
+	 * Whether the current webhook request was stopped at a redirect to a non-https URL.
+	 *
+	 * @since 0.1.0-alpha.1
+	 * @var bool
+	 */
+	private $refused_redirect = false;
+
+	/**
 	 * Alert_Dispatcher constructor.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -1193,7 +1201,36 @@ class Alert_Dispatcher {
 			}
 		}
 
-		$response = wp_safe_remote_post( $url, $args );
+		// Core follows redirects to any safe URL, plain http included, and a 307 or 308 keeps
+		// the POST body. Stop at any hop that leaves https, so the alert can't go out
+		// unencrypted. A URL allowed as http on purpose (via the URL filter) isn't guarded.
+		$guard = 'https' === strtolower( (string) wp_parse_url( $url, PHP_URL_SCHEME ) );
+
+		if ( $guard ) {
+			add_action( 'requests-requests.before_redirect', array( $this, 'refuse_insecure_redirect' ) );
+		}
+
+		try {
+			$response = wp_safe_remote_post( $url, $args );
+		} finally {
+			if ( $guard ) {
+				remove_action( 'requests-requests.before_redirect', array( $this, 'refuse_insecure_redirect' ) );
+			}
+
+			// Read and reset, so the flag never carries over to the next request.
+			$refused                = $this->refused_redirect;
+			$this->refused_redirect = false;
+		}
+
+		// The receiver redirects every time, so retrying won't help.
+		if ( $refused ) {
+			$this->addon->log_error( __METHOD__ . '(): webhook URL redirected to a non-https URL; alert not sent.' );
+
+			return array(
+				'status'  => 'dropped',
+				'message' => esc_html__( 'The webhook URL redirected to an address that doesn\'t use https, so the alert wasn\'t sent.', 'gravityformsvalidationalerts' ),
+			);
+		}
 
 		if ( is_wp_error( $response ) ) {
 			$this->addon->log_error( __METHOD__ . sprintf( '(): webhook request failed (attempt %d): %s.', $attempt + 1, $response->get_error_message() ) );
@@ -1244,6 +1281,30 @@ class Alert_Dispatcher {
 		$this->addon->log_error( __METHOD__ . sprintf( '(): webhook responded with code %d: %s; not retrying.', $code, $sanitized_body ) );
 
 		return array( 'status' => 'dropped' );
+	}
+
+	/**
+	 * Stops a webhook redirect to a URL that isn't https.
+	 *
+	 * Hooked to core's requests-requests.before_redirect only for the duration of one webhook
+	 * request. The exception ends the request; core returns it as a WP_Error.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $location The URL the receiver redirected to.
+	 *
+	 * @throws \WpOrg\Requests\Exception When $location isn't https.
+	 *
+	 * @return void
+	 */
+	public function refuse_insecure_redirect( $location ) {
+		if ( 'https' === strtolower( (string) wp_parse_url( (string) $location, PHP_URL_SCHEME ) ) ) {
+			return;
+		}
+
+		$this->refused_redirect = true;
+
+		throw new \WpOrg\Requests\Exception( 'Refused a webhook redirect to a non-https URL.', 'gfva.insecure_redirect' );
 	}
 
 	/**
