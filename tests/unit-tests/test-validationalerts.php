@@ -646,6 +646,89 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Returns a pre_http_request callback that acts like a receiver redirecting to $location:
+	 * it fires core's before_redirect action the way WP_Http's Requests hooks do, and returns
+	 * a WP_Error if a callback stops the redirect, as core would.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $location The redirect target.
+	 *
+	 * @return \Closure
+	 */
+	private function redirecting_receiver( $location ) {
+		return function () use ( $location ) {
+			try {
+				do_action_ref_array( 'requests-requests.before_redirect', array( $location ) );
+			} catch ( \WpOrg\Requests\Exception $e ) {
+				return new \WP_Error( 'http_request_failed', $e->getMessage() );
+			}
+
+			return $this->mock_http_response_200();
+		};
+	}
+
+	/**
+	 * A redirect from an https webhook to a plain http URL is stopped, reported, and not
+	 * retried, so the alert body never goes out unencrypted.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_redirect_to_http_is_refused_and_not_retried() {
+		$hook     = \Gravity_Forms\Gravity_Forms_Validation_Alerts\Throttle::WEBHOOK_SEND_HOOK;
+		$receiver = $this->redirecting_receiver( 'http://example.com/insecure' );
+
+		add_filter( 'pre_http_request', $receiver );
+		$result = $this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+		$this->addon->dispatcher()->dispatch_scheduled_webhook( 'https://example.com/webhook', array( 'event' => 'test' ), array( 'type' => 'single' ), 0 );
+		remove_filter( 'pre_http_request', $receiver );
+
+		$this->assertSame( 'dropped', $result['status'] );
+		$this->assertStringContainsString( 'https', $result['message'] );
+		$this->assertEmpty( $this->cron_event_attempts( $hook ), 'A refused redirect fails the same way every time; it should not schedule a retry.' );
+		$this->assertFalse( has_action( 'requests-requests.before_redirect' ), 'The redirect guard is removed after the request.' );
+	}
+
+	/**
+	 * A redirect that stays on https is followed as before.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_webhook_redirect_to_https_is_followed() {
+		$receiver = $this->redirecting_receiver( 'https://example.org/moved' );
+
+		add_filter( 'pre_http_request', $receiver );
+		$result = $this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+		$second = $this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+		remove_filter( 'pre_http_request', $receiver );
+
+		$this->assertSame( 'success', $result['status'] );
+		$this->assertSame( 'success', $second['status'], 'A refused redirect on one request must not carry over to the next.' );
+	}
+
+	/**
+	 * A webhook URL allowed as http on purpose (via the URL filter) has no redirect guard.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_http_webhook_allowed_by_filter_is_not_guarded() {
+		$guarded = null;
+		$spy     = function () use ( &$guarded ) {
+			$guarded = has_action( 'requests-requests.before_redirect' );
+			return $this->mock_http_response_200();
+		};
+
+		add_filter( 'gform_validationalerts_is_valid_webhook_url', '__return_true' );
+		add_filter( 'pre_http_request', $spy );
+		$result = $this->addon->dispatcher()->send_test( 'webhook', 'http://example.com/webhook' );
+		remove_filter( 'pre_http_request', $spy );
+		remove_filter( 'gform_validationalerts_is_valid_webhook_url', '__return_true' );
+
+		$this->assertSame( 'success', $result['status'] );
+		$this->assertFalse( $guarded );
+	}
+
+	/**
 	 * A scheduled webhook keeps its URL, payload, and alert in a non-autoloaded option. The
 	 * autoloaded cron option only gets that option's name and the attempt number, never
 	 * submitted values or the visitor IP. Delivery removes the option.

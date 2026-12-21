@@ -29,8 +29,11 @@ deploy_one() {
 	echo "Deployed to $target"
 }
 
-STAGE="$(mktemp -d)"
-trap 'rm -rf "$STAGE"' EXIT
+# Stage into a child of the private mktemp directory (as build-zip.sh does): stage.sh
+# deletes and recreates its target, and only the parent is guaranteed private.
+STAGE_ROOT="$(mktemp -d)"
+trap 'rm -rf "$STAGE_ROOT"' EXIT
+STAGE="$STAGE_ROOT/$SLUG"
 bin/stage.sh "$STAGE"
 
 if [[ "$TARGET" == "all" ]]; then
