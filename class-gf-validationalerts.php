@@ -1300,7 +1300,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			// Say which switch is responsible: this form's own Disabled, or the global default.
 			if ( isset( $form_settings['enabled'] ) && '0' === (string) $form_settings['enabled'] ) {
 				$type    = 'info';
-				$lines[] = esc_html__( 'Saved settings: this form sends no validation alerts because it\'s set to Disabled below.', 'gravityformsvalidationalerts' );
+				$lines[] = esc_html__( 'Saved settings: this form sends no validation alerts because it\'s set to "Disabled for this form" below.', 'gravityformsvalidationalerts' );
 			} else {
 				$type    = 'notice';
 				$lines[] = sprintf(

@@ -307,7 +307,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'default_enabled' => '1' ) );
 
 		$this->assertSame( 'form_status', $form_field['name'] );
-		$this->assertStringContainsString( 'set to Disabled below', call_user_func( $form_field['html'] ) );
+		$this->assertStringContainsString( 'set to &quot;Disabled for this form&quot; below', call_user_func( $form_field['html'] ) );
 		$this->assertSame( 'alerts_status', $global_field['name'] );
 		$this->assertStringNotContainsString( 'a@example.com', call_user_func( $global_field['html'] ) );
 	}
@@ -410,7 +410,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertMatchesRegularExpression( '/Saved settings: alerts are enabled for this form\.<ul class="gfva-status-list"><li>Email to [^<]*<\/li><li>No webhook alerts[^<]*<\/li><\/ul>/', $on );
 
 		$off = $method->invoke( $this->addon, array( 'enabled' => '0' ), $form );
-		$this->assertStringContainsString( 'sends no validation alerts because it&#039;s set to Disabled below', $off );
+		$this->assertStringContainsString( 'sends no validation alerts because it&#039;s set to &quot;Disabled for this form&quot; below', $off );
 		$this->assertStringNotContainsString( '<ul', $off );
 
 		// Every enabled state lists both channels, with the reason a channel sends nothing.
