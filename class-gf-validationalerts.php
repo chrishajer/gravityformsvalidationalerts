@@ -693,7 +693,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$forms  = $this->get_own_setting_forms();
 		$status = $this->get_alerts_status( $forms );
 
-		return $this->get_status_box( $status['type'], $status['html'] . $this->get_own_setting_forms_html( $forms ) );
+		$list = $this->get_own_setting_forms_html( $forms );
+
+		// The list says "Enabled", but with both channels off nothing is sent.
+		if ( $list && ! $this->get_plugin_setting( 'email_enabled' ) && ! $this->get_plugin_setting( 'webhook_enabled' ) ) {
+			$list .= '<p class="gfva-status-note">' . esc_html__( 'No alerts are sent while both email and webhook alerts are disabled.', 'gravityformsvalidationalerts' ) . '</p>';
+		}
+
+		return $this->get_status_box( $status['type'], $status['html'] . $list );
 	}
 
 	/**
@@ -720,7 +727,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		if ( $default_off && empty( $forms['1'] ) ) {
 			/* translators: 1: opening link tag to the "Enable Validation Alerts by default" setting, 2: closing link tag. */
-			return $this->status( 'error', __( 'Saved settings: no form sends alerts. %1$sEnable Validation Alerts by default%2$s is off, and no form is set to Enabled on its own Validation Alerts tab.', 'gravityformsvalidationalerts' ) );
+			return $this->status( 'error', __( 'Saved settings: no form sends alerts. %1$sEnable Validation Alerts by default%2$s is off, and no form is set to "Enabled for this form" on its own Validation Alerts tab.', 'gravityformsvalidationalerts' ) );
 		}
 
 		if ( $webhook_only && empty( $forms['webhook'] ) ) {
@@ -729,14 +736,14 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		if ( $default_off ) {
 			/* translators: 1: opening link tag to the "Enable Validation Alerts by default" setting, 2: closing link tag. */
-			return $this->status( 'notice', __( 'Saved settings: alerts are on only for forms set to Enabled on their own Validation Alerts tab. Turn on %1$sEnable Validation Alerts by default%2$s to cover the rest.', 'gravityformsvalidationalerts' ) );
+			return $this->status( 'notice', __( 'Saved settings: alerts are on only for forms set to "Enabled for this form" on their own Validation Alerts tab. Turn on %1$sEnable Validation Alerts by default%2$s to cover the rest.', 'gravityformsvalidationalerts' ) );
 		}
 
 		if ( $webhook_only ) {
 			return $this->status( 'notice', __( 'Saved settings: alerts are on only for forms with their own webhook URL. Add a Default Webhook URL or turn on email alerts below to cover the rest.', 'gravityformsvalidationalerts' ) );
 		}
 
-		return $this->status( 'success', __( 'Saved settings: alerts are on for all forms, except forms set to Disabled on their own Validation Alerts tab.', 'gravityformsvalidationalerts' ) );
+		return $this->status( 'success', __( 'Saved settings: alerts are on for all forms, except forms set to "Disabled for this form" on their own Validation Alerts tab.', 'gravityformsvalidationalerts' ) );
 	}
 
 	/**
@@ -783,6 +790,11 @@ class GF_Validation_Alerts extends \GFAddOn {
 				padding: 0;
 			}
 			/* GF admin sets list-style: none on every ul li. */
+			.gform-admin [data-gfva-status] .gfva-status-note,
+			.gform-admin [data-gfva-status] .gfva-unsaved {
+				display: block;
+				margin: 0.5em 0 0;
+			}
 			.gform-admin [data-gfva-status] .gfva-status-list li {
 				list-style: disc;
 				margin: 0.25em 0 0;
@@ -805,7 +817,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 					var note         = document.createElement( 'strong' );
 					note.className   = 'gfva-unsaved';
-					note.textContent = ' ' + <?php echo wp_json_encode( __( 'You have unsaved changes; this summary updates after you save.', 'gravityformsvalidationalerts' ) ); ?>;
+					note.textContent = <?php echo wp_json_encode( __( 'You have unsaved changes; this summary updates after you save.', 'gravityformsvalidationalerts' ) ); ?>;
 					box.appendChild( note );
 				} );
 			} );
@@ -839,7 +851,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 			}
 
 			if ( ! rgblank( rgars( $form, $this->get_slug() . '/webhook_url' ) ) ) {
-				$groups['webhook'][] = (int) $form['id'];
+				$url                 = admin_url( 'admin.php?page=gf_edit_forms&view=settings&subview=' . $this->get_slug() . '&id=' . (int) $form['id'] );
+				$groups['webhook'][] = '<a href="' . esc_url( $url ) . '">' . esc_html( $form['title'] ) . '</a>';
 			}
 		}
 
@@ -861,11 +874,16 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// ponytail: lists every form; cap the list if a site with hundreds of overrides shows up.
 		if ( $groups['1'] ) {
 			/* translators: %s: comma-separated links to forms. */
-			$lines[] = sprintf( esc_html__( 'Set to Enabled on their own tab: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['1'] ) );
+			$lines[] = sprintf( esc_html__( 'Set to "Enabled for this form" on their own tab: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['1'] ) );
 		}
 		if ( $groups['0'] ) {
 			/* translators: %s: comma-separated links to forms. */
-			$lines[] = sprintf( esc_html__( 'Set to Disabled on their own tab: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['0'] ) );
+			$lines[] = sprintf( esc_html__( 'Set to "Disabled for this form" on their own tab: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['0'] ) );
+		}
+		// Only webhooks are on and there's no Default Webhook URL: these are the forms that alert.
+		if ( $groups['webhook'] && ! $this->get_plugin_setting( 'email_enabled' ) && $this->get_plugin_setting( 'webhook_enabled' ) && rgblank( $this->get_plugin_setting( 'webhook_url' ) ) ) {
+			/* translators: %s: comma-separated links to forms. */
+			$lines[] = sprintf( esc_html__( 'Own webhook URL: %s.', 'gravityformsvalidationalerts' ), implode( ', ', $groups['webhook'] ) );
 		}
 
 		return $this->get_status_list( $lines );
@@ -1287,7 +1305,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 				$type    = 'notice';
 				$lines[] = sprintf(
 					/* translators: 1: opening link tag to the "Enable Validation Alerts by default" setting, 2: closing link tag. */
-					esc_html__( 'Saved settings: this form sends no validation alerts because %1$sEnable Validation Alerts by default%2$s is off. Choose Enabled for this form below to turn them on.', 'gravityformsvalidationalerts' ),
+					esc_html__( 'Saved settings: this form sends no validation alerts because %1$sEnable Validation Alerts by default%2$s is off. Choose "Enabled for this form" below to turn them on.', 'gravityformsvalidationalerts' ),
 					'<a href="' . esc_url( admin_url( 'admin.php?page=gf_settings&subview=' . $this->get_slug() ) . '#gform_setting_default_enabled' ) . '">',
 					'</a>'
 				);
@@ -1304,6 +1322,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 						$this->get_frequency_summary( 'email' )
 					)
 				);
+			} else {
+				$lines[] = $this->get_channel_off_line( 'email', $form_settings );
 			}
 
 			if ( '' !== $destinations['webhook_url'] ) {
@@ -1315,8 +1335,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 						$this->get_frequency_summary( 'webhook' )
 					)
 				);
-			} elseif ( $this->get_plugin_setting( 'webhook_enabled' ) && '1' === ( isset( $form_settings['webhook_channel_enabled'] ) ? (string) $form_settings['webhook_channel_enabled'] : '1' ) ) {
-				$lines[] = esc_html__( 'No webhook alerts: there\'s no webhook URL for this form.', 'gravityformsvalidationalerts' );
+			} else {
+				$lines[] = $this->get_channel_off_line( 'webhook', $form_settings );
 			}
 
 			$type = ( empty( $destinations['email_to'] ) && '' === $destinations['webhook_url'] ) ? 'error' : 'success';
@@ -1329,6 +1349,41 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		return $this->get_status_box( $type, implode( '', $lines ) );
+	}
+
+	/**
+	 * Returns the form status line for a channel that sends nothing for this form, saying why:
+	 * off for all forms, off for this form, or no recipient / URL. Matches resolve_destinations().
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $channel       email or webhook.
+	 * @param array  $form_settings This form's saved settings.
+	 *
+	 * @return string HTML.
+	 */
+	private function get_channel_off_line( $channel, $form_settings ) {
+		$key = $channel . '_channel_enabled';
+
+		if ( ! $this->get_plugin_setting( $channel . '_enabled' ) ) {
+			$line = 'email' === $channel
+				/* translators: 1: opening link tag to the Validation Alerts settings page, 2: closing link tag. */
+				? esc_html__( 'No email alerts: email alerts are off for all forms in %1$sValidation Alerts settings%2$s.', 'gravityformsvalidationalerts' )
+				/* translators: 1: opening link tag to the Validation Alerts settings page, 2: closing link tag. */
+				: esc_html__( 'No webhook alerts: webhook alerts are off for all forms in %1$sValidation Alerts settings%2$s.', 'gravityformsvalidationalerts' );
+
+			return sprintf( $line, '<a href="' . esc_url( admin_url( 'admin.php?page=gf_settings&subview=' . $this->get_slug() ) ) . '">', '</a>' );
+		}
+
+		if ( isset( $form_settings[ $key ] ) && '1' !== (string) $form_settings[ $key ] ) {
+			return 'email' === $channel
+				? esc_html__( 'No email alerts: email alerts are off for this form below.', 'gravityformsvalidationalerts' )
+				: esc_html__( 'No webhook alerts: webhook alerts are off for this form below.', 'gravityformsvalidationalerts' );
+		}
+
+		return 'email' === $channel
+			? esc_html__( 'No email alerts: there\'s no valid email recipient for this form.', 'gravityformsvalidationalerts' )
+			: esc_html__( 'No webhook alerts: there\'s no webhook URL for this form.', 'gravityformsvalidationalerts' );
 	}
 
 	/**

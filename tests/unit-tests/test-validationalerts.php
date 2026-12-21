@@ -258,11 +258,22 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		}
 		$html = $method->invoke( $this->addon );
 
-		$this->assertMatchesRegularExpression( '/Set to Enabled on their own tab: <a href="[^"]*id=' . $on . '">Donate<\/a>\./', $html );
-		$this->assertMatchesRegularExpression( '/Set to Disabled on their own tab: <a href="[^"]*id=' . $off . '">Newsletter<\/a>\./', $html );
+		$this->assertMatchesRegularExpression( '/Set to &quot;Enabled for this form&quot; on their own tab: <a href="[^"]*id=' . $on . '">Donate<\/a>\./', $html );
+		$this->assertMatchesRegularExpression( '/Set to &quot;Disabled for this form&quot; on their own tab: <a href="[^"]*id=' . $off . '">Newsletter<\/a>\./', $html );
 		$this->assertStringNotContainsString( 'Plain', $html );
+		$this->assertStringNotContainsString( '<p class="gfva-status-note"', $html );
+		$this->assertStringNotContainsString( 'Own webhook URL', $html );
 		$this->assertStringContainsString( 'data-gfva-status', $html );
 		$this->assertSame( 2, substr_count( $html, '<li>' ) );
+
+		// With both channels off, the "Enabled" list gets a note that nothing is sent.
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'webhook_enabled' => '0' ) );
+		$this->assertStringContainsString( '</ul><p class="gfva-status-note">No alerts are sent while both email and webhook alerts are disabled.</p>', $method->invoke( $this->addon ) );
+
+		// Only webhooks on, no Default Webhook URL: list the forms with their own URL.
+		$hook = GFAPI::add_form( array( 'title' => 'Hooked', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'webhook_url' => 'https://example.com/hook' ) ) );
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '0', 'webhook_enabled' => '1', 'webhook_url' => '' ) );
+		$this->assertMatchesRegularExpression( '/<li>Own webhook URL: <a href="[^"]*id=' . $hook . '">Hooked<\/a>\.<\/li>/', $method->invoke( $this->addon ) );
 	}
 
 	/**
@@ -401,6 +412,16 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$off = $method->invoke( $this->addon, array( 'enabled' => '0' ), $form );
 		$this->assertStringContainsString( 'sends no validation alerts because it&#039;s set to Disabled below', $off );
 		$this->assertStringNotContainsString( '<ul', $off );
+
+		// Every enabled state lists both channels, with the reason a channel sends nothing.
+		$no_email = $method->invoke( $this->addon, array( 'enabled' => '1', 'email_channel_enabled' => '0' ), $form );
+		$this->assertStringContainsString( '<li>No email alerts: email alerts are off for this form below.</li><li>No webhook alerts: there&#039;s no webhook URL for this form.</li>', $no_email );
+		$this->assertStringContainsString( 'gform-alert--error', $no_email );
+
+		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'not-an-address', 'webhook_enabled' => '0' ) );
+		$globally_off = $method->invoke( $this->addon, array( 'enabled' => '1' ), $form );
+		$this->assertStringContainsString( 'No email alerts: there&#039;s no valid email recipient for this form.', $globally_off );
+		$this->assertMatchesRegularExpression( '/No webhook alerts: webhook alerts are off for all forms in <a href="[^"]*subview=gravityformsvalidationalerts">Validation Alerts settings<\/a>\./', $globally_off );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
 		$inherited = $method->invoke( $this->addon, array(), $form );
@@ -995,7 +1016,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		GFAPI::add_form( array( 'title' => 'Donate', 'fields' => array(), 'gravityformsvalidationalerts' => array( 'enabled' => '1', 'webhook_url' => 'https://example.com/hook' ) ) );
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
-		$this->assertStringContainsString( 'only for forms set to Enabled', $method->invoke( $this->addon ) );
+		$this->assertStringContainsString( 'only for forms set to &quot;Enabled for this form&quot;', $method->invoke( $this->addon ) );
 
 		$this->addon->update_plugin_settings( array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ) );
 		$this->assertStringContainsString( 'only for forms with their own webhook URL', $method->invoke( $this->addon ) );
