@@ -1321,7 +1321,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 			$type = ( empty( $destinations['email_to'] ) && '' === $destinations['webhook_url'] ) ? 'error' : 'success';
 
 			$heading = 'error' === $type
-				? esc_html__( 'Saved settings: this form is enabled, but its alerts have nowhere to go.', 'gravityformsvalidationalerts' )
+				? esc_html__( 'Saved settings: alerts are enabled but have nowhere to go.', 'gravityformsvalidationalerts' )
 				: esc_html__( 'Saved settings for this form:', 'gravityformsvalidationalerts' );
 
 			return $this->get_status_box( $type, $heading . $this->get_status_list( $lines ) );
