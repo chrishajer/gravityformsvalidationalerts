@@ -164,7 +164,7 @@ class Alert_Dispatcher {
 				// Not esc_html__(): a mail header, not HTML; see send_test()'s comment.
 				$subject = sprintf(
 					/* translators: 1: site name, 2: form title, 3: form ID. */
-					__( '[%1$s] Validation failure: %2$s ID #%3$d', 'gravityformsvalidationalerts' ),
+					__( '[%1$s] Validation failure: %2$s (form #%3$d)', 'gravityformsvalidationalerts' ),
 					wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ),
 					$event['form_title'],
 					$event['form_id']
@@ -520,7 +520,7 @@ class Alert_Dispatcher {
 				'suppressed_notice'   => $suppressed_notice,
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
-				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
+				'change_alerts'       => esc_html__( 'Disable alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
 				'recipient_notice'    => sprintf(
 					/* translators: %s: form title (bold in HTML). */
@@ -542,7 +542,7 @@ class Alert_Dispatcher {
 				__( 'Test alert from %s', 'gravityformsvalidationalerts' ),
 				$site
 			);
-			$vars['intro_text']   = __( 'This is a test. Validation Alerts email reaches this address. Real alerts name the form and list the fields that failed validation, like the sample below.', 'gravityformsvalidationalerts' );
+			$vars['intro_text']   = __( 'This is a test to confirm that Validation Alerts emails reach this address. Real alerts name the form and list the fields that failed validation, like the sample below.', 'gravityformsvalidationalerts' );
 			$vars['intro_html']   = esc_html( $vars['intro_text'] );
 			$vars['edit_url']     = '';
 			$vars['settings_url'] = '';
@@ -685,7 +685,7 @@ class Alert_Dispatcher {
 				'most_recent_message' => esc_html__( 'Most recent error:', 'gravityformsvalidationalerts' ),
 				'edit_form'           => esc_html__( 'Edit this form in Gravity Forms', 'gravityformsvalidationalerts' ),
 				'likely_cause'        => esc_html__( 'Likely cause', 'gravityformsvalidationalerts' ),
-				'change_alerts'       => esc_html__( 'Turn off alerts for this form', 'gravityformsvalidationalerts' ),
+				'change_alerts'       => esc_html__( 'Disable alerts for this form', 'gravityformsvalidationalerts' ),
 				'change_frequency'    => esc_html__( 'Change frequency for all forms', 'gravityformsvalidationalerts' ),
 				'recipient_notice'    => sprintf(
 					/* translators: %s: form title (bold in HTML). */
@@ -797,11 +797,11 @@ class Alert_Dispatcher {
 				case 'no_duplicates':
 					$lines[] = sprintf(
 						/* translators: %s: field label. */
-						__( 'No Duplicates is turned on for %s, so each value can only be submitted once. If it should accept repeats, turn it off in the field settings under Rules.', 'gravityformsvalidationalerts' ),
+						__( '"No Duplicates" is enabled for %s, so each value can only be submitted once. If it should accept repeats, disable it in the field settings under "Rules".', 'gravityformsvalidationalerts' ),
 						$hint['label']
 					);
 					/* translators: %s: field label. */
-					$tags[] = sprintf( __( 'No Duplicates on %s', 'gravityformsvalidationalerts' ), $hint['label'] );
+					$tags[] = sprintf( __( '"No Duplicates" on %s', 'gravityformsvalidationalerts' ), $hint['label'] );
 					break;
 
 				case 'payment':

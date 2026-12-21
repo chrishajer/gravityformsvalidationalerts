@@ -425,7 +425,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$this->addon->update_plugin_settings( array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ) );
 		$inherited = $method->invoke( $this->addon, array(), $form );
-		$this->assertMatchesRegularExpression( '/because <a href="[^"]*#gform_setting_default_enabled">Enable Validation Alerts by default<\/a> is off/', $inherited );
+		$this->assertMatchesRegularExpression( '/because &quot;<a href="[^"]*#gform_setting_default_enabled">Enable Validation Alerts by default<\/a>&quot; is off/', $inherited );
 	}
 
 	/**
@@ -1002,7 +1002,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$cases = array(
 			'alerts are off'                       => array( 'email_enabled' => '0', 'webhook_enabled' => '0' ),
-			'no form sends alerts. <a href'        => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
+			'no form sends alerts. &quot;<a href'  => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '0' ),
 			'no webhook URL here or on any form'   => array( 'webhook_enabled' => '1', 'webhook_url' => '', 'default_enabled' => '1' ),
 			'gform-alert--success'                 => array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'default_enabled' => '1' ),
 		);
@@ -1095,13 +1095,13 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 				array( 'email_enabled' => '1', 'webhook_enabled' => '1', 'email_throttle_mode' => 'digest', 'webhook_throttle_mode' => 'rate_limit' ),
 				true,
 				'Email Alert Frequency',
-				'Webhook',
+				'webhook',
 			),
 			'webhook digest, email not digest (partial)'   => array(
 				array( 'email_enabled' => '1', 'webhook_enabled' => '1', 'email_throttle_mode' => 'rate_limit', 'webhook_throttle_mode' => 'digest' ),
 				true,
 				'Webhook Alert Frequency',
-				'Email',
+				'email',
 			),
 		);
 	}
@@ -1840,7 +1840,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->dispatcher()->send_test( 'email', array( 'test@example.com' ) );
 		$body = tests_retrieve_phpmailer_instance()->get_sent( 0 )->body;
 		$this->assertStringNotContainsString( 'Saved settings:', $body );
-		$this->assertMatchesRegularExpression( '/display:none[^>]*>This is a test\./', $body, 'A test\'s preview is its intro, not the sample field.' );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>This is a test to confirm/', $body, 'A test\'s preview is its intro, not the sample field.' );
 	}
 
 	/**
@@ -2106,10 +2106,10 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 
 		$body = $this->build_single_email_body( $event, 3, $alert );
 
-		$this->assertStringContainsString( 'No Duplicates is turned on for Email', $body['text'] );
+		$this->assertStringContainsString( '"No Duplicates" is enabled for Email', $body['text'] );
 		$this->assertStringContainsString( 'No field was flagged.', $body['text'] );
 		$this->assertStringContainsString( 'Email failed all 4 times since the last alert.', $body['text'] );
-		$this->assertStringContainsString( 'No Duplicates is turned on', $body['html'] );
+		$this->assertStringContainsString( 'No Duplicates&quot; is enabled', $body['html'] );
 
 		// send_single() stores the webhook job (URL, payload, alert) for WP-Cron.
 		$this->addon->dispatcher()->send_single( $event, array( 'webhook_url' => 'https://example.com/webhook' ) );
@@ -2137,8 +2137,8 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->dispatcher()->send_single( $event, array( 'email_to' => array( 'a@example.com' ) ) );
 		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
 
-		$this->assertStringContainsString( 'Validation failure: Contact ID #12 - No Duplicates on Membership Level', $sent->subject );
-		$this->assertMatchesRegularExpression( '/display:none[^>]*>No Duplicates is turned on for Membership Level/', $sent->body );
+		$this->assertStringContainsString( 'Validation failure: Contact (form #12) - "No Duplicates" on Membership Level', $sent->subject );
+		$this->assertMatchesRegularExpression( '/display:none[^>]*>(&quot;|")No Duplicates(&quot;|") is enabled for Membership Level/', $sent->body );
 		$this->assertNotFalse( strpos( $sent->body, '>Email</strong>' ) );
 		$this->assertLessThan( strpos( $sent->body, '>Email</strong>' ), strpos( $sent->body, '>Membership Level</strong>' ), 'The field the cause names comes first.' );
 	}
@@ -2157,7 +2157,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->addon->dispatcher()->send_single( $event, array( 'email_to' => array( 'a@example.com' ) ) );
 		$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
 
-		$this->assertStringEndsWith( 'Validation failure: Contact ID #12 - Email', $sent->subject );
+		$this->assertStringEndsWith( 'Validation failure: Contact (form #12) - Email', $sent->subject );
 		$this->assertMatchesRegularExpression( '/display:none[^>]*>Email: Please enter a valid email address\./', $sent->body );
 
 		list( $event, $alert )      = $this->sample_single_event();
