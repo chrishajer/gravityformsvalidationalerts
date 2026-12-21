@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-21T04:56:51+00:00\n"
+"POT-Creation-Date: 2026-12-21T04:59:45+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: gravityformsvalidationalerts\n"
@@ -369,7 +369,7 @@ msgid "Saved settings: alerts are enabled but have nowhere to go."
 msgstr ""
 
 #: class-gf-validationalerts.php:1325
-msgid "Saved settings for this form:"
+msgid "Saved settings: alerts are enabled for this form."
 msgstr ""
 
 #: class-gf-validationalerts.php:1346

@@ -779,11 +779,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 				color: #1a7f3f;
 			}
 			.gform-admin [data-gfva-status] .gfva-status-list {
-				list-style: disc;
 				margin: 0.5em 0 0 1.5em;
 				padding: 0;
 			}
+			/* GF admin sets list-style: none on every ul li. */
 			.gform-admin [data-gfva-status] .gfva-status-list li {
+				list-style: disc;
 				margin: 0.25em 0 0;
 			}
 		</style>
@@ -1322,7 +1323,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 			$heading = 'error' === $type
 				? esc_html__( 'Saved settings: alerts are enabled but have nowhere to go.', 'gravityformsvalidationalerts' )
-				: esc_html__( 'Saved settings for this form:', 'gravityformsvalidationalerts' );
+				: esc_html__( 'Saved settings: alerts are enabled for this form.', 'gravityformsvalidationalerts' );
 
 			return $this->get_status_box( $type, $heading . $this->get_status_list( $lines ) );
 		}

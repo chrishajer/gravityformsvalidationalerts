@@ -396,7 +396,7 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Email to global@example.com, every failure', $on );
 		$this->assertStringContainsString( 'No webhook alerts', $on );
 		$this->assertStringContainsString( 'gform-alert--success', $on );
-		$this->assertMatchesRegularExpression( '/Saved settings for this form:<ul class="gfva-status-list"><li>Email to [^<]*<\/li><li>No webhook alerts[^<]*<\/li><\/ul>/', $on );
+		$this->assertMatchesRegularExpression( '/Saved settings: alerts are enabled for this form\.<ul class="gfva-status-list"><li>Email to [^<]*<\/li><li>No webhook alerts[^<]*<\/li><\/ul>/', $on );
 
 		$off = $method->invoke( $this->addon, array( 'enabled' => '0' ), $form );
 		$this->assertStringContainsString( 'sends no validation alerts because it&#039;s set to Disabled below', $off );
