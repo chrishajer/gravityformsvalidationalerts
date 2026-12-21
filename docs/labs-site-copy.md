@@ -36,7 +36,7 @@ Since it only observes failures through Gravity Forms' own validation filter, it
 
 ## How It Works
 
-Turn on Email Alerts, Webhook Alerts, or both under **Forms → Settings → Validation Alerts**, and set a default recipient or URL. Every form uses these defaults unless you override them on that form's own Validation Alerts settings tab.
+Enable **Send email alerts**, **Send webhook alerts**, or both under **Forms → Settings → Validation Alerts**, and set a default recipient or URL. Every form uses these defaults unless you override them on that form's own Validation Alerts settings tab.
 
 When a real visitor fails validation on a form — not a test, not an admin editing an entry — the add-on:
 
