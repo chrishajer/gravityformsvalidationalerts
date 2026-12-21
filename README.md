@@ -1,6 +1,6 @@
 # Gravity Forms Validation Alerts Add-On
 
-Sends an alert by email and/or webhook whenever a form submission, including a multi-page "Next" click, fails Gravity Forms validation.
+Sends an alert by email or webhook whenever a form submission, including a multi-page "Next" click, fails Gravity Forms validation.
 
 **This is a Gravity Forms Labs project.** It is provided as-is and is not covered by official Gravity Forms support.
 
@@ -253,7 +253,7 @@ add_filter( 'gform_validationalerts_email_subject', 'your_function_name', 10, 2 
 
 | Parameter | Type | Description |
 |---|---|---|
-| **$subject** | string | The email subject. When the alert has a likely cause (No Duplicates, a payment field, no field flagged, or a field that failed every time), a short tag follows the usual subject after " - ", for example `[Site] Validation failure: Contact ID #5 - No Duplicates on Membership Level`. |
+| **$subject** | string | The email subject. When the alert has a likely cause (No Duplicates, a payment field, no field flagged, or a field that failed every time), a short tag follows the usual subject after " - ", for example `[Site] Validation failure: Contact (form #5) - "No Duplicates" on Membership Level`. |
 | **$alert** | array | The alert context: `type` (`single` or `digest`) plus the event data. |
 
 #### Example
@@ -945,7 +945,7 @@ This section is a short usage guide for enabling alerts and configuring where th
 
 1. Open a form's **Settings → Validation Alerts** tab and turn on **Include submitted values for selected fields**.
 2. Check which specific fields should be included when that form's validation fails.
-3. **Submitted values may contain personal information.** They're sent in plain text to the email recipients and webhook destination. Only select fields you're certain are safe to include.
+3. **Submitted values may contain personal information.** They're sent in plain text to the email recipients and webhook destination. Select only fields you're sure are safe to send and store.
 
 ### Send a test alert
 
