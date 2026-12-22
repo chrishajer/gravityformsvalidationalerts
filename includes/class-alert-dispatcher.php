@@ -77,6 +77,11 @@ class Alert_Dispatcher {
 			'submitted_values' => array(),
 		);
 
+		// The test shows what real alerts will look like, so it follows Privacy Mode too.
+		if ( $this->addon->is_privacy_mode() ) {
+			$event = $this->addon->apply_privacy_mode( $event );
+		}
+
 		$alert = array(
 			'type'       => 'single',
 			'event'      => $event,
@@ -117,9 +122,13 @@ class Alert_Dispatcher {
 			'page'          => $event['page'],
 			'context'       => $event['context'],
 			'timestamp'     => gmdate( 'c', $event['time'] ),
-			'failed_fields' => $event['failed_fields'],
+			'failed_fields' => $this->get_webhook_failed_fields( $event ),
 			'test'          => true,
 		);
+
+		if ( ! empty( $event['privacy_mode'] ) ) {
+			$payload['privacy_mode'] = true;
+		}
 
 		$outcome = $this->post_webhook( $destination, $payload, $alert, 0, wp_generate_uuid4() );
 
@@ -149,6 +158,12 @@ class Alert_Dispatcher {
 	 * @return void
 	 */
 	public function send_single( $event, $destinations, $suppressed = 0, $suppressed_fields = array() ) {
+		// GF_Validation_Alerts::send_alert() already strips the event; this also covers a
+		// direct call, and the setting being enabled after the event was built.
+		if ( ! empty( $event['privacy_mode'] ) || $this->addon->is_privacy_mode() ) {
+			$event = $this->addon->apply_privacy_mode( $event );
+		}
+
 		$alert = array(
 			'type'              => 'single',
 			'event'             => $event,
@@ -203,9 +218,13 @@ class Alert_Dispatcher {
 				'page'             => $event['page'],
 				'context'          => $event['context'],
 				'timestamp'        => gmdate( 'c', $event['time'] ),
-				'failed_fields'    => $event['failed_fields'],
+				'failed_fields'    => $this->get_webhook_failed_fields( $event ),
 				'submitted_values' => $event['submitted_values'],
 			);
+
+			if ( ! empty( $event['privacy_mode'] ) ) {
+				$payload['privacy_mode'] = true;
+			}
 
 			// Only a form-submit from a page on this site has one; see build_event().
 			if ( ! empty( $event['source_url'] ) ) {
@@ -284,6 +303,12 @@ class Alert_Dispatcher {
 	 * @return void
 	 */
 	public function send_digest( $events, $destinations, $overflow = 0 ) {
+		// Events queued before Privacy Mode was enabled still hold messages and IP addresses.
+		$private = $this->addon->is_privacy_mode() || in_array( true, array_column( $events, 'privacy_mode' ), true );
+		if ( $private ) {
+			$events = array_map( array( $this->addon, 'apply_privacy_mode' ), $events );
+		}
+
 		$first  = reset( $events );
 		$last   = end( $events );
 		$times  = wp_list_pluck( $events, 'time' );
@@ -341,6 +366,14 @@ class Alert_Dispatcher {
 				'fields'         => array_values( $fields ),
 			);
 
+			if ( $private ) {
+				// Validation messages are left out entirely, not sent as empty strings.
+				foreach ( $payload['fields'] as $i => $field ) {
+					unset( $payload['fields'][ $i ]['last_message'] );
+				}
+				$payload['privacy_mode'] = true;
+			}
+
 			if ( ! empty( $last['source_url'] ) ) {
 				$payload['last_source_url'] = $last['source_url'];
 			}
@@ -355,6 +388,56 @@ class Alert_Dispatcher {
 
 			$this->dispatch_webhook( $destinations['webhook_url'], $payload, $alert );
 		}
+	}
+
+	/**
+	 * Returns an event's failed fields for a webhook payload. With Privacy Mode, each entry
+	 * is only its id and label: the message key is left out, not sent empty.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $event The alert event record.
+	 *
+	 * @return array
+	 */
+	private function get_webhook_failed_fields( $event ) {
+		if ( empty( $event['privacy_mode'] ) ) {
+			return $event['failed_fields'];
+		}
+
+		return array_map(
+			function ( $failed ) {
+				return array(
+					'id'    => rgar( $failed, 'id' ),
+					'label' => rgar( $failed, 'label' ),
+				);
+			},
+			$event['failed_fields']
+		);
+	}
+
+	/**
+	 * Returns the email template's Privacy Mode line, which says what the alert leaves out
+	 * so a recipient doesn't mistake the missing details for a fault. Empty when it's off.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param bool $is_private Whether Privacy Mode applied to this alert.
+	 *
+	 * @return array { @type string $privacy_label @type string $privacy_notice } Escaped.
+	 */
+	private function get_privacy_labels( $is_private ) {
+		if ( ! $is_private ) {
+			return array(
+				'privacy_label'  => '',
+				'privacy_notice' => '',
+			);
+		}
+
+		return array(
+			'privacy_label'  => esc_html__( 'Privacy Mode:', 'gravityformsvalidationalerts' ),
+			'privacy_notice' => esc_html__( 'Submitted values, IP addresses, validation messages, and URL query strings are left out of this alert.', 'gravityformsvalidationalerts' ),
+		);
 	}
 
 	/**
@@ -383,7 +466,7 @@ class Alert_Dispatcher {
 				}
 
 				++$fields[ $id ]['count'];
-				$fields[ $id ]['last_message'] = $failed['message'];
+				$fields[ $id ]['last_message'] = isset( $failed['message'] ) ? (string) $failed['message'] : '';
 			}
 		}
 
@@ -530,7 +613,7 @@ class Alert_Dispatcher {
 				'source_url_label'    => esc_html__( 'Submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Gravity Forms API', 'gravityformsvalidationalerts' ),
-			),
+			) + $this->get_privacy_labels( ! empty( $event['privacy_mode'] ) ),
 			'colors'           => $colors,
 		);
 
@@ -696,7 +779,7 @@ class Alert_Dispatcher {
 				'source_url_label'    => esc_html__( 'Last submitted from:', 'gravityformsvalidationalerts' ),
 				'ip_label'            => esc_html__( 'Last IP address:', 'gravityformsvalidationalerts' ),
 				'submitted_via_api'   => esc_html__( 'Gravity Forms API', 'gravityformsvalidationalerts' ),
-			),
+			) + $this->get_privacy_labels( ! empty( $first['privacy_mode'] ) ),
 			'colors'        => $colors,
 		);
 
@@ -744,7 +827,7 @@ class Alert_Dispatcher {
 		if ( '' === $causes['tag'] && ! empty( $event['failed_fields'] ) ) {
 			$first               = reset( $event['failed_fields'] );
 			$causes['tag']       = wp_sprintf( '%l', array_slice( array_column( $event['failed_fields'], 'label' ), 0, 3 ) );
-			$causes['preheader'] = $first['label'] . ': ' . $first['message'];
+			$causes['preheader'] = '' !== (string) rgar( $first, 'message' ) ? $first['label'] . ': ' . $first['message'] : $first['label'];
 		}
 
 		return $causes;

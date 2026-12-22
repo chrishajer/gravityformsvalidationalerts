@@ -289,7 +289,8 @@ class Email_Renderer {
 
 		$lines[] = $vars['labels']['failed_fields_label'];
 		foreach ( $vars['failed_fields'] as $field ) {
-			$line = '- ' . $field['label'] . ': ' . $field['message'];
+			// Privacy Mode leaves the message out; then the label stands alone.
+			$line = '- ' . $field['label'] . ( isset( $field['message'] ) && '' !== $field['message'] ? ': ' . $field['message'] : '' );
 			if ( ! empty( $vars['show_entered'] ) && isset( $field['value'] ) && '' !== $field['value'] ) {
 				$line .= ' (' . $vars['labels']['entered'] . ': ' . $this->indent( $field['value'] ) . ')';
 			}
@@ -342,7 +343,7 @@ class Email_Renderer {
 
 		$lines[] = $vars['labels']['failed_fields_label'];
 		foreach ( $vars['fields'] as $field ) {
-			$lines[] = '- ' . $field['label'] . ' (' . $field['count'] . '): ' . $field['last_message'];
+			$lines[] = '- ' . $field['label'] . ' (' . $field['count'] . ')' . ( isset( $field['last_message'] ) && '' !== $field['last_message'] ? ': ' . $field['last_message'] : '' );
 		}
 
 		$lines[] = '';
@@ -368,8 +369,9 @@ class Email_Renderer {
 
 	/**
 	 * Builds the "where this came from" lines that follow the time or period: the source
-	 * page for a form-submit event, "Gravity Forms API" for api-submit, and the IP address
-	 * when the form includes it. Nothing for an event with no source page.
+	 * page for a form-submit event, "Gravity Forms API" for api-submit, the IP address
+	 * when the form includes it, and the Privacy Mode line when it applies. Nothing for an
+	 * event with no source page.
 	 *
 	 * @since 0.1.0-alpha.1
 	 *
@@ -388,6 +390,10 @@ class Email_Renderer {
 
 		if ( ! empty( $vars['ip'] ) ) {
 			$lines[] = $vars['labels']['ip_label'] . ' ' . $vars['ip'];
+		}
+
+		if ( ! empty( $vars['labels']['privacy_notice'] ) ) {
+			$lines[] = $vars['labels']['privacy_label'] . ' ' . $vars['labels']['privacy_notice'];
 		}
 
 		return $lines;

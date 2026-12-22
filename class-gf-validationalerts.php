@@ -305,8 +305,23 @@ class GF_Validation_Alerts extends \GFAddOn {
 
 		$sections = array(
 			array(
+				'title'       => esc_html__( 'Privacy Mode', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'For healthcare, finance, and other sites that must keep personal or sensitive information out of email and third-party services. Alerts still name the form, the fields that failed validation, and the likely cause.', 'gravityformsvalidationalerts' ),
+				'fields'      => array(
+					array(
+						'name'          => 'privacy_mode',
+						'label'         => esc_html__( 'Enable Privacy Mode', 'gravityformsvalidationalerts' ),
+						'type'          => 'toggle',
+						'default_value' => '0',
+						// GF links a field's own description to the toggle with aria-describedby,
+						// so screen readers hear what it does along with its label and state.
+						'description'   => esc_html__( 'Leaves submitted values, IP addresses, validation messages, and URL query strings out of every email and webhook alert, for all forms. Takes effect when you save these settings.', 'gravityformsvalidationalerts' ),
+					),
+				),
+			),
+			array(
 				'title'       => esc_html__( 'Email Alerts', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'Email and webhook alerts include the form name and ID, and which fields failed validation and why. Submitted values are left out unless you enable "Include submitted values for selected fields" on a form\'s own Validation Alerts tab.', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Email and webhook alerts include the form name and ID, the fields that failed validation, and, unless Privacy Mode is enabled, each field\'s validation message. Submitted values are left out unless you enable "Include submitted values for selected fields" on a form\'s own Validation Alerts tab.', 'gravityformsvalidationalerts' ),
 				'fields'      => array(
 					array(
 						'name'          => 'email_enabled',
@@ -698,6 +713,10 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// The list says "Enabled", but with both channels off nothing is sent.
 		if ( $list && ! $this->get_plugin_setting( 'email_enabled' ) && ! $this->get_plugin_setting( 'webhook_enabled' ) ) {
 			$list .= '<p class="gfva-status-note">' . esc_html__( 'No alerts are sent while both email and webhook alerts are disabled.', 'gravityformsvalidationalerts' ) . '</p>';
+		}
+
+		if ( $this->is_privacy_mode() ) {
+			$list .= '<p class="gfva-status-note">' . esc_html__( 'Privacy Mode is enabled: alerts leave out submitted values, IP addresses, validation messages, and URL query strings.', 'gravityformsvalidationalerts' ) . '</p>';
 		}
 
 		return $this->get_status_box( $status['type'], $status['html'] . $list );
@@ -1724,6 +1743,36 @@ class GF_Validation_Alerts extends \GFAddOn {
 			'fields'     => $webhook_fields,
 		);
 
+		// Privacy Mode leaves submitted values and the IP address out of every alert, so
+		// neither opt-in is rendered: no way to turn them back on here, and no hidden but
+		// focusable controls. GFAddOn::save_form_settings() merges over the stored settings,
+		// so each form's saved choices are kept and return if Privacy Mode is disabled.
+		if ( $this->is_privacy_mode() ) {
+			$sections[] = array(
+				'title'      => esc_html__( 'Privacy Mode', 'gravityformsvalidationalerts' ),
+				'dependency' => $enabled_only_dep,
+				'fields'     => array(
+					array(
+						'name' => 'privacy_mode_notice',
+						'type' => 'html',
+						'html' => sprintf(
+							'<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">%s</span></div>',
+							sprintf(
+								/* translators: 1: opening link tag to the Validation Alerts settings page, 2: closing link tag. */
+								esc_html__( 'Privacy Mode is enabled for all forms, so alerts never include submitted values, the visitor IP address, or validation messages. This form\'s earlier choices are kept and apply again if Privacy Mode is disabled in %1$sValidation Alerts settings%2$s.', 'gravityformsvalidationalerts' ),
+								'<a href="' . $settings_url . '#gform_setting_privacy_mode">',
+								'</a>'
+							)
+						),
+					),
+					$this->get_preserved_value_field( 'include_values', rgar( $form_settings, 'include_values' ) ),
+					$this->get_preserved_value_field( 'include_ip', rgar( $form_settings, 'include_ip' ) ),
+				),
+			);
+
+			return $this->default_to_saved_values( $sections, is_array( $form_settings ) ? $form_settings : array() );
+		}
+
 		$submitted_values_visibility = $this->get_submitted_values_visibility();
 
 		if ( $submitted_values_visibility['visible'] ) {
@@ -2484,6 +2533,12 @@ class GF_Validation_Alerts extends \GFAddOn {
 		 */
 		$event = apply_filters( 'gform_validationalerts_event', $event, $form, $context );
 
+		// After the filter, so no filter can put visitor data back, and before the throttle,
+		// so the digest queue never stores it.
+		if ( $this->is_privacy_mode() ) {
+			$event = $this->apply_privacy_mode( $event );
+		}
+
 		/**
 		 * Allows an alert to be suppressed entirely.
 		 *
@@ -2527,7 +2582,8 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 */
 	private function build_event( $validation_result, $context, $settings ) {
 		$form             = rgar( $validation_result, 'form' );
-		$include_values   = (bool) rgar( $settings, 'include_values' );
+		$privacy_mode     = $this->is_privacy_mode();
+		$include_values   = ! $privacy_mode && (bool) rgar( $settings, 'include_values' );
 		$failed_fields    = array();
 		$submitted_values = array();
 		$hints            = array();
@@ -2618,7 +2674,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		// current_page_url on AJAX submissions), so keep it only when it's on this site;
 		// otherwise anyone could put a link to any site in the alert email.
 		$source_url = 'form-submit' === $context ? wp_validate_redirect( \GFFormsModel::get_current_page_url(), '' ) : '';
-		$ip         = (bool) rgar( $settings, 'include_ip' ) ? $this->get_visitor_ip() : '';
+		$ip         = ! $privacy_mode && (bool) rgar( $settings, 'include_ip' ) ? $this->get_visitor_ip() : '';
 
 		// An AJAX submission with no Referer and no posted current_page_url leaves Gravity Forms
 		// with only the admin-ajax.php endpoint, which isn't the page the visitor was on.
@@ -2693,6 +2749,50 @@ class GF_Validation_Alerts extends \GFAddOn {
 	 */
 	private function get_visitor_ip() {
 		return isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+	}
+
+	/**
+	 * Returns whether Privacy Mode is enabled in the saved plugin settings.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return bool
+	 */
+	public function is_privacy_mode() {
+		return (bool) $this->get_plugin_setting( 'privacy_mode' );
+	}
+
+	/**
+	 * Removes visitor data from an alert event: submitted values, the IP address, every
+	 * validation message (Gravity Forms' No Duplicates message quotes the entered value, and
+	 * payment gateway errors can repeat customer details), and the source URL's query string
+	 * and fragment. Form, page, time, field labels, and hints are kept. Safe to run twice.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $event The event record.
+	 *
+	 * @return array The event record, marked with 'privacy_mode' => true.
+	 */
+	public function apply_privacy_mode( $event ) {
+		$event['submitted_values'] = array();
+		$event['ip']               = '';
+
+		if ( ! empty( $event['failed_fields'] ) && is_array( $event['failed_fields'] ) ) {
+			foreach ( $event['failed_fields'] as $i => $failed ) {
+				// Kept as an empty string, not removed, so custom email templates that print
+				// it don't hit an undefined index.
+				$event['failed_fields'][ $i ]['message'] = '';
+			}
+		}
+
+		if ( ! empty( $event['source_url'] ) ) {
+			$event['source_url'] = preg_replace( '/[?#].*$/s', '', (string) $event['source_url'] );
+		}
+
+		$event['privacy_mode'] = true;
+
+		return $event;
 	}
 
 	/**
