@@ -3624,4 +3624,542 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 		$this->assertSame( $keys[2], $keys[3] );
 		$this->assertNotSame( $keys[0], $keys[2] );
 	}
+
+
+	/**
+	 * Runs a callback with the given plugin settings saved, then puts the earlier settings
+	 * back. GFAddOn caches plugin settings in a static array that outlives each test's
+	 * database rollback, so Privacy Mode would otherwise leak into later tests.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array    $settings The plugin settings to save.
+	 * @param callable $callback The test body.
+	 *
+	 * @return void
+	 */
+	private function with_plugin_settings( $settings, $callback ) {
+		$before = $this->addon->get_plugin_settings();
+		$this->addon->update_plugin_settings( $settings );
+
+		try {
+			$callback();
+		} finally {
+			$this->addon->update_plugin_settings( is_array( $before ) ? $before : array() );
+		}
+	}
+
+	/**
+	 * An event carrying every kind of visitor data Privacy Mode removes.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @return array
+	 */
+	private function visitor_data_event() {
+		return array(
+			'form_id'          => 12,
+			'form_title'       => 'Contact',
+			'page'             => 1,
+			'context'          => 'form-submit',
+			'time'             => time(),
+			'source_url'       => 'https://example.org/contact/?email=visitor%40example.com#step-2',
+			'ip'               => '203.0.113.9',
+			'failed_fields'    => array(
+				array( 'id' => 3, 'label' => 'Email', 'message' => "This field requires a unique entry and 'visitor@example.com' has already been used" ),
+			),
+			'submitted_values' => array(
+				array( 'id' => '1', 'label' => 'Name', 'value' => 'Jane Visitor' ),
+			),
+			'hints'            => array(
+				array( 'type' => 'no_duplicates', 'id' => '3', 'label' => 'Email' ),
+			),
+		);
+	}
+
+	/**
+	 * Asserts that a string holds none of visitor_data_event()'s visitor data.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $haystack What was sent.
+	 * @param string $where    Which output, for the failure message.
+	 *
+	 * @return void
+	 */
+	private function assert_no_visitor_data( $haystack, $where ) {
+		foreach ( array( 'visitor@example.com', 'visitor%40example.com', 'Jane Visitor', '203.0.113.9', 'unique entry', 'step-2' ) as $needle ) {
+			$this->assertStringNotContainsString( $needle, $haystack, "$where should not contain '$needle'." );
+		}
+	}
+
+	/**
+	 * apply_privacy_mode() keeps the form, page, labels, and hints, drops the values, the IP,
+	 * and every message, cuts the source URL to its path, and is safe to run twice.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_apply_privacy_mode_strips_visitor_data() {
+		$event    = $this->addon->apply_privacy_mode( $this->visitor_data_event() );
+		$original = $this->visitor_data_event();
+
+		$this->assertSame( array(), $event['submitted_values'] );
+		$this->assertSame( '', $event['ip'] );
+		$this->assertSame( '', $event['failed_fields'][0]['message'] );
+		$this->assertSame( 'Email', $event['failed_fields'][0]['label'] );
+		$this->assertSame( 'https://example.org/contact/', $event['source_url'] );
+		$this->assertSame( $original['hints'], $event['hints'] );
+		$this->assertSame( 'Contact', $event['form_title'] );
+		$this->assertTrue( $event['privacy_mode'] );
+		$this->assertSame( $event, $this->addon->apply_privacy_mode( $event ) );
+	}
+
+	/**
+	 * With Privacy Mode enabled, build_event() collects no values and no IP address, even
+	 * for a form that opted into both.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_build_event_ignores_value_and_ip_opt_ins_in_privacy_mode() {
+		list( $form, $settings ) = $this->build_form_with_value_fields( 9920, array( array( 'type' => 'text', 'id' => 1, 'label' => 'Name' ) ) );
+		$settings['include_ip']  = '1';
+		$post                    = array( 'is_submit_9920' => '1', 'input_1' => 'Jane Visitor' );
+		$remote_addr             = isset( $_SERVER['REMOTE_ADDR'] ) ? $_SERVER['REMOTE_ADDR'] : null;
+		$_SERVER['REMOTE_ADDR']  = '203.0.113.9';
+
+		try {
+			$event = $this->run_build_event( $form, $settings, $post );
+			$this->assertSame( 'Jane Visitor', $event['submitted_values'][0]['value'], 'Without Privacy Mode the opt-ins apply.' );
+			$this->assertSame( '203.0.113.9', $event['ip'] );
+
+			$this->with_plugin_settings(
+				array( 'privacy_mode' => '1' ),
+				function () use ( $form, $settings, $post ) {
+					$event = $this->run_build_event( $form, $settings, $post );
+					$this->assertSame( array(), $event['submitted_values'] );
+					$this->assertSame( '', $event['ip'] );
+				}
+			);
+		} finally {
+			$_SERVER['REMOTE_ADDR'] = $remote_addr;
+		}
+	}
+
+	/**
+	 * Privacy Mode is applied after the gform_validationalerts_event filter, so a filter
+	 * can't put visitor data back, and before the throttle, so the digest queue never
+	 * stores it.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_privacy_mode_runs_after_the_event_filter_and_keeps_the_digest_queue_clean() {
+		$throttle                             = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+		list( $form )                         = $this->build_form_with_value_fields( 9921, array( array( 'type' => 'text', 'id' => 1, 'label' => 'Name' ) ) );
+		$form['gravityformsvalidationalerts'] = array( 'enabled' => '1' );
+		$result                               = array(
+			'is_valid'               => false,
+			'form'                   => $form,
+			'failed_validation_page' => 1,
+		);
+		$restore                              = function ( $event ) {
+			$data = $this->visitor_data_event();
+
+			return array_merge( $event, array_intersect_key( $data, array_flip( array( 'ip', 'source_url', 'failed_fields', 'submitted_values' ) ) ) );
+		};
+
+		$this->with_plugin_settings(
+			array(
+				'privacy_mode'          => '1',
+				'webhook_enabled'       => '1',
+				'webhook_url'           => 'https://example.com/webhook',
+				'webhook_throttle_mode' => 'digest',
+			),
+			function () use ( $throttle, $result, $restore ) {
+				add_filter( 'gform_validationalerts_event', $restore );
+				$this->addon->maybe_alert( $result );
+				remove_filter( 'gform_validationalerts_event', $restore );
+
+				$queue = get_option( $throttle::digest_queue_option( 'webhook' ) );
+
+				$this->assertCount( 1, $queue['events'] );
+				$this->assertSame( 'Email', $queue['events'][0]['failed_fields'][0]['label'] );
+				$this->assert_no_visitor_data( serialize( $queue ), 'The digest queue' );
+			}
+		);
+	}
+
+	/**
+	 * A single alert in Privacy Mode: the email names the field and says what was left out,
+	 * and the webhook's failed fields are only id and label.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_privacy_mode_single_email_and_webhook_hold_no_visitor_data() {
+		$throttle = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '1' ),
+			function () use ( $throttle ) {
+				$html    = '';
+				$text    = '';
+				$payload = null;
+				$keep    = function ( $body ) use ( &$html ) {
+					$html = $body;
+					return $body;
+				};
+				$keep_t  = function ( $body ) use ( &$text ) {
+					$text = $body;
+					return $body;
+				};
+				$spy     = function ( $pre, $request ) use ( &$payload ) {
+					$payload = $request['body'];
+					return $this->mock_http_response_200();
+				};
+
+				add_filter( 'gform_validationalerts_email_rendered_body', $keep );
+				add_filter( 'gform_validationalerts_email_text_body', $keep_t );
+				reset_phpmailer_instance();
+				// Straight to the dispatcher, as an event queued or built before the mode was enabled.
+				$this->addon->dispatcher()->send_single(
+					$this->visitor_data_event(),
+					array(
+						'email_to'    => array( 'a@example.com' ),
+						'webhook_url' => 'https://example.com/webhook',
+					)
+				);
+				remove_filter( 'gform_validationalerts_email_rendered_body', $keep );
+				remove_filter( 'gform_validationalerts_email_text_body', $keep_t );
+
+				add_filter( 'pre_http_request', $spy, 10, 2 );
+				foreach ( _get_cron_array() as $events ) {
+					if ( ! empty( $events[ $throttle::WEBHOOK_SEND_HOOK ] ) ) {
+						$args = reset( $events[ $throttle::WEBHOOK_SEND_HOOK ] )['args'];
+						$this->addon->dispatcher()->dispatch_scheduled_webhook( $args[0], $args[1] );
+					}
+				}
+				remove_filter( 'pre_http_request', $spy, 10 );
+				wp_unschedule_hook( $throttle::WEBHOOK_SEND_HOOK );
+
+				$sent = tests_retrieve_phpmailer_instance()->get_sent( 0 );
+
+				$this->assert_no_visitor_data( $html, 'The HTML email' );
+				$this->assert_no_visitor_data( $text, 'The text email' );
+				$this->assert_no_visitor_data( $sent->subject, 'The subject' );
+				$this->assertStringContainsString( '"No Duplicates" is enabled for Email', $text );
+				$this->assertStringContainsString( "- Email\n", $text );
+				$this->assertStringContainsString( 'Privacy Mode: Submitted values, IP addresses, validation messages, and URL query strings are left out of this alert.', $text );
+				$this->assertStringContainsString( 'https://example.org/contact/', $text );
+				$this->assertStringContainsString( 'Privacy Mode:', $html );
+
+				$this->assert_no_visitor_data( (string) $payload, 'The webhook payload' );
+				$decoded = json_decode( $payload, true );
+				$this->assertSame( array( array( 'id' => 3, 'label' => 'Email' ) ), $decoded['failed_fields'] );
+				$this->assertSame( array(), $decoded['submitted_values'] );
+				$this->assertArrayNotHasKey( 'ip', $decoded );
+				$this->assertSame( 'https://example.org/contact/', $decoded['source_url'] );
+				$this->assertTrue( $decoded['privacy_mode'] );
+			}
+		);
+	}
+
+	/**
+	 * A digest sent in Privacy Mode strips events queued before it was enabled: no
+	 * last_message, no last_ip, and no "Most recent error" line in the email.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_privacy_mode_digest_strips_events_queued_before_it_was_enabled() {
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '1' ),
+			function () {
+				$text    = '';
+				$payload = null;
+				$keep_t  = function ( $body ) use ( &$text ) {
+					$text = $body;
+					return $body;
+				};
+				$spy     = function ( $pre, $request ) use ( &$payload ) {
+					$payload = $request['body'];
+					return $this->mock_http_response_200();
+				};
+				$event   = $this->visitor_data_event();
+				unset( $event['submitted_values'] );
+
+				add_filter( 'gform_validationalerts_email_text_body', $keep_t );
+				add_filter( 'pre_http_request', $spy, 10, 2 );
+				$this->addon->dispatcher()->send_digest(
+					array( $event, $event ),
+					array(
+						'email_to'    => array( 'a@example.com' ),
+						'webhook_url' => 'https://example.com/webhook',
+					)
+				);
+				remove_filter( 'pre_http_request', $spy, 10 );
+				remove_filter( 'gform_validationalerts_email_text_body', $keep_t );
+
+				$this->assert_no_visitor_data( $text, 'The digest email' );
+				$this->assertStringNotContainsString( 'Most recent error', $text );
+				$this->assertStringContainsString( "- Email (2)\n", $text );
+
+				$this->assert_no_visitor_data( (string) $payload, 'The digest payload' );
+				$decoded = json_decode( $payload, true );
+				$this->assertSame( array( array( 'id' => 3, 'label' => 'Email', 'count' => 2 ) ), $decoded['fields'] );
+				$this->assertArrayNotHasKey( 'last_ip', $decoded );
+				$this->assertSame( 'https://example.org/contact/', $decoded['last_source_url'] );
+				$this->assertTrue( $decoded['privacy_mode'] );
+			}
+		);
+	}
+
+	/**
+	 * With Privacy Mode disabled, alerts are unchanged: messages, values, IP, and the full
+	 * source URL go out, and there's no privacy_mode key or Privacy Mode line.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_privacy_mode_disabled_leaves_alerts_unchanged() {
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '0' ),
+			function () {
+				$text   = '';
+				$keep_t = function ( $body ) use ( &$text ) {
+					$text = $body;
+					return $body;
+				};
+
+				add_filter( 'gform_validationalerts_email_text_body', $keep_t );
+				$this->addon->dispatcher()->send_single( $this->visitor_data_event(), array( 'email_to' => array( 'a@example.com' ) ) );
+				remove_filter( 'gform_validationalerts_email_text_body', $keep_t );
+
+				$this->assertStringContainsString( 'unique entry', $text );
+				$this->assertStringContainsString( 'Jane Visitor', $text );
+				$this->assertStringContainsString( '203.0.113.9', $text );
+				$this->assertStringContainsString( '?email=', $text );
+				$this->assertStringNotContainsString( 'Privacy Mode', $text );
+			}
+		);
+	}
+
+	/**
+	 * Send Test follows Privacy Mode, so the test shows what real alerts will look like.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_send_test_follows_privacy_mode() {
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '1' ),
+			function () {
+				$text    = '';
+				$payload = null;
+				$keep_t  = function ( $body ) use ( &$text ) {
+					$text = $body;
+					return $body;
+				};
+				$spy     = function ( $pre, $request ) use ( &$payload ) {
+					$payload = json_decode( $request['body'], true );
+					return $this->mock_http_response_200();
+				};
+
+				add_filter( 'gform_validationalerts_email_text_body', $keep_t );
+				$this->addon->dispatcher()->send_test( 'email', array( 'a@example.com' ) );
+				remove_filter( 'gform_validationalerts_email_text_body', $keep_t );
+
+				add_filter( 'pre_http_request', $spy, 10, 2 );
+				$this->addon->dispatcher()->send_test( 'webhook', 'https://example.com/webhook' );
+				remove_filter( 'pre_http_request', $spy, 10 );
+
+				$this->assertStringNotContainsString( 'Example message.', $text );
+				$this->assertStringContainsString( 'Privacy Mode:', $text );
+				$this->assertArrayNotHasKey( 'message', $payload['failed_fields'][0] );
+				$this->assertTrue( $payload['privacy_mode'] );
+			}
+		);
+	}
+
+	/**
+	 * The plugin settings page has the Privacy Mode toggle, described for screen readers, in
+	 * the first section after the status line; the status line says when it's enabled.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_privacy_mode_setting_is_first_and_status_line_mentions_it() {
+		$sections = $this->addon->plugin_settings_fields();
+		$field    = $sections[1]['fields'][0];
+
+		$this->assertSame( 'Privacy Mode', $sections[1]['title'] );
+		$this->assertSame( 'privacy_mode', $field['name'] );
+		$this->assertSame( 'toggle', $field['type'] );
+		$this->assertSame( 'Enable Privacy Mode', $field['label'] );
+		$this->assertStringContainsString( 'Takes effect when you save these settings.', $field['description'] );
+
+		$this->with_plugin_settings(
+			array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'privacy_mode' => '1' ),
+			function () {
+				$method = new ReflectionMethod( $this->addon, 'get_alerts_status_markup' );
+				if ( PHP_VERSION_ID < 80100 ) {
+					$method->setAccessible( true );
+				}
+
+				$this->assertStringContainsString( 'Privacy Mode is enabled', $method->invoke( $this->addon ) );
+			}
+		);
+	}
+
+	/**
+	 * With Privacy Mode enabled, a form's tab renders neither opt-in, only a notice, and
+	 * carries the saved choices through a save so they apply again once it's disabled.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_form_tab_hides_value_and_ip_opt_ins_in_privacy_mode() {
+		$form  = array(
+			'id'                           => 1,
+			'title'                        => 'Contact',
+			'fields'                       => array(),
+			'gravityformsvalidationalerts' => array( 'include_values' => '1', 'include_ip' => '1' ),
+		);
+		$names = function () use ( $form ) {
+			$fields = wp_list_pluck( $this->addon->form_settings_fields( $form ), 'fields' );
+
+			return wp_list_pluck( call_user_func_array( 'array_merge', $fields ), 'name' );
+		};
+
+		$this->with_plugin_settings(
+			array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'privacy_mode' => '1' ),
+			function () use ( $names, $form ) {
+				$list = $names();
+				$this->assertContains( 'privacy_mode_notice', $list );
+				$this->assertNotContains( 'include_values', $list );
+				$this->assertNotContains( 'include_ip', $list );
+				$this->assertContains( 'include_values_preserved_value', $list );
+				$this->assertContains( 'include_ip_preserved_value', $list );
+
+				$fields = call_user_func_array( 'array_merge', wp_list_pluck( $this->addon->form_settings_fields( $form ), 'fields' ) );
+				// The status line's html is a render-time callable; only the strings matter here.
+				$html = implode( '', array_filter( wp_list_pluck( wp_list_filter( $fields, array( 'type' => 'html' ) ), 'html' ), 'is_string' ) );
+				$this->assertStringContainsString( 'name="_gform_setting_include_ip" value="1"', $html );
+			}
+		);
+
+		$this->with_plugin_settings(
+			array( 'email_enabled' => '1', 'email_to' => 'a@example.com', 'privacy_mode' => '0' ),
+			function () use ( $names ) {
+				$list = $names();
+				$this->assertNotContains( 'privacy_mode_notice', $list );
+				$this->assertContains( 'include_values', $list );
+				$this->assertContains( 'include_ip', $list );
+			}
+		);
+	}
+
+
+	/**
+	 * A webhook scheduled before Privacy Mode was enabled is stripped when it's delivered,
+	 * keeps its Idempotency-Key, and a retry stores only the stripped payload. Listeners
+	 * get a stripped alert context too.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_privacy_mode_strips_webhooks_scheduled_before_it_was_enabled() {
+		$throttle = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+		$args     = null;
+
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '0' ),
+			function () use ( $throttle, &$args ) {
+				$this->addon->dispatcher()->send_single( $this->visitor_data_event(), array( 'webhook_url' => 'https://example.com/webhook' ) );
+				foreach ( _get_cron_array() as $events ) {
+					if ( ! empty( $events[ $throttle::WEBHOOK_SEND_HOOK ] ) ) {
+						$args = reset( $events[ $throttle::WEBHOOK_SEND_HOOK ] )['args'];
+					}
+				}
+			}
+		);
+		wp_unschedule_hook( $throttle::WEBHOOK_SEND_HOOK );
+
+		$job = get_option( $args[0] );
+		$this->assertStringContainsString( '203.0.113.9', serialize( $job ), 'The job was stored before Privacy Mode, with visitor data.' );
+
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '1' ),
+			function () use ( $throttle, $args, $job ) {
+				$body     = null;
+				$key      = null;
+				$listened = null;
+				$fail     = function ( $pre, $request ) use ( &$body, &$key ) {
+					$body = $request['body'];
+					$key  = $request['headers']['Idempotency-Key'];
+					return array(
+						'response' => array( 'code' => 503, 'message' => 'Unavailable' ),
+						'body'     => '',
+						'headers'  => array(),
+					);
+				};
+				$listen   = function ( $alert ) use ( &$listened ) {
+					$listened = $alert;
+				};
+
+				add_filter( 'pre_http_request', $fail, 10, 2 );
+				$this->addon->dispatcher()->dispatch_scheduled_webhook( $args[0], $args[1] );
+				remove_filter( 'pre_http_request', $fail, 10 );
+
+				$this->assert_no_visitor_data( (string) $body, 'The delivered payload' );
+				$this->assertSame( $job['key'], $key, 'The Idempotency-Key is kept.' );
+				$decoded = json_decode( $body, true );
+				$this->assertTrue( $decoded['privacy_mode'] );
+				$this->assertSame( array( array( 'id' => 3, 'label' => 'Email' ) ), $decoded['failed_fields'] );
+
+				// The 503 rescheduled the delivery: the retry's stored job holds no visitor data.
+				$retry = null;
+				foreach ( _get_cron_array() as $events ) {
+					if ( ! empty( $events[ $throttle::WEBHOOK_SEND_HOOK ] ) ) {
+						$retry = reset( $events[ $throttle::WEBHOOK_SEND_HOOK ] )['args'];
+					}
+				}
+				$retry_job = get_option( $retry[0] );
+				$this->assert_no_visitor_data( serialize( $retry_job ), 'The retry job' );
+				$this->assertSame( $job['key'], $retry_job['key'] );
+
+				add_action( 'gform_validationalerts_after_alert', $listen );
+				add_filter( 'pre_http_request', array( $this, 'mock_http_response_200' ) );
+				$this->addon->dispatcher()->dispatch_scheduled_webhook( $retry[0], $retry[1] );
+				remove_filter( 'pre_http_request', array( $this, 'mock_http_response_200' ) );
+				remove_action( 'gform_validationalerts_after_alert', $listen );
+
+				// The listener ran and got a real alert context, not null or an empty array.
+				$this->assertSame( 'single', $listened['type'] );
+				$this->assertSame( 12, $listened['event']['form_id'] );
+				$this->assert_no_visitor_data( serialize( $listened ), 'The after-alert context' );
+			}
+		);
+		wp_unschedule_hook( $throttle::WEBHOOK_SEND_HOOK );
+	}
+
+	/**
+	 * A queued event flagged private with any truthy value (a filter may set '1') is
+	 * stripped in the digest even while Privacy Mode is disabled.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_digest_treats_any_truthy_privacy_flag_as_private() {
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '0' ),
+			function () {
+				$payload = null;
+				$spy     = function ( $pre, $request ) use ( &$payload ) {
+					$payload = $request['body'];
+					return $this->mock_http_response_200();
+				};
+				$event                 = $this->visitor_data_event();
+				$event['privacy_mode'] = '1';
+
+				add_filter( 'pre_http_request', $spy, 10, 2 );
+				$this->addon->dispatcher()->send_digest( array( $this->visitor_data_event(), $event ), array( 'webhook_url' => 'https://example.com/webhook' ) );
+				remove_filter( 'pre_http_request', $spy, 10 );
+
+				$this->assert_no_visitor_data( (string) $payload, 'The digest payload' );
+				$this->assertTrue( json_decode( $payload, true )['privacy_mode'] );
+			}
+		);
+	}
 }

@@ -78,6 +78,9 @@ $box_margin = empty( $l['suppressed_notice'] ) ? 16 : 8;
 <?php if ( ! empty( $vars['ip'] ) ) : ?>
 <tr><td style="padding:2px 0;"><strong><?php echo $l['ip_label']; ?></strong> <?php echo esc_html( $vars['ip'] ); ?></td></tr>
 <?php endif; ?>
+<?php if ( ! empty( $l['privacy_notice'] ) ) : ?>
+<tr><td style="padding:2px 0;"><strong><?php echo $l['privacy_label']; ?></strong> <?php echo $l['privacy_notice']; ?></td></tr>
+<?php endif; ?>
 </table>
 
 <h2 style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></h2>
@@ -86,8 +89,11 @@ $box_margin = empty( $l['suppressed_notice'] ) ? 16 : 8;
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:0 0 <?php echo empty( $vars['submitted_values'] ) && empty( $vars['edit_url'] ) ? 0 : 20; ?>px;font-size:14px;line-height:1.5;border-top:1px solid <?php echo $c['border']; ?>;">
 <?php foreach ( $vars['failed_fields'] as $field ) : ?>
 <tr><td style="padding:10px 0;word-break:break-word;border-bottom:1px solid <?php echo $c['border']; ?>;color:<?php echo $c['text']; ?>;">
-<strong style="color:<?php echo $c['text_heading']; ?>;"><?php echo esc_html( $field['label'] ); ?></strong><br>
-	<?php echo esc_html( $field['message'] ); ?>
+<strong style="color:<?php echo $c['text_heading']; ?>;"><?php echo esc_html( $field['label'] ); ?></strong>
+	<?php // Privacy Mode leaves the message out; then the label stands alone. ?>
+	<?php if ( isset( $field['message'] ) && '' !== $field['message'] ) : ?>
+<br><?php echo esc_html( $field['message'] ); ?>
+	<?php endif; ?>
 	<?php if ( ! empty( $vars['show_entered'] ) && isset( $field['value'] ) && '' !== $field['value'] ) : ?>
 <br><?php echo $l['entered']; ?>: <?php echo esc_html( $field['value'] ); ?>
 	<?php endif; ?>

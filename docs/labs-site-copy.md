@@ -30,6 +30,7 @@ Since it only observes failures through Gravity Forms' own validation filter, it
 * Choose how often alerts fire: every failure, rate-limited, or a periodic digest
 * Reshape webhook alerts for Discord, Slack, Google Chat, Microsoft Teams, ntfy, or your own service
 * Optionally include the values visitors already entered, field by field, with a clear PII warning
+* Enable Privacy Mode to keep submitted values, IP addresses, and validation messages out of every alert
 * Send a test alert before relying on a destination for a real failure
 * Customize alert content and destinations per form with developer filters
 * Never changes form behavior or what visitors see — it only observes and reports

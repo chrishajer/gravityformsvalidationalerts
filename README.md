@@ -43,6 +43,7 @@ Validation Alerts exists to fill the gap between "There was a problem with your 
 
 | Setting | Behavior |
 |---|---|
+| **Privacy Mode** | Off by default. When enabled, every email and webhook alert, for every form, leaves out submitted values, the visitor IP address, every validation message (including custom messages; Gravity Forms' No Duplicates message, for example, repeats what the visitor entered), and the query string and fragment of the page URL. Alerts still name the form, the page, the fields that failed validation, and the likely cause. The per-form **Include submitted values** and **Include the visitor IP address** settings aren't shown while it's enabled; each form's saved choices are kept and apply again if Privacy Mode is disabled. Takes effect when the settings are saved. See [Privacy Mode](#privacy-mode). |
 | **Send email alerts / Default Email Recipient(s)** | Required and validated once Email Alerts is on; defaults to the site admin email. Accepts a single email address or multiple addresses separated by commas. Saving with this field blank or containing an invalid address blocks the whole settings save with an error; no settings on the page are saved until it's fixed. Alert emails are sent using your site's outgoing mail settings for the From address and From name: WordPress's own default (`wordpress@{site domain}`, display name "WordPress"), or whatever an SMTP plugin overrides that to for all mail on the site, not a Validation-Alerts-specific sender. Use the `gform_validationalerts_email_from` / `gform_validationalerts_email_from_name` filters to override this for these alerts only. |
 | **Send webhook alerts / Default Webhook URL** | Optional once Webhook Alerts is on; alerts are sent to this URL as a JSON POST request. Leave it blank if every form will set its own URL instead (see below); forms without their own URL then will not send webhook alerts. If filled in, it must be a valid `https://` URL, and an invalid or `http://` URL blocks the whole settings save. |
 | **Email Alert Frequency** / **Webhook Alert Frequency** | Each channel is throttled independently, so e.g. webhooks can fire on every failure while email is digested, or vice versa. Each has its own Frequency setting: <ul><li>**Every failure**: one alert per failed submission event, with a hard cap of 30 alerts per channel per 10 minutes across all forms. Failures over the cap are counted and reported on that form's next alert.</li><li>**Rate limit** (default, 5-minute cooldown): alert immediately, then suppress repeats per form for the configured cooldown (1 minute to 1 hour). The next alert reports how many were suppressed.</li><li>**Digest**: failures are queued and a per-form summary is sent on a WP-Cron schedule (every 15 minutes to daily). Submitted values are not stored in the queue or included in digests.</li></ul> |
@@ -56,8 +57,8 @@ Validation Alerts exists to fill the gap between "There was a problem with your 
 | **Enable Validation Alerts for this form** | A 3-option radio button field: **Use the global default** (shows the default's current On/Off value inline, and tracks it if that default changes later), **Enabled for this form**, or **Disabled for this form**. The last two lock this form to that value regardless of later changes to the global default. |
 | **Send email alerts for this form** / **Send webhook alerts for this form** | Enabled by default. Each is its own toggle, independent of the other channel; disable one to suppress just that channel for this form while leaving the other (and every other form) unaffected. When a channel is disabled globally, its toggle still appears here but is disabled, since a form can never enable a channel the global setting has disabled; a notice explains why and links to the global setting. |
 | **Override default email recipient(s)** / **Override default webhook URL** | Two independent toggles, each shown only when its channel's toggle above is enabled; enabling one requires and validates that channel's field the same way as the global settings (a single address or comma-separated addresses for email, a valid `https://` URL for webhook; same block-the-save-on-error behavior). Leaving a toggle disabled uses that channel's global default. If a channel has no global default configured (e.g. no Default Webhook URL), there's no override toggle for it here; the field is shown directly and is optional, since the form is the only source for that channel. Leave it blank and this form sends no alerts on that channel. |
-| **Include submitted values for selected fields** | Off by default. When enabled, a per-field list controls exactly which fields' submitted values are included in alerts. **Submitted values may contain PII** and are transmitted in plain text to the email recipients and webhook destination; only select fields you are certain are safe. **Password and Credit Card fields never appear in this list** and cannot be included. |
-| **Include the visitor IP address** | Off by default. When enabled, the visitor's IP address is included in alert emails and webhook payloads. **The IP address is transmitted** in plain text to the email recipients and webhook destination. By default this is `$_SERVER['REMOTE_ADDR']`. On a site behind a reverse proxy or load balancer, that's the proxy's address, not the visitor's; use the [`gform_validationalerts_event`](#gform_validationalerts_event) filter to override `$event['ip']` with one resolved from a trusted proxy header (e.g. `X-Forwarded-For`, `CF-Connecting-IP`). |
+| **Include submitted values for selected fields** | Off by default. When enabled, a per-field list controls exactly which fields' submitted values are included in alerts. **Submitted values may contain PII** and are transmitted in plain text to the email recipients and webhook destination; only select fields you are certain are safe. **Password and Credit Card fields never appear in this list** and cannot be included. Not shown while Privacy Mode is enabled. |
+| **Include the visitor IP address** | Off by default. When enabled, the visitor's IP address is included in alert emails and webhook payloads. **The IP address is transmitted** in plain text to the email recipients and webhook destination. By default this is `$_SERVER['REMOTE_ADDR']`. On a site behind a reverse proxy or load balancer, that's the proxy's address, not the visitor's; use the [`gform_validationalerts_event`](#gform_validationalerts_event) filter to override `$event['ip']` with one resolved from a trusted proxy header (e.g. `X-Forwarded-For`, `CF-Connecting-IP`). Not shown while Privacy Mode is enabled. |
 
 ## Webhook payload
 
@@ -125,6 +126,8 @@ Send Test:
 
 The "Send Test Webhook" button on the settings page posts this synthetic payload, not a real validation failure: `form.id` is always `0`, and there's a `test: true` key not present on real alerts. Unlike a real single-failure payload, there's no `submitted_values` key at all (not even an empty array) and no `suppressed_since_last_alert`, since no throttling or submitted-values logic runs for a test send.
 
+With [Privacy Mode](#privacy-mode) enabled, every payload, Send Test included, carries `"privacy_mode": true`. Each `failed_fields` entry is only `{ "id", "label" }`, with no `message` key, and each digest `fields` entry has no `last_message`. A real single alert's `submitted_values` is an empty array; Send Test and digest payloads have no `submitted_values` key, as without Privacy Mode. `ip` and `last_ip` are never present, and `source_url` and `last_source_url` have no query string or fragment. A webhook scheduled or waiting to retry when Privacy Mode is enabled is stripped the same way when it's delivered.
+
 Every webhook request, Send Test included, also carries an `Idempotency-Key` header holding a UUID. It stays the same on every retry of one alert, and each alert gets a new one. A request can time out after the endpoint already accepted it, and then the retry delivers the same alert again. An endpoint that stores the keys it has seen can drop those repeats. In Zapier, use the Catch Raw Hook trigger to see headers. In Make, enable **Get request headers** in the Custom webhook's advanced settings.
 
 Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own format. See [Formatting webhooks for chat and notification services](docs/webhook-formatting.md) for minimal and complex examples of each.
@@ -134,6 +137,12 @@ Discord, Slack, ntfy, Google Chat, and Microsoft Teams each expect their own for
 - Alerts fire on regular form submissions, AJAX submissions, and REST API submissions.
 - All **webhook** alerts, in every frequency mode, are dispatched via WP-Cron, never synchronously during submission (see [Troubleshooting](#troubleshooting) below for retry/timing details).
 - Webhooks are sent with `wp_safe_remote_post()`, so WordPress refuses URLs that resolve to a loopback or private-network address (for example `127.0.0.1`, `10.x`, `192.168.x`), and ports other than 80, 443 and 8080. This stops a form's webhook setting from being pointed at internal services. A refused URL is logged and not retried. To send to your own internal endpoint, allow it with the WordPress core filters `http_request_host_is_external` (host) and `http_allowed_safe_ports` (port), for example `add_filter( 'http_request_host_is_external', fn( $ok, $host ) => $ok || 'n8n.internal' === $host, 10, 2 );`.
+
+### Privacy Mode
+
+Privacy Mode (Forms → Settings → Validation Alerts) is for healthcare, finance, and other sites that must keep personal or sensitive information out of email and third-party services. It's applied after the [`gform_validationalerts_event`](#gform_validationalerts_event) filter, so a filter can't add visitor data back, and before an alert is throttled or queued, so a digest queue never stores it. A digest sent after Privacy Mode is enabled also strips failures queued before it was. Each alert email says Privacy Mode is enabled and lists what was left out, so a recipient doesn't mistake the missing details for a fault.
+
+What's kept: the form title and ID, the page, the time, failure counts, field labels, the "Likely cause" hints (worked out from the form's own settings, such as No Duplicates on a field), and the page URL's path. What's left out: submitted values, the IP address, every validation message, and the URL's query string and fragment.
 
 ### Enabling and disabling alerts
 
@@ -941,7 +950,15 @@ This section is a short usage guide for enabling alerts and configuring where th
    - **Rate limit** (the default) sends one alert immediately, then suppresses repeats per form during a cooldown you choose.
    - **Digest** queues failures and sends a periodic per-form summary instead.
 
+### Enable Privacy Mode (optional)
+
+1. Go to **Forms → Settings → Validation Alerts** and enable **Enable Privacy Mode**.
+2. Click **Save Settings**. Privacy Mode takes effect only after you save.
+3. Alerts now leave out submitted values, IP addresses, validation messages, and URL query strings, for every form. They still name the form, the fields that failed, and the likely cause.
+
 ### Include submitted values (optional)
+
+This setting isn't available while Privacy Mode is enabled.
 
 1. Open a form's **Settings → Validation Alerts** tab and enable **Include submitted values for selected fields**.
 2. Check which specific fields should be included when that form's validation fails.
@@ -955,5 +972,5 @@ This section is a short usage guide for enabling alerts and configuring where th
 ### After a submission fails validation
 
 1. A real visitor's failed submission triggers an alert using whatever destinations and frequency settings apply to that form.
-2. The alert names the form, the page the failure occurred on, which fields failed and why, and any submitted values you opted into.
+2. The alert names the form, the page the failure occurred on, which fields failed and why, and any submitted values you opted into. With Privacy Mode enabled, it names the fields that failed but leaves out the validation messages, submitted values, and the IP address.
 3. No entry or form data changes are made by this add-on; it only observes the failure and sends the alert.

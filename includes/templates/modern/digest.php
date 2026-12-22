@@ -75,6 +75,9 @@ $box_margin = 8;
 <?php if ( ! empty( $vars['ip'] ) ) : ?>
 <tr><td style="padding:2px 0;"><strong><?php echo $l['ip_label']; ?></strong> <?php echo esc_html( $vars['ip'] ); ?></td></tr>
 <?php endif; ?>
+<?php if ( ! empty( $l['privacy_notice'] ) ) : ?>
+<tr><td style="padding:2px 0;"><strong><?php echo $l['privacy_label']; ?></strong> <?php echo $l['privacy_notice']; ?></td></tr>
+<?php endif; ?>
 </table>
 
 <h2 style="margin:0 0 8px;font-size:15px;font-weight:bold;line-height:1.4;color:<?php echo $c['text_heading']; ?>;"><?php echo $l['failed_fields_label']; ?></h2>
@@ -87,7 +90,9 @@ $box_margin = 8;
 	/* translators: %d: number of failures. */
 	echo esc_html( sprintf( _n( '%d failure', '%d failures', (int) $field['count'], 'gravityformsvalidationalerts' ), (int) $field['count'] ) );
 	?>
+	<?php if ( isset( $field['last_message'] ) && '' !== $field['last_message'] ) : ?>
 <br><?php echo $l['most_recent_message']; ?> <?php echo esc_html( $field['last_message'] ); ?>
+	<?php endif; ?>
 </td></tr>
 <?php endforeach; ?>
 </table>
