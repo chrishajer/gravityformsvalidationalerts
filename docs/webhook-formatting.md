@@ -13,6 +13,7 @@ Tips:
 - Every example first checks the webhook URL, so it only changes requests to that service. Form-level webhook overrides can point different forms at different services, and the snippets can run side by side.
 - Every example handles both events: `validation_failed` (one failed submission) and `validation_digest` (digest mode).
 - `source_url` (`last_source_url` in a digest) is the page the form was submitted from. It's left out of the payload when there's no page, such as an API submission, so the complex examples check for it before showing it.
+- With Privacy Mode enabled, `failed_fields` entries have no `message`, digest `fields` have no `last_message`, and `submitted_values` is empty. The examples allow for the missing keys: where a service rejects an empty field (Discord embeds, Google Chat, Teams), they show "(hidden by Privacy Mode)"; elsewhere they show the label alone.
 - `submitted_values` holds the visitor's values for fields opted in on the form settings and **may contain personal data**. Only the complex Discord example sends them; leave them out unless the destination channel is private.
 - The examples work on PHP 7.4+ (the plugin's minimum).
 - The plugin adds an `Idempotency-Key` header after `gform_validationalerts_webhook_args` runs, so it is still sent when a snippet replaces `$args['headers']`. To send your own key instead, set `Idempotency-Key` in the filter.
@@ -35,7 +36,7 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 
 	$lines = array( '**Validation failure: ' . $title . '**' );
 	foreach ( $payload['failed_fields'] as $field ) {
-		$lines[] = '- ' . $field['label'] . ': ' . $field['message'];
+		$lines[] = '- ' . $field['label'] . ( isset( $field['message'] ) ? ': ' . $field['message'] : '' );
 	}
 
 	return array( 'content' => mb_substr( implode( "\n", $lines ), 0, 2000 ) ); // Discord's content limit.
@@ -58,7 +59,7 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 		foreach ( $payload['fields'] as $field ) {
 			$fields[] = array(
 				'name'  => mb_substr( $field['label'] . ' — ' . $field['count'] . ' failures', 0, 256 ),
-				'value' => mb_substr( $field['last_message'], 0, 1024 ),
+				'value' => mb_substr( $field['last_message'] ?? '(hidden by Privacy Mode)', 0, 1024 ),
 			);
 		}
 		$description = sprintf( '%d failures from %s to %s.', $payload['total_failures'], $payload['period_start'], $payload['period_end'] );
@@ -69,11 +70,11 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 		foreach ( $payload['failed_fields'] as $field ) {
 			$fields[] = array(
 				'name'  => mb_substr( '❌ ' . $field['label'], 0, 256 ),
-				'value' => mb_substr( $field['message'], 0, 1024 ),
+				'value' => mb_substr( $field['message'] ?? '(hidden by Privacy Mode)', 0, 1024 ),
 			);
 		}
 		// Personal data: only keep this if the channel is private.
-		foreach ( $payload['submitted_values'] as $value ) {
+		foreach ( $payload['submitted_values'] ?? array() as $value ) {
 			$fields[] = array(
 				'name'   => mb_substr( $value['label'], 0, 256 ),
 				'value'  => mb_substr( $value['value'], 0, 1024 ),
@@ -149,12 +150,12 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 
 	if ( $is_digest ) {
 		foreach ( $payload['fields'] as $field ) {
-			$fields[] = array( 'type' => 'mrkdwn', 'text' => sprintf( "*%s* (%d)\n%s", $field['label'], $field['count'], $field['last_message'] ) );
+			$fields[] = array( 'type' => 'mrkdwn', 'text' => sprintf( "*%s* (%d)\n%s", $field['label'], $field['count'], $field['last_message'] ?? '' ) );
 		}
 		$context = sprintf( '%d failures, %s to %s', $payload['total_failures'], $payload['period_start'], $payload['period_end'] );
 	} else {
 		foreach ( $payload['failed_fields'] as $field ) {
-			$fields[] = array( 'type' => 'mrkdwn', 'text' => sprintf( "*%s*\n%s", $field['label'], $field['message'] ) );
+			$fields[] = array( 'type' => 'mrkdwn', 'text' => sprintf( "*%s*\n%s", $field['label'], $field['message'] ?? '' ) );
 		}
 		$context = sprintf( 'Page %d · %s · %s', $payload['page'], $payload['context'], $payload['timestamp'] );
 	}
@@ -225,12 +226,12 @@ add_filter( 'gform_validationalerts_webhook_args', function ( $args, $url, $payl
 	if ( $is_digest ) {
 		$lines[] = sprintf( '**%d failures** between %s and %s', $payload['total_failures'], $payload['period_start'], $payload['period_end'] );
 		foreach ( $payload['fields'] as $field ) {
-			$lines[] = sprintf( '- **%s** (%d): %s', $field['label'], $field['count'], $field['last_message'] );
+			$lines[] = sprintf( '- **%s** (%d)', $field['label'], $field['count'] ) . ( isset( $field['last_message'] ) ? ': ' . $field['last_message'] : '' );
 		}
 	} else {
 		$lines[] = sprintf( 'Page %d, %s', $payload['page'], $payload['context'] );
 		foreach ( $payload['failed_fields'] as $field ) {
-			$lines[] = sprintf( '- **%s**: %s', $field['label'], $field['message'] );
+			$lines[] = sprintf( '- **%s**', $field['label'] ) . ( isset( $field['message'] ) ? ': ' . $field['message'] : '' );
 		}
 		if ( ! empty( $payload['suppressed_since_last_alert'] ) ) {
 			$lines[] = sprintf( '_%d similar alerts suppressed since the last one._', $payload['suppressed_since_last_alert'] );
@@ -304,7 +305,7 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 		$widgets[] = array(
 			'decoratedText' => array(
 				'topLabel' => $is_digest ? sprintf( '%s (%d)', $field['label'], $field['count'] ) : $field['label'],
-				'text'     => $is_digest ? $field['last_message'] : $field['message'],
+				'text'     => ( $is_digest ? ( $field['last_message'] ?? '' ) : ( $field['message'] ?? '' ) ) ?: '(hidden by Privacy Mode)',
 				'wrapText' => true,
 			),
 		);
@@ -397,7 +398,7 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url 
 	foreach ( $is_digest ? $payload['fields'] : $payload['failed_fields'] as $field ) {
 		$facts[] = array(
 			'title' => $is_digest ? sprintf( '%s (%d)', $field['label'], $field['count'] ) : $field['label'],
-			'value' => $is_digest ? $field['last_message'] : $field['message'],
+			'value' => ( $is_digest ? ( $field['last_message'] ?? '' ) : ( $field['message'] ?? '' ) ) ?: '(hidden by Privacy Mode)',
 		);
 	}
 

@@ -4051,4 +4051,112 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 			}
 		);
 	}
+
+
+	/**
+	 * A webhook scheduled before Privacy Mode was enabled is stripped when it's delivered,
+	 * keeps its Idempotency-Key, and a retry stores only the stripped payload. Listeners
+	 * get a stripped alert context too.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_privacy_mode_strips_webhooks_scheduled_before_it_was_enabled() {
+		$throttle = 'Gravity_Forms\\Gravity_Forms_Validation_Alerts\\Throttle';
+		$args     = null;
+
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '0' ),
+			function () use ( $throttle, &$args ) {
+				$this->addon->dispatcher()->send_single( $this->visitor_data_event(), array( 'webhook_url' => 'https://example.com/webhook' ) );
+				foreach ( _get_cron_array() as $events ) {
+					if ( ! empty( $events[ $throttle::WEBHOOK_SEND_HOOK ] ) ) {
+						$args = reset( $events[ $throttle::WEBHOOK_SEND_HOOK ] )['args'];
+					}
+				}
+			}
+		);
+		wp_unschedule_hook( $throttle::WEBHOOK_SEND_HOOK );
+
+		$job = get_option( $args[0] );
+		$this->assertStringContainsString( '203.0.113.9', serialize( $job ), 'The job was stored before Privacy Mode, with visitor data.' );
+
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '1' ),
+			function () use ( $throttle, $args, $job ) {
+				$body     = null;
+				$key      = null;
+				$listened = null;
+				$fail     = function ( $pre, $request ) use ( &$body, &$key ) {
+					$body = $request['body'];
+					$key  = $request['headers']['Idempotency-Key'];
+					return array(
+						'response' => array( 'code' => 503, 'message' => 'Unavailable' ),
+						'body'     => '',
+						'headers'  => array(),
+					);
+				};
+				$listen   = function ( $alert ) use ( &$listened ) {
+					$listened = $alert;
+				};
+
+				add_filter( 'pre_http_request', $fail, 10, 2 );
+				$this->addon->dispatcher()->dispatch_scheduled_webhook( $args[0], $args[1] );
+				remove_filter( 'pre_http_request', $fail, 10 );
+
+				$this->assert_no_visitor_data( (string) $body, 'The delivered payload' );
+				$this->assertSame( $job['key'], $key, 'The Idempotency-Key is kept.' );
+				$decoded = json_decode( $body, true );
+				$this->assertTrue( $decoded['privacy_mode'] );
+				$this->assertSame( array( array( 'id' => 3, 'label' => 'Email' ) ), $decoded['failed_fields'] );
+
+				// The 503 rescheduled the delivery: the retry's stored job holds no visitor data.
+				$retry = null;
+				foreach ( _get_cron_array() as $events ) {
+					if ( ! empty( $events[ $throttle::WEBHOOK_SEND_HOOK ] ) ) {
+						$retry = reset( $events[ $throttle::WEBHOOK_SEND_HOOK ] )['args'];
+					}
+				}
+				$retry_job = get_option( $retry[0] );
+				$this->assert_no_visitor_data( serialize( $retry_job ), 'The retry job' );
+				$this->assertSame( $job['key'], $retry_job['key'] );
+
+				add_action( 'gform_validationalerts_after_alert', $listen );
+				add_filter( 'pre_http_request', array( $this, 'mock_http_response_200' ) );
+				$this->addon->dispatcher()->dispatch_scheduled_webhook( $retry[0], $retry[1] );
+				remove_filter( 'pre_http_request', array( $this, 'mock_http_response_200' ) );
+				remove_action( 'gform_validationalerts_after_alert', $listen );
+
+				$this->assert_no_visitor_data( serialize( $listened ), 'The after-alert context' );
+			}
+		);
+		wp_unschedule_hook( $throttle::WEBHOOK_SEND_HOOK );
+	}
+
+	/**
+	 * A queued event flagged private with any truthy value (a filter may set '1') is
+	 * stripped in the digest even while Privacy Mode is disabled.
+	 *
+	 * @since 0.1.0-alpha.1
+	 */
+	public function test_digest_treats_any_truthy_privacy_flag_as_private() {
+		$this->with_plugin_settings(
+			array( 'privacy_mode' => '0' ),
+			function () {
+				$payload = null;
+				$spy     = function ( $pre, $request ) use ( &$payload ) {
+					$payload = $request['body'];
+					return $this->mock_http_response_200();
+				};
+				$event                 = $this->visitor_data_event();
+				$event['privacy_mode'] = '1';
+
+				add_filter( 'pre_http_request', $spy, 10, 2 );
+				$this->addon->dispatcher()->send_digest( array( $this->visitor_data_event(), $event ), array( 'webhook_url' => 'https://example.com/webhook' ) );
+				remove_filter( 'pre_http_request', $spy, 10 );
+
+				$this->assert_no_visitor_data( (string) $payload, 'The digest payload' );
+				$this->assertTrue( json_decode( $payload, true )['privacy_mode'] );
+			}
+		);
+	}
 }

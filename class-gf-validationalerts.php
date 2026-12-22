@@ -2752,6 +2752,20 @@ class GF_Validation_Alerts extends \GFAddOn {
 	}
 
 	/**
+	 * Returns a URL without its query string and fragment, which can carry visitor data
+	 * (an email address in ?email=, a token in #access_token=).
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param string $url The URL.
+	 *
+	 * @return string
+	 */
+	public function strip_url_query( $url ) {
+		return (string) preg_replace( '/[?#].*$/s', '', (string) $url );
+	}
+
+	/**
 	 * Returns whether Privacy Mode is enabled in the saved plugin settings.
 	 *
 	 * @since 0.1.0-alpha.1
@@ -2787,7 +2801,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		}
 
 		if ( ! empty( $event['source_url'] ) ) {
-			$event['source_url'] = preg_replace( '/[?#].*$/s', '', (string) $event['source_url'] );
+			$event['source_url'] = $this->strip_url_query( $event['source_url'] );
 		}
 
 		$event['privacy_mode'] = true;

@@ -304,7 +304,7 @@ class Alert_Dispatcher {
 	 */
 	public function send_digest( $events, $destinations, $overflow = 0 ) {
 		// Events queued before Privacy Mode was enabled still hold messages and IP addresses.
-		$private = $this->addon->is_privacy_mode() || in_array( true, array_column( $events, 'privacy_mode' ), true );
+		$private = $this->addon->is_privacy_mode() || (bool) array_filter( array_column( $events, 'privacy_mode' ) );
 		if ( $private ) {
 			$events = array_map( array( $this->addon, 'apply_privacy_mode' ), $events );
 		}
@@ -366,14 +366,6 @@ class Alert_Dispatcher {
 				'fields'         => array_values( $fields ),
 			);
 
-			if ( $private ) {
-				// Validation messages are left out entirely, not sent as empty strings.
-				foreach ( $payload['fields'] as $i => $field ) {
-					unset( $payload['fields'][ $i ]['last_message'] );
-				}
-				$payload['privacy_mode'] = true;
-			}
-
 			if ( ! empty( $last['source_url'] ) ) {
 				$payload['last_source_url'] = $last['source_url'];
 			}
@@ -382,12 +374,89 @@ class Alert_Dispatcher {
 				$payload['last_ip'] = $last['ip'];
 			}
 
+			if ( $private ) {
+				$payload = $this->apply_privacy_mode_to_payload( $payload );
+			}
+
 			if ( $overflow > 0 ) {
 				$payload['overflow'] = $overflow;
 			}
 
 			$this->dispatch_webhook( $destinations['webhook_url'], $payload, $alert );
 		}
+	}
+
+	/**
+	 * Removes visitor data from a built webhook payload of any kind (single, digest, or Send
+	 * Test): failed_fields keep only id and label, digest fields lose last_message,
+	 * submitted_values is emptied where present, the IP keys are dropped, and source URLs lose
+	 * their query string and fragment. Safe to run twice.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $payload The webhook payload.
+	 *
+	 * @return array The payload, marked with 'privacy_mode' => true.
+	 */
+	private function apply_privacy_mode_to_payload( $payload ) {
+		if ( isset( $payload['failed_fields'] ) && is_array( $payload['failed_fields'] ) ) {
+			$payload['failed_fields'] = $this->get_webhook_failed_fields(
+				array(
+					'privacy_mode'  => true,
+					'failed_fields' => $payload['failed_fields'],
+				)
+			);
+		}
+
+		if ( isset( $payload['fields'] ) && is_array( $payload['fields'] ) ) {
+			foreach ( array_keys( $payload['fields'] ) as $i ) {
+				unset( $payload['fields'][ $i ]['last_message'] );
+			}
+		}
+
+		if ( isset( $payload['submitted_values'] ) ) {
+			$payload['submitted_values'] = array();
+		}
+
+		unset( $payload['ip'], $payload['last_ip'] );
+
+		foreach ( array( 'source_url', 'last_source_url' ) as $key ) {
+			if ( ! empty( $payload[ $key ] ) ) {
+				$payload[ $key ] = $this->addon->strip_url_query( $payload[ $key ] );
+			}
+		}
+
+		$payload['privacy_mode'] = true;
+
+		return $payload;
+	}
+
+	/**
+	 * Removes visitor data from an alert context (what gform_validationalerts_webhook_payload
+	 * and gform_validationalerts_after_alert receive) for a delivery made in Privacy Mode.
+	 *
+	 * @since 0.1.0-alpha.1
+	 *
+	 * @param array $alert The alert context: type (single|digest) plus event data.
+	 *
+	 * @return array
+	 */
+	private function apply_privacy_mode_to_alert( $alert ) {
+		if ( isset( $alert['event'] ) && is_array( $alert['event'] ) ) {
+			$alert['event'] = $this->addon->apply_privacy_mode( $alert['event'] );
+		}
+
+		if ( isset( $alert['events'] ) && is_array( $alert['events'] ) ) {
+			$alert['events'] = array_map( array( $this->addon, 'apply_privacy_mode' ), $alert['events'] );
+		}
+
+		if ( isset( $alert['fields'] ) && is_array( $alert['fields'] ) ) {
+			foreach ( array_keys( $alert['fields'] ) as $i ) {
+				$alert['fields'][ $i ]['last_message'] = '';
+			}
+		}
+
+		return $alert;
 	}
 
 	/**
@@ -1175,6 +1244,14 @@ class Alert_Dispatcher {
 	private function dispatch_webhook( $url, $payload, $alert, $attempt = 0, $key = '' ) {
 		if ( '' === $key ) {
 			$key = wp_generate_uuid4();
+		}
+
+		// A job scheduled, or a retry rescheduled, before Privacy Mode was enabled still holds
+		// the payload built then. Every webhook delivery passes through here, so strip it now;
+		// a retry then stores the stripped copy under the same Idempotency-Key.
+		if ( $this->addon->is_privacy_mode() || ! empty( $payload['privacy_mode'] ) ) {
+			$payload = $this->apply_privacy_mode_to_payload( $payload );
+			$alert   = $this->apply_privacy_mode_to_alert( $alert );
 		}
 
 		$outcome = $this->post_webhook( $url, $payload, $alert, $attempt, $key );
