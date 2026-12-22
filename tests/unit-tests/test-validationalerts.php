@@ -4126,6 +4126,9 @@ class Test_GF_Validation_Alerts extends WP_UnitTestCase {
 				remove_filter( 'pre_http_request', array( $this, 'mock_http_response_200' ) );
 				remove_action( 'gform_validationalerts_after_alert', $listen );
 
+				// The listener ran and got a real alert context, not null or an empty array.
+				$this->assertSame( 'single', $listened['type'] );
+				$this->assertSame( 12, $listened['event']['form_id'] );
 				$this->assert_no_visitor_data( serialize( $listened ), 'The after-alert context' );
 			}
 		);
