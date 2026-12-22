@@ -306,7 +306,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 		$sections = array(
 			array(
 				'title'       => esc_html__( 'Privacy Mode', 'gravityformsvalidationalerts' ),
-				'description' => esc_html__( 'For healthcare, finance, and other sites that must keep personal or sensitive information out of email and third-party services. Alerts still name the form, the fields that failed validation, and the likely cause.', 'gravityformsvalidationalerts' ),
+				'description' => esc_html__( 'Enable this to keep personal or sensitive information out of email and webhook alerts. Alerts still name the form, the fields that failed validation, and the likely cause.', 'gravityformsvalidationalerts' ),
 				'fields'      => array(
 					array(
 						'name'          => 'privacy_mode',
@@ -315,7 +315,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 						'default_value' => '0',
 						// GF links a field's own description to the toggle with aria-describedby,
 						// so screen readers hear what it does along with its label and state.
-						'description'   => esc_html__( 'Leaves submitted values, IP addresses, validation messages, and URL query strings out of every email and webhook alert, for all forms. Takes effect when you save these settings.', 'gravityformsvalidationalerts' ),
+						'description'   => esc_html__( 'Keep submitted values, IP addresses, validation messages, and URL query strings out of every email and webhook alert, for all forms. Takes effect when you save these settings.', 'gravityformsvalidationalerts' ),
 					),
 				),
 			),
@@ -1759,7 +1759,7 @@ class GF_Validation_Alerts extends \GFAddOn {
 							'<div class="gform-alert gform-alert--notice"><span class="gform-alert__message">%s</span></div>',
 							sprintf(
 								/* translators: 1: opening link tag to the Validation Alerts settings page, 2: closing link tag. */
-								esc_html__( 'Privacy Mode is enabled for all forms, so alerts never include submitted values, the visitor IP address, or validation messages. This form\'s earlier choices are kept and apply again if Privacy Mode is disabled in %1$sValidation Alerts settings%2$s.', 'gravityformsvalidationalerts' ),
+								esc_html__( 'Privacy Mode is enabled for all forms, so alerts never include submitted values, the visitor IP address, or validation messages. This form\'s earlier choices are kept and will be applied again if Privacy Mode is disabled in %1$sValidation Alerts settings%2$s.', 'gravityformsvalidationalerts' ),
 								'<a href="' . $settings_url . '#gform_setting_privacy_mode">',
 								'</a>'
 							)
