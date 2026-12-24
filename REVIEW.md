@@ -8,7 +8,7 @@ What counts as a real problem in this add-on, in order of weight:
 4. **Missing permission checks.** Every AJAX handler (`wp_ajax_gfva_send_test`) and settings save checks the capability and nonce.
 5. **Output is not escaped** in the email templates under `includes/templates/` and in admin output.
 6. **PHP 7.4 incompatibility** that `php -l` misses (functions or behavior added after 7.4), and Gravity Forms 2.9 compatibility.
-7. **A runtime file is missing from `dist-manifest.txt`**, so it would not ship.
+7. **A runtime file is missing from `bin/dist-manifest.txt`**, so it would not ship.
 
 Rules for findings:
 

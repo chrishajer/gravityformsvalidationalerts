@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploys the current working tree to one site, shipping only the files
-# listed in dist-manifest.txt (via stage.sh). Since the staging directory
+# listed in bin/dist-manifest.txt (via stage.sh). Since the staging directory
 # never contains dev-only files, a plain `rsync --delete` from it is safe:
 # anything on the destination that isn't in the manifest gets removed.
 set -euo pipefail

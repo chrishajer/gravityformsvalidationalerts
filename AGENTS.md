@@ -52,10 +52,11 @@ database when using the default `composer install-tests` script.
 
 ## Deploying / packaging
 
-`dist-manifest.txt` is the single source of truth for what ships to a live
+`bin/dist-manifest.txt` is the single source of truth for what ships to a live
 site or a distribution zip — every other file in the repo (composer/npm
-configs, phpcs/phpstan/phpunit configs, `AGENTS.md`, `TODO.md`, internal
-`docs/` notes, `vendor/`, `node_modules/`, etc.) is dev-only and must never
+configs, phpcs/phpstan/phpunit configs, `AGENTS.md`, `REVIEW.md`,
+`docs/TODO.md`, internal `docs/` notes, `vendor/`, `node_modules/`, etc.)
+is dev-only and must never
 reach a site or a zip. Never rsync the repo root directly to a destination;
 always go through these scripts, which both stage from the same manifest so
 they can't drift apart:
@@ -66,9 +67,16 @@ bin/build-zip.sh                                  # build a distributable zip
 ```
 
 Adding a new dev-only file to the repo is safe by default — it ships
-nowhere until it's deliberately added to `dist-manifest.txt`. Adding a new
+nowhere until it's deliberately added to `bin/dist-manifest.txt`. Adding a new
 file the plugin actually needs at runtime requires adding it to the
 manifest, or it silently won't ship.
+
+A Hal build (`build gravityformsvalidationalerts` in Slack) does not use
+the manifest. `@gravityforms/gulp-tasks` zips every tracked file except
+its own exclusion list (`src/defaults/config/gulp/package.js`), which
+skips `bin/`, `docs/`, `tests/`, `README.md`, `AGENTS.md`, `CLAUDE.md`,
+and the usual configs. Keep new dev-only notes and scripts under `docs/`
+or `bin/`, not at the repo root, or a Hal zip will include them.
 
 ## Translations
 

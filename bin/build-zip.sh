@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Builds a distributable zip containing only the files listed in
-# dist-manifest.txt (via stage.sh), wrapped in a gravityformsvalidationalerts/
+# bin/dist-manifest.txt (via stage.sh), wrapped in a gravityformsvalidationalerts/
 # top-level folder, matching the shape of a real Labs add-on download.
 set -euo pipefail
 
