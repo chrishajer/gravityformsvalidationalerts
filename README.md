@@ -619,7 +619,7 @@ add_filter( 'gform_validationalerts_webhook_payload', function ( $payload, $url,
 
 	$lines = array( '**Validation failure: ' . $title . '**' );
 	foreach ( $payload['failed_fields'] as $field ) {
-		$lines[] = '- ' . $field['label'] . ': ' . $field['message'];
+		$lines[] = '- ' . $field['label'] . ( isset( $field['message'] ) ? ': ' . $field['message'] : '' );
 	}
 
 	return array( 'content' => mb_substr( implode( "\n", $lines ), 0, 2000 ) ); // Discord's content limit.
